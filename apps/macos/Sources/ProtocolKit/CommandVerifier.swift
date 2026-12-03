@@ -1,4 +1,4 @@
-@preconcurrency import CryptoKit
+import CryptoKit
 import Foundation
 
 /// Rejection codes shared with packages/protocol/src/verify.ts.

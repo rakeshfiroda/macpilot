@@ -70,7 +70,7 @@ final class AgentController: ObservableObject {
         audio = audioSystem.outputStatus()
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor in self?.transport?.reconnectNow() }
+            Task { @MainActor [weak self] in self?.transport?.reconnectNow() }
         }
         if let data = try? secrets.read("registration.v1"),
            let reg = try? JSONDecoder().decode(Registration.self, from: data) {
@@ -162,9 +162,9 @@ final class AgentController: ObservableObject {
         emergencyStopped = false
 
         transport.connect(onCommand: { [weak self] json in
-            Task { @MainActor in await self?.handle(json) }
+            Task { @MainActor [weak self] in await self?.handle(json) }
         }, onStatus: { [weak self] status in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.transportStatus = status
                 // After every (re)connect publish a fresh snapshot so phones resynchronize.
@@ -174,7 +174,7 @@ final class AgentController: ObservableObject {
             }
         })
         audioSystem.startObserving { [weak self] in
-            Task { @MainActor in await self?.audioChanged() }
+            Task { @MainActor [weak self] in await self?.audioChanged() }
         }
         Task {
             let snapshot = await router.start()
