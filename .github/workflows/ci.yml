@@ -45,14 +45,15 @@ jobs:
     name: Swift packages (macOS)
     runs-on: macos-15
     timeout-minutes: 30
-    if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version && swift --version
       - name: Build
+        if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         working-directory: apps/macos
         run: swift build
       - name: Test
+        if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         working-directory: apps/macos
         run: swift test
 
