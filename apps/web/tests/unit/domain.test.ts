@@ -65,3 +65,12 @@ describe('signed requests', () => {
     expect(isFresh(Number.NaN, 0)).toBe(false);
   });
 });
+
+describe('signed request message (shared with Swift)', () => {
+  const fx = JSON.parse(
+    readFileSync(join(__dirname, '../../../../contracts/fixtures/signed-requests.json'), 'utf8'),
+  );
+  it.each(fx.cases.map((c: any) => [c.method + ' ' + c.path, c]))('%s', async (_n, c: any) => {
+    expect(await signedRequestMessage(c.method, c.path, c.timestamp, c.body)).toBe(c.message);
+  });
+});

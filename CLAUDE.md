@@ -18,9 +18,9 @@ talks to the agent only through Chrome Native Messaging.
 ## Protocol workflow
 1. Edit or add JSON in `contracts/schemas/` or `contracts/commands/<type>.json` (all policy fields required).
 2. `pnpm --filter @macpilot/protocol generate`, which regenerates TS types, CSP-safe validators and
-   `apps/macos/Packages/CommandKit/Sources/CommandKit/Generated/CommandCatalog.generated.swift`.
+   `apps/macos/Sources/ProtocolKit/Generated/CommandCatalog.generated.swift`.
 3. If verification behaviour changes, update `packages/protocol/scripts/make-fixtures.mjs` and re-run it;
-   both the TS (`packages/protocol/test`) and Swift (CommandKit tests) suites consume `contracts/fixtures/`.
+   both the TS (`packages/protocol/test`) and Swift (`apps/macos/Tests`) suites consume `contracts/fixtures/`.
 4. CI runs `pnpm contracts:check` and fails on stale generated code.
 
 ## Commands

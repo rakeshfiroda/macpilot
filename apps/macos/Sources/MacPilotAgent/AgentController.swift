@@ -1,0 +1,323 @@
+import AgentCore
+import AppKit
+import AudioKit
+import CloudAPI
+import Foundation
+import ProtocolKit
+import SecurityKit
+import ServiceManagement
+import TransportKit
+
+/// App-level coordinator. Everything security-relevant (verification, trust, replay) lives in
+/// the tested libraries; this type wires them to the UI, the cloud API and the transport.
+@MainActor
+final class AgentController: ObservableObject {
+    enum LinkState: Equatable {
+        case unlinked
+        case linking(code: String, url: String, fingerprint: String)
+        case linked(deviceId: String)
+    }
+
+    enum PairingState: Equatable {
+        case idle
+        case waiting(code: String, url: String)
+        case claimed(challengeId: String, name: String, fingerprint: String)
+    }
+
+    static let agentVersion = (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "0.1.0"
+    static let defaultServer = "https://"
+
+    @Published private(set) var link: LinkState = .unlinked
+    @Published private(set) var pairing: PairingState = .idle
+    @Published private(set) var transportStatus: TransportStatus = .offline
+    @Published private(set) var audio: AudioOutputStatus = .noDevice
+    @Published private(set) var trusted: [TrustedController] = []
+    @Published private(set) var paused: Bool = UserDefaults.standard.bool(forKey: "remoteAccessPaused")
+    @Published private(set) var emergencyStopped = false
+    @Published var lastError: String?
+    @Published var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? AgentController.defaultServer
+    @Published private(set) var keyKind: String = ""
+
+    private let secrets: SecretStore = KeychainSecretStore()
+    private var key: DeviceKey?
+    private var trust: TrustStore?
+    private var replay: ReplayStore?
+    private let audioSystem = CoreAudioSystem()
+    private var router: CommandRouter?
+    private var transport: AblyRealtimeTransport?
+    private var pollTask: Task<Void, Never>?
+    private var pairingTask: Task<Void, Never>?
+    private var wakeObserver: NSObjectProtocol?
+
+    private struct Registration: Codable {
+        let deviceId: String
+        let server: String
+    }
+
+    func start() {
+        do {
+            let key = try DeviceKey.loadOrCreate(store: secrets)
+            self.key = key
+            keyKind = key.kind == .secureEnclave ? "Secure Enclave" : "Keychain (software)"
+            let trust = try TrustStore(store: secrets)
+            self.trust = trust
+            trusted = trust.all
+            replay = try ReplayStore(path: Self.supportFile("replay.sqlite").path)
+        } catch {
+            lastError = "Could not open the local key store: \(error)"
+            return
+        }
+        audio = audioSystem.outputStatus()
+        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.transport?.reconnectNow() }
+        }
+        if let data = try? secrets.read("registration.v1"),
+           let reg = try? JSONDecoder().decode(Registration.self, from: data) {
+            serverURL = reg.server
+            link = .linked(deviceId: reg.deviceId)
+            goOnline(deviceId: reg.deviceId)
+        }
+    }
+
+    private static func supportFile(_ name: String) throws -> URL {
+        let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appendingPathComponent("MacPilot", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        return dir.appendingPathComponent(name)
+    }
+
+    private func api() -> CloudAPI? {
+        guard let key, let url = URL(string: serverURL), url.scheme == "https" || url.host == "localhost", url.host != nil else {
+            lastError = "Enter the HTTPS address of your MacPilot web app first."
+            return nil
+        }
+        return CloudAPI(baseURL: url, signer: key)
+    }
+
+    // MARK: - Linking
+
+    func startLinking() {
+        guard let api = api() else { return }
+        UserDefaults.standard.set(serverURL, forKey: "serverURL")
+        lastError = nil
+        pollTask?.cancel()
+        let info = SystemInfo.current(agentVersion: Self.agentVersion)
+        pollTask = Task {
+            do {
+                let start = try await api.startEnrollment(info: [
+                    "name": .string(info.name), "osVersion": .string(info.osVersion),
+                    "architecture": .string(info.architecture), "model": .string(info.model),
+                    "agentVersion": .string(info.agentVersion),
+                ])
+                link = .linking(code: start.userCode, url: start.verificationUrl, fingerprint: start.fingerprint)
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(3))
+                    let poll = try await api.pollEnrollment(enrollmentId: start.enrollmentId, pollSecret: start.pollSecret)
+                    if poll.status == "approved", let deviceId = poll.deviceId {
+                        let reg = Registration(deviceId: deviceId, server: serverURL)
+                        try secrets.write("registration.v1", try JSONEncoder().encode(reg))
+                        link = .linked(deviceId: deviceId)
+                        goOnline(deviceId: deviceId)
+                        return
+                    }
+                    if poll.status == "expired" {
+                        link = .unlinked
+                        lastError = "The link code expired. Try again."
+                        return
+                    }
+                }
+            } catch is CancellationError {
+            } catch {
+                link = .unlinked
+                lastError = "\(error)"
+            }
+        }
+    }
+
+    func cancelLinking() {
+        pollTask?.cancel()
+        link = .unlinked
+    }
+
+    /// Forget the account link and all paired phones on this Mac.
+    func unlink() {
+        goOffline()
+        try? secrets.delete("registration.v1")
+        try? trust?.revokeAll()
+        trusted = []
+        link = .unlinked
+    }
+
+    // MARK: - Realtime
+
+    private func goOnline(deviceId: String) {
+        guard let trust, let replay, let api = api() else { return }
+        let state = DeviceStateStore(deviceId: deviceId)
+        let router = CommandRouter(deviceId: deviceId, trust: trust, replay: replay, state: state, audio: audioSystem,
+                                   info: SystemInfo.current(agentVersion: Self.agentVersion), paused: paused)
+        let transport = AblyRealtimeTransport(deviceId: deviceId, api: api)
+        self.router = router
+        self.transport = transport
+        emergencyStopped = false
+
+        transport.connect(onCommand: { [weak self] json in
+            Task { @MainActor in await self?.handle(json) }
+        }, onStatus: { [weak self] status in
+            Task { @MainActor in
+                guard let self else { return }
+                self.transportStatus = status
+                // After every (re)connect publish a fresh snapshot so phones resynchronize.
+                if status == .connected, let router = self.router {
+                    self.transport?.publish(state: await router.snapshot())
+                }
+            }
+        })
+        audioSystem.startObserving { [weak self] in
+            Task { @MainActor in await self?.audioChanged() }
+        }
+        Task {
+            let snapshot = await router.start()
+            transport.publish(state: snapshot)
+            audio = audioSystem.outputStatus()
+        }
+    }
+
+    private func goOffline() {
+        audioSystem.stopObserving()
+        transport?.disconnect()
+        transport = nil
+        router = nil
+        transportStatus = .offline
+    }
+
+    private func handle(_ json: JSONValue) async {
+        guard let router, let transport else { return }
+        let out = await router.handle(json)
+        for message in out.state { transport.publish(state: message) }
+        for result in out.results { transport.publish(result: result) }
+        audio = audioSystem.outputStatus()
+    }
+
+    private func audioChanged() async {
+        audio = audioSystem.outputStatus()
+        guard let router, let transport else { return }
+        for message in await router.refreshAudio() { transport.publish(state: message) }
+    }
+
+    // MARK: - Safety controls
+
+    func setPaused(_ value: Bool) {
+        paused = value
+        UserDefaults.standard.set(value, forKey: "remoteAccessPaused")
+        guard let router, let transport else { return }
+        Task {
+            for message in await router.setPaused(value) { transport.publish(state: message) }
+        }
+    }
+
+    /// Works without the cloud: closes the realtime connection immediately and keeps it
+    /// closed until the user reconnects from the menu.
+    func emergencyDisconnect() {
+        goOffline()
+        emergencyStopped = true
+    }
+
+    func reconnect() {
+        if case .linked(let deviceId) = link { goOnline(deviceId: deviceId) }
+    }
+
+    // MARK: - Pairing
+
+    func startPairing() {
+        guard case .linked(let deviceId) = link, let api = api() else { return }
+        lastError = nil
+        pairingTask?.cancel()
+        pairingTask = Task {
+            do {
+                let challenge = try await api.createPairingChallenge(deviceId: deviceId)
+                pairing = .waiting(code: challenge.code, url: challenge.pairingUrl)
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .seconds(2))
+                    let claim = try await api.pairing(deviceId: deviceId, challengeId: challenge.challengeId)
+                    switch claim.status {
+                    case "claimed":
+                        guard let c = claim.controller else { continue }
+                        // Recompute the fingerprint locally rather than trusting the server's.
+                        guard let fp = keyFingerprint(publicKeyBase64URL: c.publicKey), fp == c.fingerprint else {
+                            lastError = "The phone's key did not match its fingerprint. Pairing refused."
+                            _ = try? await api.resolvePairing(deviceId: deviceId, challengeId: challenge.challengeId, approve: false)
+                            pairing = .idle
+                            return
+                        }
+                        pendingClaim = claim
+                        pairing = .claimed(challengeId: challenge.challengeId, name: c.name, fingerprint: fp)
+                        return
+                    case "pending":
+                        continue
+                    default:
+                        pairing = .idle
+                        lastError = "The pairing code expired. Try again."
+                        return
+                    }
+                }
+            } catch is CancellationError {
+            } catch {
+                pairing = .idle
+                lastError = "\(error)"
+            }
+        }
+    }
+
+    private var pendingClaim: PairingClaim?
+
+    func resolvePairing(approve: Bool) {
+        guard case .linked(let deviceId) = link, case .claimed(let challengeId, _, _) = pairing,
+              let claim = pendingClaim, let c = claim.controller, let api = api(), let trust else { return }
+        pendingClaim = nil
+        pairing = .idle
+        Task {
+            do {
+                if approve {
+                    // Local trust first: the Mac's own list is what authorizes commands.
+                    try trust.trust(TrustedController(controllerId: c.id, keyId: c.keyId, publicKey: c.publicKey,
+                                                      name: c.name, fingerprint: c.fingerprint, pairedAt: Date()))
+                    trusted = trust.all
+                }
+                _ = try await api.resolvePairing(deviceId: deviceId, challengeId: challengeId, approve: approve)
+            } catch {
+                if approve { try? trust.revoke(controllerId: c.id); trusted = trust.all }
+                lastError = "\(error)"
+            }
+        }
+    }
+
+    func cancelPairing() {
+        pairingTask?.cancel()
+        pendingClaim = nil
+        pairing = .idle
+    }
+
+    func revoke(_ controller: TrustedController) {
+        try? trust?.revoke(controllerId: controller.controllerId)
+        trusted = trust?.all ?? []
+    }
+
+    // MARK: - Misc
+
+    var launchAtLogin: Bool { SMAppService.mainApp.status == .enabled }
+
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            lastError = "Start at login needs the packaged MacPilot.app: \(error.localizedDescription)"
+        }
+        objectWillChange.send()
+    }
+
+    func openDashboard() {
+        guard let url = URL(string: serverURL), url.host != nil else { return }
+        NSWorkspace.shared.open(url)
+    }
+}

@@ -1,0 +1,34 @@
+// swift-tools-version: 5.10
+// MacPilot Mac agent. Build: `swift build`; test: `swift test`; app bundle: scripts/build-mac-app.sh
+import PackageDescription
+
+let package = Package(
+    name: "MacPilot",
+    platforms: [.macOS(.v14)],
+    products: [
+        .executable(name: "MacPilotAgent", targets: ["MacPilotAgent"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/ably/ably-cocoa", exact: "1.4.1"),
+    ],
+    targets: [
+        // Wire protocol: generated catalog, envelope parsing, signature verification,
+        // fingerprints and signed requests. Pure Foundation + CryptoKit.
+        .target(name: "ProtocolKit"),
+        // Keys, local trust store, replay store (SQLite).
+        .target(name: "SecurityKit", dependencies: ["ProtocolKit"], linkerSettings: [.linkedLibrary("sqlite3")]),
+        // Core Audio default-output volume/mute with property listeners.
+        .target(name: "AudioKit", linkerSettings: [.linkedFramework("CoreAudio"), .linkedFramework("AudioToolbox")]),
+        // Device state (epoch + revision), command router, handlers.
+        .target(name: "AgentCore", dependencies: ["ProtocolKit", "SecurityKit", "AudioKit"]),
+        // HTTPS client for the MacPilot API (enrollment, pairing, realtime tokens).
+        .target(name: "CloudAPI", dependencies: ["ProtocolKit"]),
+        // Ably realtime transport.
+        .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "Ably", package: "ably-cocoa")]),
+        // Menu bar app.
+        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "ProtocolKit"]),
+
+        .testTarget(name: "ProtocolKitTests", dependencies: ["ProtocolKit"]),
+        .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit"]),
+    ]
+)

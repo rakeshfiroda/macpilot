@@ -8,7 +8,7 @@ import type { CommandEnvelope, CommandType, SignedCommand } from './generated/ty
 import { validateCommandEnvelope, validateSignedCommand } from './generated/validators.js';
 import { verifySignature } from './signing';
 
-/** Rejection codes shared with the Swift agent (CommandKit.RejectionCode). */
+/** Rejection codes shared with the Swift agent (ProtocolKit.RejectionCode). */
 export type RejectionCode =
   | 'MALFORMED_MESSAGE'
   | 'INVALID_SIGNATURE'

@@ -39,4 +39,13 @@ public enum CommandCatalog {
         .stateRequestSnapshot: CommandPolicy(type: .stateRequestSnapshot, capability: "state.sync", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .systemGetInfo: CommandPolicy(type: .systemGetInfo, capability: "system.info", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
     ]
+
+    /// Payload schemas, interpreted by ProtocolKit.SchemaNode.validate.
+    public static let payloadSchemas: [CommandType: SchemaNode] = [
+        .audioOutputMute: .object(properties: [:], required: []),
+        .audioOutputSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
+        .audioOutputUnmute: .object(properties: [:], required: []),
+        .stateRequestSnapshot: .object(properties: [:], required: []),
+        .systemGetInfo: .object(properties: [:], required: []),
+    ]
 }

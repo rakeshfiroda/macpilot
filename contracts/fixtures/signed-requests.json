@@ -1,0 +1,33 @@
+{
+  "description": "signedRequestMessage(method, path, timestamp, body) must produce exactly `message` in every implementation.",
+  "cases": [
+    {
+      "method": "POST",
+      "path": "/api/v1/pairing/challenge",
+      "timestamp": 1796317200000,
+      "body": "",
+      "message": "MACPILOT-SIGNED-REQUEST-V1\nPOST\n/api/v1/pairing/challenge\n1796317200000\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/pairing/00000000-0000-4000-8000-000000000001/device",
+      "timestamp": 1796317200123,
+      "body": "",
+      "message": "MACPILOT-SIGNED-REQUEST-V1\nGET\n/api/v1/pairing/00000000-0000-4000-8000-000000000001/device\n1796317200123\n47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/devices/enroll/poll",
+      "timestamp": 1796317201000,
+      "body": "{\"enrollmentId\":\"00000000-0000-4000-8000-000000000002\",\"pollSecret\":\"abc\"}",
+      "message": "MACPILOT-SIGNED-REQUEST-V1\nPOST\n/api/v1/devices/enroll/poll\n1796317201000\nQjeuc1jKJx0zdg7ZNkQ7H9UUsn7cBDYJoRcc7hbEILs"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/realtime/token",
+      "timestamp": 1796317202000,
+      "body": "{\"note\":\"ünïcödé / slash\"}",
+      "message": "MACPILOT-SIGNED-REQUEST-V1\nPOST\n/api/v1/realtime/token\n1796317202000\nHa0IRYPF-_VcgrObEg46PAvKxtyGKgiYuHc2Zz8K6TU"
+    }
+  ]
+}

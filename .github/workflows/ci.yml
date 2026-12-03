@@ -95,6 +95,9 @@ jobs:
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         working-directory: apps/macos
         run: swift test
+      - name: Build app bundle (ad hoc signed)
+        if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
+        run: apps/macos/scripts/build-mac-app.sh
 
   security:
     name: Secret and dependency scanning
