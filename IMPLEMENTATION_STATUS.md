@@ -1,0 +1,37 @@
+# Implementation status
+
+Current phase: **Phase 0 (foundation), in progress → Phase 1 (end-to-end volume control)**
+
+Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pending · ⛔ blocked
+
+## Phase 0: foundation
+| Item | Status | Evidence |
+|---|---|---|
+| Monorepo (pnpm, turbo, prettier) | ✅ | `pnpm install` works |
+| JSON Schema contracts (envelope, signed command, result, state, capabilities, API error) | ✅ | `contracts/schemas` |
+| Phase 1 command definitions with full policy metadata | ✅ | `contracts/commands/*.json`, validated against `commands.meta.schema.json` at generation |
+| Generated TS types, precompiled validators, TS + Swift catalogs | ✅ | `generate --check` |
+| ES256 signing, receiver verification pipeline, state-sync reducer | ✅ | 43 Vitest tests, incl. 21 signed-command + 15 state fixtures |
+| Supabase schema + RLS | ✅ | `scripts/test-db.sh` on local PostgreSQL 16; the suite was confirmed to fail when RLS is disabled |
+| Docs: SECURITY, ADRs | 🟡 | first versions written |
+| CI workflow | ⏳ | |
+| Dependency matrix | ✅ | docs/ADR/0001 |
+
+## Phase 1: vertical slice
+| Item | Status |
+|---|---|
+| Nitro API: health, device enrollment, pairing, realtime token | ⏳ |
+| Web: sign-in, pairing, control dashboard (volume, mute) | ⏳ |
+| Swift: CommandKit, SecurityKit, TransportKit, DeviceStateKit, AudioKit, menu bar app | ⛔ needs a macOS build host (the user's Mac via Remote Control) |
+| Live round trip iPhone → Mac | ⛔ needs Supabase/Ably/Vercel credentials and a real-device test by the user |
+
+## Known limitations / decisions
+- Swift sources are generated/written here but can only be compiled and tested on macOS.
+- Live services are not configured; nothing has been deployed.
+- Signing/notarization/Sparkle require an Apple Developer ID (not available yet).
+- Command authenticity is enforced with ES256 signatures; transport confidentiality relies on TLS to Ably.
+  The system is **not** end-to-end encrypted.
+
+## Manual verification still required
+- Real-device iPhone ↔ Mac round trip over mobile data.
+- Core Audio behaviour on the target MacBook Air M1 (volume and mute listeners).
