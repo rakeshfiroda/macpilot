@@ -2,3 +2,6 @@ packages:
   - apps/web
   - apps/extension
   - packages/*
+# esbuild's postinstall only verifies its platform binary.
+onlyBuiltDependencies:
+  - esbuild

@@ -1,0 +1,29 @@
+{
+  "description": "keyFingerprint(publicKey): SHA-256 of raw X9.63 key, top 60 bits, Crockford base32, XXXX-XXXX-XXXX. Expected values computed by an independent Python implementation.",
+  "cases": [
+    {
+      "publicKey": "BGDpPB0YM02Fkae6neZP27awvk_tQTLBd1xD6-XlUpkGW8GMq2J4a5GjSYDBuXr9_4LEV5dC4dsDyaqdd3ix5DA",
+      "fingerprint": "BFWP-VX22-3G5A"
+    },
+    {
+      "publicKey": "BMxbsmzJweYjAPhVp6kf2V9BWXf5kj758D1SP8mDSfyfebzRP1XxOwFMY_iHUsCftCq4bw8AxPJ0RYNMMcZ8-8g",
+      "fingerprint": "1HM4-50S0-CECK"
+    },
+    {
+      "publicKey": "BMml1u3StpKFn9PTJo7VLe5L5ils7WOYq2MOdOXi6x0YglpqHnr6fNWHyeuDomr_obG6NJN_0nCXhsWBckwusM8",
+      "fingerprint": "R2RV-GV46-89W2"
+    },
+    {
+      "publicKey": "BAuMU3ZXLxhGSZgUG5QsbNGOoEq6S7NdpzeWajNT8SzcRfDpeavIkUKCkOKhU3MSq-Nt_HXSnFWILHAHuGlJT00",
+      "fingerprint": "SDKN-PBSE-ARB1"
+    },
+    {
+      "publicKey": "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "fingerprint": "B7QH-MPG0-YDDH"
+    },
+    {
+      "publicKey": "BP____________________________________________________________________________________8",
+      "fingerprint": "TP68-S22D-KX6N"
+    }
+  ]
+}
