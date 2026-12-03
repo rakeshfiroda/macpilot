@@ -26,7 +26,7 @@ talks to the agent only through Chrome Native Messaging.
 ## Commands
 - `pnpm install`, then `pnpm test`, `pnpm typecheck`, `pnpm build`
 - `scripts/test-db.sh`: applies migrations to a throwaway local Postgres and runs RLS tests
-- Swift (macOS only): `cd apps/macos && swift build && swift test`
+- Swift (macOS only): `cd apps/macos && swift build && swift test`; app bundle: `apps/macos/scripts/build-mac-app.sh`
 
 ## Layout
 `contracts/` source of truth for the protocol · `packages/protocol` generated TS + signing/verification/state sync ·

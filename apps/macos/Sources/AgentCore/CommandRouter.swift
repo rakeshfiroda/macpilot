@@ -28,7 +28,7 @@ public actor CommandRouter {
 
     public init(deviceId: String, trust: TrustedKeyProvider, replay: ReplayGuard, state: DeviceStateStore,
                 audio: AudioSystem, info: SystemInfo, paused: Bool = false,
-                clock: @escaping @Sendable () -> Int64 = currentTimeMillis) {
+                clock: @escaping @Sendable () -> Int64 = { currentTimeMillis() }) {
         self.deviceId = deviceId
         self.verifier = CommandVerifier(deviceId: deviceId)
         self.trust = trust

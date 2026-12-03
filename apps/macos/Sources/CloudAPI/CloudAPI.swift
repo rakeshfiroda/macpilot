@@ -60,7 +60,7 @@ public final class CloudAPI: @unchecked Sendable {
     private let clock: @Sendable () -> Int64
 
     public init(baseURL: URL, signer: P256Signer, session: URLSession = .shared,
-                clock: @escaping @Sendable () -> Int64 = currentTimeMillis) {
+                clock: @escaping @Sendable () -> Int64 = { currentTimeMillis() }) {
         self.baseURL = baseURL
         self.signer = signer
         self.session = session

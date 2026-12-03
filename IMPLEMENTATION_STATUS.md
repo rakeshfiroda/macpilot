@@ -1,6 +1,6 @@
 # Implementation status
 
-Current phase: **Phase 1 (end-to-end volume control): web + API done; Mac agent next**
+Current phase: **Phase 1 (end-to-end volume control): web, API and Mac agent built; live round trip pending**
 
 Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pending · ⛔ blocked
 
@@ -25,11 +25,15 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Web: email-code sign-in, link Mac, pair phone (non-extractable WebCrypto key in IndexedDB), control screen (volume slider + mute, truthful command status, offline/stale states) | ✅ Playwright on iPhone viewport (Chromium). Realtime itself not exercised: no Ably account yet |
 | Client bundle | ✅ measured: initial JS ≈ 77 KB gzip; Ably (modular) ≈ 39 KB gzip loaded only on the control screen |
 | PWA manifest + icons | ✅ installable manifest. No service worker yet (Phase 4), so no offline shell |
-| Swift: CommandKit, SecurityKit, TransportKit, DeviceStateKit, AudioKit, menu bar app | ⛔ needs a macOS build host (the user's Mac via Remote Control) |
+| Swift agent: ProtocolKit (verifier ported from TS), SecurityKit (Secure Enclave/Keychain device key, local trust store, SQLite replay store), AgentCore (router, state epoch/revision), AudioKit (Core Audio volume/mute + listeners), CloudAPI, TransportKit (ably-cocoa 1.4.1), menu bar app | ✅ compiles and **26 XCTest tests pass on GitHub's macos-15 runner** (Xcode 16.4), including the shared signed-command, fingerprint and signed-request fixtures. `MacPilot.app` builds and signs ad hoc in CI. Router logic was tested with a fake audio system |
+| Core Audio on real hardware | 🟡 code written against public APIs only; **not yet run on the user's Mac** (Remote Control attach failed with `start_failed`) |
+| Menu bar UI, linking, pairing approval, Ably connection | 🟡 compiled only; not exercised (needs a Mac session and live services) |
 | Live round trip iPhone → Mac | ⛔ needs Supabase/Ably/Vercel credentials and a real-device test by the user |
 
 ## Known limitations / decisions
-- Swift sources are generated/written here but can only be compiled and tested on macOS.
+- Swift is compiled and tested on CI (macOS runner), not on the user's Mac yet.
+- Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
+- The app bundle is ad hoc signed: after each rebuild macOS may ask again for Keychain access.
 - Live services are not configured; nothing has been deployed. See docs/DEPLOYMENT.md.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
