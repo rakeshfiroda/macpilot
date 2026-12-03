@@ -114,5 +114,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Audit production dependencies
+      - name: Audit runtime dependencies (blocking)
         run: pnpm audit --prod --audit-level high
+      - name: Audit build tooling (report only)
+        run: pnpm audit --audit-level high || echo "::warning::Build-tool dependencies have advisories; see log"
+
