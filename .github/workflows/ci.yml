@@ -100,13 +100,14 @@ jobs:
         run: apps/macos/scripts/build-mac-app.sh
 
   swift-xcode-compat:
-    name: Swift build on Xcode ${{ matrix.xcode }}
-    runs-on: macos-15
+    # The oldest supported toolchain: macOS 14 + Xcode 15.4 (Swift 5.10), as on the user's Mac.
+    name: Swift build + test on Xcode ${{ matrix.xcode }} (macOS 14)
+    runs-on: macos-14
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        xcode: ["16.0", "16.1", "16.2", "16.3", "16.4"]
+        xcode: ["15.4"]
     steps:
       - name: Checkout (SHA-256 repository)
         shell: bash
@@ -126,6 +127,9 @@ jobs:
       - name: Build
         working-directory: apps/macos
         run: swift build
+      - name: Test
+        working-directory: apps/macos
+        run: swift test
 
   security:
     name: Secret and dependency scanning
