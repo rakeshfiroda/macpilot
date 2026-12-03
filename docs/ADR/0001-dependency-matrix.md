@@ -15,4 +15,4 @@
 | Prettier / Turbo | 3.10.2 / 2.11.13 | |
 | PostgreSQL (tests) | 16 | Supabase runs 15/17; the schema uses only portable features |
 
-Swift-side versions (ably-cocoa, Sparkle) will be verified on the Mac build host before use.
+Swift side: ably-cocoa 1.2.62 (exact). 1.3.0+ declares swift-tools-version 6.1, which fails to resolve on Xcode before 16.3 (seen on the user's Mac); 1.2.62 has the same API we use (authCallback, ARTTokenRequest.fromJson, presence). Sparkle is not used yet.

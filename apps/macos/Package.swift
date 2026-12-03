@@ -9,7 +9,8 @@ let package = Package(
         .executable(name: "MacPilotAgent", targets: ["MacPilotAgent"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/ably/ably-cocoa", exact: "1.4.1"),
+        // 1.3+ needs Swift tools 6.1 (Xcode 16.3+); 1.2.62 builds with older Xcode and has the same API we use.
+        .package(url: "https://github.com/ably/ably-cocoa", exact: "1.2.62"),
     ],
     targets: [
         // Wire protocol: generated catalog, envelope parsing, signature verification,
