@@ -2,6 +2,13 @@
 // MacPilot Mac agent. Build: `swift build`; test: `swift test`; app bundle: scripts/build-mac-app.sh
 import PackageDescription
 
+// ably-cocoa ships PrivateHeaders/Ably/ARTSRWebSocket.h as a symlink into SocketRocket/. Clang in
+// Xcode 15.x resolves its `#import "ARTWebSocket.h"` relative to the symlink target and fails to
+// build the Ably module. Adding the real header directory to the search path fixes that; newer
+// toolchains don't need it, and it is harmless there.
+let ablyPrivateHeaders = Context.packageDirectory + "/.build/checkouts/ably-cocoa/Source/PrivateHeaders/Ably"
+let ablyHeaderFix: [SwiftSetting] = [.unsafeFlags(["-Xcc", "-I", "-Xcc", ablyPrivateHeaders])]
+
 let package = Package(
     name: "MacPilot",
     platforms: [.macOS(.v14)],
@@ -25,9 +32,11 @@ let package = Package(
         // HTTPS client for the MacPilot API (enrollment, pairing, realtime tokens).
         .target(name: "CloudAPI", dependencies: ["ProtocolKit"]),
         // Ably realtime transport.
-        .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "Ably", package: "ably-cocoa")]),
+        .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "Ably", package: "ably-cocoa")],
+                swiftSettings: ablyHeaderFix),
         // Menu bar app.
-        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "ProtocolKit"]),
+        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "ProtocolKit"],
+                          swiftSettings: ablyHeaderFix),
 
         .testTarget(name: "ProtocolKitTests", dependencies: ["ProtocolKit"]),
         .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit"]),
