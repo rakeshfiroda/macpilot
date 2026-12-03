@@ -21,3 +21,4 @@ apps/macos/**/.swiftpm/
 apps/macos/**/xcuserdata/
 DerivedData/
 *.xcresult
+apps/web/test-results/

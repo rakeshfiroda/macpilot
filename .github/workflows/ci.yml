@@ -42,6 +42,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - name: Install Chromium for Playwright
+        working-directory: apps/web
+        run: pnpm exec playwright install --with-deps chromium
+      - name: End-to-end tests (iPhone viewport)
+        working-directory: apps/web
+        run: pnpm test:e2e
 
   database:
     name: Supabase migrations + RLS tests

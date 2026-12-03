@@ -4,7 +4,10 @@ import { spawn } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
 import { exportJWK, generateKeyPair } from 'jose';
 import startPostgres from './postgres.globalSetup';
 
@@ -24,9 +27,9 @@ export default async function setup() {
   const keyFile = join(tmpdir(), `macpilot-test-jwt-${process.pid}.json`);
   writeFileSync(keyFile, JSON.stringify(await exportJWK(privateKey)));
 
-  const entry = resolve(__dirname, '../../.output/server/index.mjs');
+  const entry = resolve(here, '../../.output/server/index.mjs');
   if (!existsSync(entry)) throw new Error('Build the app first: pnpm build');
-  const port = String(40000 + Math.floor(Math.random() * 10000));
+  const port = process.env.TEST_SERVER_PORT ?? String(40000 + Math.floor(Math.random() * 10000));
   const server = spawn(process.execPath, [entry], {
     env: {
       ...process.env,
@@ -54,6 +57,7 @@ export default async function setup() {
   process.env.TEST_API_BASE = base;
   process.env.TEST_JWT_KEY_FILE = keyFile;
   process.env.TEST_JWT_ISSUER = `http://127.0.0.1:${jwksPort}/auth/v1`;
+  process.env.TEST_SUPABASE_URL = `http://127.0.0.1:${jwksPort}`;
   return () => {
     server.kill();
     jwks.close();

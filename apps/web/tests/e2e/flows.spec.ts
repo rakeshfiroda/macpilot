@@ -1,0 +1,201 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import postgres from 'postgres';
+import { SignJWT, importJWK } from 'jose';
+import { signedRequestMessage } from '../../server/domain/signedRequest';
+import { newKeyPair, newUser, signText } from '../support/helpers';
+
+const sql = () => postgres(process.env.TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
+
+async function jwt(userId: string) {
+  const key = await importJWK(
+    JSON.parse(readFileSync(process.env.TEST_JWT_KEY_FILE!, 'utf8')),
+    'ES256',
+  );
+  return new SignJWT({ role: 'authenticated' })
+    .setProtectedHeader({ alg: 'ES256', kid: 'test-key' })
+    .setSubject(userId)
+    .setAudience('authenticated')
+    .setIssuer(process.env.TEST_JWT_ISSUER!)
+    .setIssuedAt()
+    .setExpirationTime('10m')
+    .sign(key);
+}
+
+/** Stand-in for Supabase Auth's email-code endpoints (only these are mocked). */
+async function mockSupabaseAuth(page: Page, userId: string, email: string) {
+  const base = process.env.TEST_SUPABASE_URL!;
+  await page.route(`${base}/auth/v1/otp`, (r) => r.fulfill({ json: {} }));
+  await page.route(`${base}/auth/v1/verify`, async (r) => {
+    const body = r.request().postDataJSON();
+    if (body.token !== '123456')
+      return r.fulfill({ status: 403, json: { msg: 'Token has expired or is invalid' } });
+    r.fulfill({
+      json: {
+        access_token: await jwt(userId),
+        refresh_token: 'test-refresh',
+        expires_in: 600,
+        user: { id: userId, email },
+      },
+    });
+  });
+}
+
+async function signIn(page: Page, userId: string, email: string) {
+  await mockSupabaseAuth(page, userId, email);
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/login/);
+  await page.getByLabel('Email').fill(email);
+  await page.getByRole('button', { name: 'Send sign-in code' }).click();
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'My Macs' })).toBeVisible();
+}
+
+/** Acts as the Mac agent through the real API. */
+async function macCall(
+  method: string,
+  path: string,
+  key: CryptoKey,
+  body?: unknown,
+  deviceId?: string,
+) {
+  const raw = body === undefined ? '' : JSON.stringify(body);
+  const ts = Date.now();
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    'x-macpilot-timestamp': String(ts),
+    'x-macpilot-signature': await signText(key, await signedRequestMessage(method, path, ts, raw)),
+  };
+  if (deviceId) headers['x-macpilot-device-id'] = deviceId;
+  const res = await fetch(`http://127.0.0.1:${process.env.TEST_SERVER_PORT}${path}`, {
+    method,
+    headers,
+    body: method === 'GET' ? undefined : raw,
+  });
+  return res.json() as Promise<any>;
+}
+
+test('sign-in page: validation and wrong code', async ({ page }) => {
+  const db = sql();
+  const userId = await newUser(db);
+  await db.end();
+  await mockSupabaseAuth(page, userId, 'a@example.test');
+  await page.goto('/login');
+  await page.getByRole('button', { name: 'Send sign-in code' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'valid email' })).toBeVisible();
+  await page.getByLabel('Email').fill('a@example.test');
+  await page.getByRole('button', { name: 'Send sign-in code' }).click();
+  await page.getByLabel('Code').fill('000000');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByText('Token has expired or is invalid')).toBeVisible();
+});
+
+test('link a Mac, pair this phone, open controls (offline realtime)', async ({ page }) => {
+  const db = sql();
+  const email = `${crypto.randomUUID()}@example.test`;
+  const userId = await newUser(db, email);
+  await db.end();
+  await signIn(page, userId, email);
+  await expect(page.getByText('No Mac linked yet')).toBeVisible();
+  await page.screenshot({ path: 'test-results/01-empty.png' });
+
+  // The Mac starts enrollment and shows a code; the user enters it on the phone.
+  const mac = await newKeyPair();
+  const start = await macCall('POST', '/api/v1/devices/enroll', mac.privateKey, {
+    publicKey: mac.publicKeyB64,
+    name: 'Studio MacBook Air',
+    architecture: 'arm64',
+  });
+  await page.getByRole('button', { name: 'Link a Mac' }).click();
+  await page.getByLabel('Code from your Mac').fill(start.userCode.toLowerCase());
+  await page.getByRole('button', { name: 'Link Mac' }).click();
+  await expect(page.getByText('is linked to your account')).toBeVisible();
+  const poll = await macCall('POST', '/api/v1/devices/enroll/poll', mac.privateKey, {
+    enrollmentId: start.enrollmentId,
+    pollSecret: start.pollSecret,
+  });
+  expect(poll.status).toBe('approved');
+  const deviceId = poll.deviceId as string;
+
+  // The Mac shows a pairing code; the phone claims it and shows the fingerprint.
+  const ch = await macCall(
+    'POST',
+    '/api/v1/pairing/challenge',
+    mac.privateKey,
+    undefined,
+    deviceId,
+  );
+  await page.getByRole('button', { name: 'Pair this phone' }).click();
+  await page.getByLabel('Pairing code').fill(ch.code);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  const fp = page.getByTestId('fingerprint');
+  await expect(fp).toHaveText(/^\w{4}-\w{4}-\w{4}$/);
+  await page.screenshot({ path: 'test-results/02-fingerprint.png' });
+
+  // The Mac sees the same fingerprint, then approves.
+  const seen = await macCall(
+    'GET',
+    `/api/v1/pairing/${ch.challengeId}/device`,
+    mac.privateKey,
+    undefined,
+    deviceId,
+  );
+  expect(seen.controller.fingerprint).toBe(await fp.textContent());
+  expect(seen.controller.name).toBe('iPhone');
+  await macCall(
+    'POST',
+    `/api/v1/pairing/${ch.challengeId}/resolve`,
+    mac.privateKey,
+    { approve: true },
+    deviceId,
+  );
+  await expect(page.getByText('Paired with')).toBeVisible({ timeout: 10_000 });
+
+  // The private key in IndexedDB is a non-extractable CryptoKey.
+  const extractable = await page.evaluate(async () => {
+    const db: IDBDatabase = await new Promise((res, rej) => {
+      const r = indexedDB.open('macpilot');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const all: any[] = await new Promise((res) => {
+      const r = db.transaction('identity').objectStore('identity').getAll();
+      r.onsuccess = () => res(r.result);
+    });
+    return all.map((x) => ({ extractable: x.privateKey.extractable, type: x.privateKey.type }));
+  });
+  expect(extractable).toEqual([{ extractable: false, type: 'private' }]);
+
+  // Controls: realtime cannot reach Ably in this test environment, so the UI must
+  // show that it is not connected and keep controls disabled (no fake success).
+  await page.route('**://*.ably.io/**', (r) => r.abort());
+  await page.route('**://*.ably-realtime.com/**', (r) => r.abort());
+  await page.route('**://*.ably.net/**', (r) => r.abort());
+  await page.getByRole('button', { name: 'Open controls' }).click();
+  await expect(page.getByRole('heading', { name: 'Studio MacBook Air' })).toBeVisible();
+  await expect(page.getByTestId('volume-slider')).toBeDisabled();
+  await expect(page.getByRole('button', { name: /Mute Mac|Unmute Mac/ })).toBeDisabled();
+  await expect(
+    page
+      .getByRole('status')
+      .filter({ hasText: /Connecting|No connection|Cannot connect/ })
+      .first(),
+  ).toBeVisible();
+  await expect(page.getByTestId('volume-label')).toHaveText('–');
+  await page.screenshot({ path: 'test-results/03-controls-offline.png' });
+
+  // Home shows the paired Mac.
+  await page.getByRole('link', { name: 'Back' }).click();
+  await expect(page.getByText('Studio MacBook Air')).toBeVisible();
+  await page.screenshot({ path: 'test-results/04-home.png' });
+});
+
+test('security headers on the app shell', async ({ request }) => {
+  const r = await request.get('/');
+  const csp = r.headers()['content-security-policy']!;
+  expect(csp).toContain("frame-ancestors 'none'");
+  expect(csp).toContain(process.env.TEST_SUPABASE_URL!);
+  expect(csp).not.toContain('unsafe-eval');
+  expect(r.headers()['x-frame-options']).toBe('DENY');
+});

@@ -3,9 +3,12 @@
 import { execFileSync } from 'node:child_process';
 import { chownSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const root = resolve(__dirname, '../../../..');
+const here = dirname(fileURLToPath(import.meta.url));
+
+const root = resolve(here, '../../../..');
 
 function pgBin(): string {
   for (const c of [process.env.PGBIN, '/usr/lib/postgresql/16/bin', '/usr/lib/postgresql/17/bin']) {

@@ -1,6 +1,6 @@
 # Implementation status
 
-Current phase: **Phase 0 (foundation), in progress → Phase 1 (end-to-end volume control)**
+Current phase: **Phase 1 (end-to-end volume control): web + API done; Mac agent next**
 
 Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pending · ⛔ blocked
 
@@ -20,14 +20,21 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 ## Phase 1: vertical slice
 | Item | Status |
 |---|---|
-| Nitro API: health, device enrollment, pairing, realtime token | ⏳ |
-| Web: sign-in, pairing, control dashboard (volume, mute) | ⏳ |
+| Nitro API: health, device enrollment (device-code flow), pairing (Mac-issued code + fingerprint + Mac approval), realtime token (device- or controller-key signed) | ✅ unit + Postgres integration + HTTP tests against the built server |
+| Rate limiting (Postgres fixed window), security headers incl. config-aware CSP | ✅ tested |
+| Web: email-code sign-in, link Mac, pair phone (non-extractable WebCrypto key in IndexedDB), control screen (volume slider + mute, truthful command status, offline/stale states) | ✅ Playwright on iPhone viewport (Chromium). Realtime itself not exercised: no Ably account yet |
+| Client bundle | ✅ measured: initial JS ≈ 77 KB gzip; Ably (modular) ≈ 39 KB gzip loaded only on the control screen |
+| PWA manifest + icons | ✅ installable manifest. No service worker yet (Phase 4), so no offline shell |
 | Swift: CommandKit, SecurityKit, TransportKit, DeviceStateKit, AudioKit, menu bar app | ⛔ needs a macOS build host (the user's Mac via Remote Control) |
 | Live round trip iPhone → Mac | ⛔ needs Supabase/Ably/Vercel credentials and a real-device test by the user |
 
 ## Known limitations / decisions
 - Swift sources are generated/written here but can only be compiled and tested on macOS.
-- Live services are not configured; nothing has been deployed.
+- Live services are not configured; nothing has been deployed. See docs/DEPLOYMENT.md.
+- QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
+- Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
+  non-extractable controller key, so a stolen session token alone cannot control a Mac.
+- CSP still allows inline scripts for Nuxt's SPA bootstrap; hashing it is a Phase 4 hardening item.
 - Signing/notarization/Sparkle require an Apple Developer ID (not available yet).
 - Command authenticity is enforced with ES256 signatures; transport confidentiality relies on TLS to Ably.
   The system is **not** end-to-end encrypted.
