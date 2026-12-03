@@ -84,7 +84,10 @@ const esmify = (code) => {
   if (/\brequire\(/.test(out)) throw new Error('unexpected require() left in generated validators');
   // Node imports CJS as { default: fn }; bundlers unwrap it to fn. Support both.
   const header = [...imports]
-    .map(([mod, name]) => `import ${name}_mod from '${mod}.js';\nconst ${name} = ${name}_mod.default ?? ${name}_mod;`)
+    .map(
+      ([mod, name]) =>
+        `import ${name}_mod from '${mod}.js';\nconst ${name} = ${name}_mod.default ?? ${name}_mod;`,
+    )
     .join('\n');
   return header + '\n' + out;
 };
