@@ -1,0 +1,21 @@
+{
+  "type": "audio.output.setVolume",
+  "summary": "Set the default output device's system volume (0-100).",
+  "capability": "audio.output.volume",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 64,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object", "additionalProperties": false, "required": ["volume"],
+    "properties": { "volume": { "type": "integer", "minimum": 0, "maximum": 100 } }
+  },
+  "result": {
+    "type": "object", "additionalProperties": false, "required": ["volume"],
+    "properties": { "volume": { "type": "integer", "minimum": 0, "maximum": 100 } }
+  }
+}

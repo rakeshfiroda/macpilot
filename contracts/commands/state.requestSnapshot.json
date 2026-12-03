@@ -1,0 +1,18 @@
+{
+  "type": "state.requestSnapshot",
+  "summary": "Ask the agent to publish a full device state snapshot on the state channel (used on connect, visibility change and revision gaps).",
+  "capability": "state.sync",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": { "type": "object", "additionalProperties": false, "properties": {} },
+  "result": {
+    "type": "object", "additionalProperties": false, "required": ["revision"],
+    "properties": { "revision": { "type": "integer", "minimum": 0 } }
+  }
+}

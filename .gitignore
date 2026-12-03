@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.output/
+.nuxt/
+.nitro/
+.turbo/
+.wxt/
+.data/
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store
+# Secrets
+.env
+.env.*
+!.env.example
+# Swift / Xcode
+apps/macos/**/.build/
+apps/macos/**/.swiftpm/
+apps/macos/**/xcuserdata/
+DerivedData/
+*.xcresult

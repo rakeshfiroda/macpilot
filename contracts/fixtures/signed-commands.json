@@ -1,0 +1,203 @@
+{
+  "description": "Receiver verification cases. Evaluate in order with one replay store; `after` documents ordering dependencies.",
+  "now": 1796317200000,
+  "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+  "trustedKeys": [
+    {
+      "controllerId": "1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9",
+      "keyId": "9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0",
+      "publicKey": "BFE3-5XzL9VhkgkiBClJd2vQwTyzdIG7sJCHdVcMiEaQY40Dbiwh3GLOBOYEOdXBFtn0eu9oqe4rC03TYXyp-mE"
+    }
+  ],
+  "cases": [
+    {
+      "name": "valid setVolume",
+      "expected": "ok",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000001\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"H3o70tzO9DiJa7q5fuAk_A\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "jeKzgpZxuML5twDrWgro0-oiFRwYAZh8u7YBhh425S-YP5F5rIl4C9WDQ9chChrUDlYZzNW-bI9o9Z8h3Pm1Ug"
+      }
+    },
+    {
+      "name": "replay of valid setVolume",
+      "expected": "REPLAYED_COMMAND",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000001\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"H3o70tzO9DiJa7q5fuAk_A\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "jeKzgpZxuML5twDrWgro0-oiFRwYAZh8u7YBhh425S-YP5F5rIl4C9WDQ9chChrUDlYZzNW-bI9o9Z8h3Pm1Ug"
+      },
+      "after": "valid setVolume"
+    },
+    {
+      "name": "valid mute",
+      "expected": "ok",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000002\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.mute\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"UxGBzsEHS87GRHilnxbAJw\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{}}",
+        "signature": "Tk0UND01nj1TYsG2nhxM8f0gUeJqF0meziUkugtbw-OFoPsZXeMnbGY_q-tq1_xwjys1JrF5Z7bJx0fgLvmWzw"
+      }
+    },
+    {
+      "name": "valid getInfo",
+      "expected": "ok",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000003\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"system.getInfo\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"Zc2VYusQWBSjAGnIt-S8zg\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{}}",
+        "signature": "rKrXCBgR7FPz0OkPyub2W-zKq6y84br0X4qyt6HYx3VNG9A4fWe5ND3SWKr-aAywIxUStMdsXkALaPRQzjrNwg"
+      }
+    },
+    {
+      "name": "tampered envelope",
+      "expected": "INVALID_SIGNATURE",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000004\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"JPMlILi1z8beeW8LKRfmZA\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":99}}",
+        "signature": "6QGndTPkPyFvVwy9P8ALsFR328YrSeDmTRPpD2y8_TT3gCi2KjsfHJh4sVhLD6ReOOaadt-wH1Yp60muHp8tCg"
+      }
+    },
+    {
+      "name": "signature from other message",
+      "expected": "INVALID_SIGNATURE",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000005\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"ZnvN_xLPzJtVyYtxyyN-pg\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "jeKzgpZxuML5twDrWgro0-oiFRwYAZh8u7YBhh425S-YP5F5rIl4C9WDQ9chChrUDlYZzNW-bI9o9Z8h3Pm1Ug"
+      }
+    },
+    {
+      "name": "missing signature field",
+      "expected": "MALFORMED_MESSAGE",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000006\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"ipnzVRxpUOARoQ1HG99Eeg\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}"
+      }
+    },
+    {
+      "name": "wrong algorithm",
+      "expected": "MALFORMED_MESSAGE",
+      "message": {
+        "alg": "HS256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000007\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"r-Pfhtav1W4m9GmozW4tQA\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "dpEIM6P0cEkmAByY50n8rP71tNvh3JqLrQMuJ-bh0NaOGut1sr_mXOJOdV8CEy2tPMzR5Kw2B9kI60ikdfzGNQ"
+      }
+    },
+    {
+      "name": "envelope not json",
+      "expected": "MALFORMED_MESSAGE",
+      "message": {
+        "alg": "ES256",
+        "envelope": "not json",
+        "signature": "UERup9GrWyf3BADjzHUbf7TQRTu29ELwGYfX4vYqDPhmEX8BT9sOKXb2x9bcYo7v6aDjsWBUE4Uzt6g4FA2p4A"
+      }
+    },
+    {
+      "name": "unknown controller key",
+      "expected": "UNTRUSTED_CONTROLLER",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000008\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"mne9DMwn0OzdePVuEcCnzw\",\"keyId\":\"11111111-2222-4333-8444-555555555555\",\"payload\":{\"volume\":45}}",
+        "signature": "7fF3_bpjcuS8ZO6ELsNBIdVSqdbCnwgiNHZZ4ZI9aaYWgrGqykTKuIEIQLIYf1sGT-MckDOqdaa-hotILdhn9w"
+      }
+    },
+    {
+      "name": "wrong device",
+      "expected": "WRONG_DEVICE",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000009\",\"deviceId\":\"aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"byPgxPE81NHxeNmNYHsCtw\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "kjd7PoxJxM4rI5yu9f0Ctn6G1icPV1GgJHMbOQrwR6BpcxtaHj7oEiZ1LAUHfc-ayFe4ZblQ85RiY2F_npjPeg"
+      }
+    },
+    {
+      "name": "future protocol version",
+      "expected": "PROTOCOL_VERSION_UNSUPPORTED",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":2,\"commandId\":\"00000000-0000-4000-8000-000000000010\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"mILeQPo9uIcWvkKVU5f0ow\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "0Mc8a6HuGkLRbvaTu6AoddYILr2h7qzFnSRX24q-zPQWnMXwWEMDWC5OIu3-SdNsvNkNPpMVOHIMnl7Qvk8liQ"
+      }
+    },
+    {
+      "name": "unknown command",
+      "expected": "UNKNOWN_COMMAND",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000011\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"system.shell\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"Qu2MBIqdkeNtejf5Toed7Q\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"cmd\":\"rm -rf /\"}}",
+        "signature": "DHDeasb3fm3oyUvtW8gq6jyH0adEtFwV8U7fiBko4G3nrfJiDyzwx2T2_FUzgyX4UmvZb8_Ov7vxnXk7W0Lpxg"
+      }
+    },
+    {
+      "name": "volume out of range",
+      "expected": "INVALID_PAYLOAD",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000012\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"aoKeLjrI6QVN4g5CFr6KtQ\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":101}}",
+        "signature": "cP5BezbRkt-dDS1QQ-vi-1sPNvfc-m3amSWCI-JyiGaRgkNBnhtOcYtgEZr6EXVofQHaAdx0dOz-NEng_nbqSA"
+      }
+    },
+    {
+      "name": "volume not integer",
+      "expected": "INVALID_PAYLOAD",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000013\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"pH3h-MWKcJFPh5tDnVHDDg\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45.5}}",
+        "signature": "_oZm39ZgaWT_qHVutdc0cZlNYKDhzz1nmxKFvf-H7eUcGAyEwfWy8Xj5IcMzGV3cB8cgOlAcrTOsjPodWq9O-A"
+      }
+    },
+    {
+      "name": "extra payload field",
+      "expected": "INVALID_PAYLOAD",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000014\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"0QI78xRYxMQJlxfDR0PSFQ\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":10,\"x\":1}}",
+        "signature": "Z8PYqm_oiNn7-wL6OB7OhMWe7V_tboU2xStsCjaunrmk-ZDHR7no6DPxtIItzH2rj6Ntp4WRp-sYn7qYZS-faQ"
+      }
+    },
+    {
+      "name": "oversized payload",
+      "expected": "PAYLOAD_TOO_LARGE",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000015\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317199000,\"expiresAt\":1796317209000,\"nonce\":\"P7swPFho9SIBlO2jVgdDgw\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":10,\"pad\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}",
+        "signature": "zZzdD_Fh6mfZ54BvvaJrDHLtUhurFAbMdBeXavQkNgPRgc5spkLo5rAaiKyeZhyRW1KzU6NGCJ6w-gBoccxhQQ"
+      }
+    },
+    {
+      "name": "expired",
+      "expected": "COMMAND_EXPIRED",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000016\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317180000,\"expiresAt\":1796317190000,\"nonce\":\"55Mrr3B_3X2PEU11Zr32gw\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "PsSuQeCh3xUJ9mW84C22Yd47-BU6xmAZq0K4B79EsvgVqlcSrxlmaQ8mlOxwxoOBRqmM4JqioqtiW6NZNrhhhA"
+      }
+    },
+    {
+      "name": "issued in the future",
+      "expected": "COMMAND_NOT_YET_VALID",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000017\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317260000,\"expiresAt\":1796317265000,\"nonce\":\"vSkKNIQu5LhX5KQL0f7I7g\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "ICn0TVgvI-F_er136cXo4i7nvbPZ79GHv4RP9fBf2BmeckpgZT5VPdu4UYCiNQR4z1Q9VJfAv48xRNeNA4TRbg"
+      }
+    },
+    {
+      "name": "ttl too long",
+      "expected": "TTL_TOO_LONG",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000018\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317200000,\"expiresAt\":1796320800000,\"nonce\":\"41nGmMYDAT8uKqRWm37xiQ\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "zasQRzJ8_J9J4p6_kZscWhWR2BtwXsubh-YPcSZL6y-MRDibRe1OIKy-iaX7zxPOcDlBUUse6lB3UBwIJV51rQ"
+      }
+    },
+    {
+      "name": "expires before issue",
+      "expected": "TTL_TOO_LONG",
+      "message": {
+        "alg": "ES256",
+        "envelope": "{\"protocolVersion\":1,\"commandId\":\"00000000-0000-4000-8000-000000000019\",\"deviceId\":\"6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11\",\"controllerId\":\"1b2c3d4e-5f60-4718-8293-a4b5c6d7e8f9\",\"type\":\"audio.output.setVolume\",\"issuedAt\":1796317200000,\"expiresAt\":1796317199999,\"nonce\":\"UaacL5xhXHvae8KmgR-ZFw\",\"keyId\":\"9e8d7c6b-5a49-4382-a716-05f4e3d2c1b0\",\"payload\":{\"volume\":45}}",
+        "signature": "ntDZjocqTP3q2BAMVz4vP6IUyC0HM8mpK_UHCwiw5Jdhb74mnRt8P8OUvig_YvltW_zgvvRcFLXKdYhOxvf4PA"
+      }
+    }
+  ]
+}

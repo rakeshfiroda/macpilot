@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/state-message.json",
+  "title": "StateMessage",
+  "oneOf": [
+    {
+      "title": "StateSnapshot",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "deviceId", "sessionEpoch", "revision", "timestamp", "state"],
+      "properties": {
+        "type": { "const": "device.state.snapshot" },
+        "deviceId": { "type": "string", "maxLength": 64 },
+        "sessionEpoch": { "type": "string", "maxLength": 64 },
+        "revision": { "type": "integer", "minimum": 0 },
+        "timestamp": { "type": "integer", "minimum": 0 },
+        "state": { "$ref": "https://macpilot.dev/schemas/device-state.json" }
+      }
+    },
+    {
+      "title": "StatePatch",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "deviceId", "sessionEpoch", "revision", "timestamp", "changes"],
+      "properties": {
+        "type": { "const": "device.state.patch" },
+        "deviceId": { "type": "string", "maxLength": 64 },
+        "sessionEpoch": { "type": "string", "maxLength": 64 },
+        "revision": { "type": "integer", "minimum": 1 },
+        "timestamp": { "type": "integer", "minimum": 0 },
+        "changes": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 64,
+          "propertyNames": { "pattern": "^[a-zA-Z]+(\\.[a-zA-Z]+){0,4}$" }
+        }
+      }
+    }
+  ]
+}

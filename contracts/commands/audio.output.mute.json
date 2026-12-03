@@ -1,0 +1,18 @@
+{
+  "type": "audio.output.mute",
+  "summary": "Mute the default output device.",
+  "capability": "audio.output.mute",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": { "type": "object", "additionalProperties": false, "properties": {} },
+  "result": {
+    "type": "object", "additionalProperties": false, "required": ["muted"],
+    "properties": { "muted": { "type": "boolean" } }
+  }
+}

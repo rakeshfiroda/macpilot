@@ -1,0 +1,259 @@
+{
+  "description": "Apply in order to an empty client state.",
+  "steps": [
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 1,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 10
+        }
+      },
+      "expected": "needsSnapshot",
+      "reason": "noBaseline"
+    },
+    {
+      "message": {
+        "type": "device.state.snapshot",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 5,
+        "timestamp": 1796317200000,
+        "state": {
+          "audio": {
+            "output": {
+              "volume": 30,
+              "muted": false
+            }
+          }
+        }
+      },
+      "expected": "applied",
+      "state": {
+        "audio": {
+          "output": {
+            "volume": 30,
+            "muted": false
+          }
+        }
+      },
+      "revision": 5
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 6,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 65
+        }
+      },
+      "expected": "applied",
+      "state": {
+        "audio": {
+          "output": {
+            "volume": 65,
+            "muted": false
+          }
+        }
+      },
+      "revision": 6
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 6,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 1
+        }
+      },
+      "expected": "stale"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 4,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 1
+        }
+      },
+      "expected": "stale"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 8,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 1
+        }
+      },
+      "expected": "needsSnapshot",
+      "reason": "gap"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 7,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.muted": true,
+          "device.name": "MacBook Air"
+        }
+      },
+      "expected": "applied",
+      "state": {
+        "audio": {
+          "output": {
+            "volume": 65,
+            "muted": true
+          }
+        },
+        "device": {
+          "name": "MacBook Air"
+        }
+      },
+      "revision": 7
+    },
+    {
+      "message": {
+        "type": "device.state.snapshot",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-1",
+        "revision": 3,
+        "timestamp": 1796317200000,
+        "state": {}
+      },
+      "expected": "stale"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 8,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 1
+        }
+      },
+      "expected": "needsSnapshot",
+      "reason": "epochChanged"
+    },
+    {
+      "message": {
+        "type": "device.state.snapshot",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 0,
+        "timestamp": 1796317200000,
+        "state": {
+          "audio": {
+            "output": {
+              "volume": 20,
+              "muted": false
+            }
+          }
+        }
+      },
+      "expected": "applied",
+      "state": {
+        "audio": {
+          "output": {
+            "volume": 20,
+            "muted": false
+          }
+        }
+      },
+      "revision": 0
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 1,
+        "timestamp": 1796317200000,
+        "changes": {
+          "__proto__.polluted": true
+        }
+      },
+      "expected": "invalid"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 1,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 101
+        }
+      },
+      "expected": "invalid",
+      "note": "the patched state must still satisfy DeviceState"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 1,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.nonexistent": 1
+        }
+      },
+      "expected": "invalid"
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 1,
+        "timestamp": 1796317200000,
+        "changes": {
+          "audio.output.volume": 55
+        }
+      },
+      "expected": "applied",
+      "state": {
+        "audio": {
+          "output": {
+            "volume": 55,
+            "muted": false
+          }
+        }
+      },
+      "revision": 1
+    },
+    {
+      "message": {
+        "type": "device.state.patch",
+        "deviceId": "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11",
+        "sessionEpoch": "epoch-2",
+        "revision": 2,
+        "timestamp": 1796317200000,
+        "changes": {}
+      },
+      "expected": "invalid"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/command-result.json",
+  "title": "CommandResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "commandId", "deviceId", "status", "timestamp"],
+  "properties": {
+    "type": { "const": "command.result" },
+    "commandId": { "type": "string", "maxLength": 64 },
+    "deviceId": { "type": "string", "maxLength": 64 },
+    "status": {
+      "enum": ["accepted", "succeeded", "failed", "rejected", "expired", "unsupported", "permission_denied", "cancelled", "timed_out", "result_unknown"],
+      "description": "`accepted` is the only non-terminal status (pre-execution acknowledgement)."
+    },
+    "timestamp": { "type": "integer", "minimum": 0 },
+    "result": { "type": "object" },
+    "error": { "$ref": "#/$defs/commandError" },
+    "stateRevision": { "type": "integer", "minimum": 0, "description": "Device state revision after execution, if state changed" }
+  },
+  "$defs": {
+    "commandError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message", "retryable"],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{2,63}$" },
+        "message": { "type": "string", "maxLength": 500 },
+        "retryable": { "type": "boolean" }
+      }
+    }
+  }
+}

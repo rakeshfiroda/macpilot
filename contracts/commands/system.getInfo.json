@@ -1,0 +1,24 @@
+{
+  "type": "system.getInfo",
+  "summary": "Return static device information (model, OS, architecture, agent version).",
+  "capability": "system.info",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": { "type": "object", "additionalProperties": false, "properties": {} },
+  "result": {
+    "type": "object", "additionalProperties": false,
+    "required": ["model", "osVersion", "architecture", "agentVersion"],
+    "properties": {
+      "model": { "type": "string", "maxLength": 64 },
+      "osVersion": { "type": "string", "maxLength": 32 },
+      "architecture": { "enum": ["arm64", "x86_64"] },
+      "agentVersion": { "type": "string", "maxLength": 32 }
+    }
+  }
+}

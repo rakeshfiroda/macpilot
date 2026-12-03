@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/command-envelope.json",
+  "title": "CommandEnvelope",
+  "description": "Logical command. Serialized to a UTF-8 JSON string and signed by the controller; see signed-command.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocolVersion", "commandId", "deviceId", "controllerId", "type", "issuedAt", "expiresAt", "nonce", "keyId", "payload"],
+  "properties": {
+    "protocolVersion": { "type": "integer", "minimum": 1, "maximum": 1000 },
+    "commandId": { "$ref": "#/$defs/uuid" },
+    "deviceId": { "$ref": "#/$defs/uuid" },
+    "controllerId": { "$ref": "#/$defs/uuid" },
+    "type": { "type": "string", "pattern": "^[a-z]+(\\.[a-zA-Z]+){1,3}$", "maxLength": 64 },
+    "issuedAt": { "type": "integer", "minimum": 0, "description": "Unix epoch milliseconds" },
+    "expiresAt": { "type": "integer", "minimum": 0, "description": "Unix epoch milliseconds" },
+    "nonce": { "type": "string", "pattern": "^[A-Za-z0-9_-]{22,64}$", "description": "base64url, at least 128 bits" },
+    "keyId": { "$ref": "#/$defs/uuid" },
+    "payload": { "type": "object" }
+  },
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/signed-command.json",
+  "title": "SignedCommand",
+  "description": "Transport wrapper. `envelope` is the exact signed UTF-8 JSON text of a CommandEnvelope; receivers verify the signature over these bytes before parsing, so no cross-language canonicalization is needed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["alg", "envelope", "signature"],
+  "properties": {
+    "alg": { "const": "ES256" },
+    "envelope": { "type": "string", "minLength": 2, "maxLength": 16384 },
+    "signature": { "type": "string", "pattern": "^[A-Za-z0-9_-]{86}$", "description": "base64url of the 64-byte raw (r||s, IEEE P1363) ECDSA P-256 SHA-256 signature" }
+  }
+}

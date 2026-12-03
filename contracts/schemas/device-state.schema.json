@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/device-state.json",
+  "title": "DeviceState",
+  "description": "Authoritative device state as published by the Mac agent. Every category is optional; absent means unknown.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 128 },
+        "model": { "type": "string", "maxLength": 64 },
+        "osVersion": { "type": "string", "maxLength": 32 },
+        "architecture": { "enum": ["arm64", "x86_64"] },
+        "agentVersion": { "type": "string", "maxLength": 32 }
+      }
+    },
+    "connection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "remoteAccessPaused": { "type": "boolean" }
+      }
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "output": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceName": { "type": ["string", "null"], "maxLength": 128 },
+            "volume": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+            "muted": { "type": ["boolean", "null"] }
+          }
+        }
+      }
+    },
+    "capabilities": { "$ref": "https://macpilot.dev/schemas/capabilities.json" }
+  }
+}

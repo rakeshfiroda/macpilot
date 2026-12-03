@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/capabilities.json",
+  "title": "CapabilityMap",
+  "type": "object",
+  "propertyNames": { "pattern": "^[a-z]+(\\.[a-zA-Z]+){1,3}$" },
+  "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["supported", "enabled"],
+    "properties": {
+      "supported": { "type": "boolean" },
+      "enabled": { "type": "boolean" },
+      "reason": {
+        "enum": ["UNSUPPORTED_HARDWARE", "UNSUPPORTED_OS", "PERMISSION_REQUIRED", "DISABLED_BY_USER", "TEMPORARILY_UNAVAILABLE", "VERSION_INCOMPATIBLE", "NO_DEVICE"]
+      }
+    }
+  }
+}
