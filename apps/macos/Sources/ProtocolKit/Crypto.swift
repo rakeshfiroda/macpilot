@@ -1,4 +1,4 @@
-import CryptoKit
+@preconcurrency import CryptoKit
 import Foundation
 
 /// Anything that can produce ES256 signatures (raw r||s, 64 bytes). Implemented by the
