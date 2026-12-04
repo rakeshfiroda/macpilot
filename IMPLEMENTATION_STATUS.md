@@ -26,7 +26,8 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Client bundle | ✅ measured: initial JS ≈ 77 KB gzip; Ably (modular) ≈ 39 KB gzip loaded only on the control screen |
 | PWA manifest + icons | ✅ installable manifest. No service worker yet (Phase 4), so no offline shell |
 | Swift agent: ProtocolKit (verifier ported from TS), SecurityKit (Secure Enclave/Keychain device key, local trust store, SQLite replay store), AgentCore (router, state epoch/revision), AudioKit (Core Audio volume/mute + listeners), CloudAPI, TransportKit (ably-cocoa 1.2.62, pinned so it builds with Xcode older than 16.3), menu bar app | ✅ compiles and **26 XCTest tests pass on GitHub's macos-15 runner** (Xcode 16.4), including the shared signed-command, fingerprint and signed-request fixtures. `MacPilot.app` builds and signs ad hoc in CI. Router logic was tested with a fake audio system |
-| Core Audio on real hardware | 🟡 code written against public APIs only; **not yet run on the user's Mac** (Remote Control attach failed with `start_failed`) |
+| Build + tests on the user's Mac | ✅ MacBook Air, macOS 14.4, Xcode 15.4 / Swift 5.10: `swift build && swift test` pass, `MacPilot.app` builds and the menu bar icon appears (reported by the user, 2026-12-04). Needed `ablyHeaderFix` in Package.swift for Xcode 15 |
+| Core Audio on real hardware | 🟡 app launches on the user's Mac; device name/volume readout and listeners not yet confirmed |
 | Menu bar UI, linking, pairing approval, Ably connection | 🟡 compiled only; not exercised (needs a Mac session and live services) |
 | Live round trip iPhone → Mac | ⛔ needs Supabase/Ably/Vercel credentials and a real-device test by the user |
 
