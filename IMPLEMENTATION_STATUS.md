@@ -31,7 +31,7 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Menu bar UI, linking, pairing approval, Ably connection | ✅ used by the user end to end (2026-12-04) |
 | Live services | ✅ deployed at mac-pilot-iota.vercel.app; Supabase sign-in, Mac linking and phone pairing worked on the user's devices (2026-12-04) |
 | Realtime connection | 🟡 Ably refused ably-cocoa 1.2.62 with error 40168 (the account is billed by monthly active users and needs SDKs that declare a device/server side). Web moved to `@ably/pubsub-device` 3.3.0 / `@ably/pubsub-server` 3.3.0, Mac to ably-pubsub-cocoa 2.0.0. ✅ Both connect: the CI-built Mac app and the phone show Connected (user, 2026-12-04) |
-| Live round trip iPhone ↔ Mac (Phase 1 acceptance) | ✅ on the user's iPhone + MacBook Air (2026-12-04): the phone slider changes the real Mac volume, Mac volume keys update the phone, and it works with the phone on mobile data |
+| Live round trip iPhone ↔ Mac (Phase 1 acceptance) | ✅ on the user's iPhone + MacBook Air (2026-12-04): the phone slider changes the real Mac volume, Mac volume keys update the phone, mute and unmute from the phone work, and it works with the phone on mobile data |
 
 ## Known limitations / decisions
 - Swift is compiled and tested on CI (macOS runner), not on the user's Mac yet.
