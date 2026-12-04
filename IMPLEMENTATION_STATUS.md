@@ -34,7 +34,7 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 ## Known limitations / decisions
 - Swift is compiled and tested on CI (macOS runner), not on the user's Mac yet.
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
-- The app bundle is ad hoc signed: after each rebuild macOS may ask again for Keychain access.
+- The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.
 - Live services are not configured; nothing has been deployed. See docs/DEPLOYMENT.md.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the

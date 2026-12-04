@@ -4,6 +4,7 @@ import AudioKit
 import CloudAPI
 import Foundation
 import ProtocolKit
+import Security
 import SecurityKit
 import ServiceManagement
 import TransportKit
@@ -55,6 +56,13 @@ final class AgentController: ObservableObject {
     }
 
     func start() {
+        // Local audio readout does not depend on the Keychain, so set it up first.
+        audio = audioSystem.outputStatus()
+        // Observe audio for the whole app lifetime: the menu shows it even when not linked,
+        // and audioChanged() also publishes to the phone while online.
+        audioSystem.startObserving { [weak self] in
+            Task { @MainActor [weak self] in await self?.audioChanged() }
+        }
         do {
             let key = try DeviceKey.loadOrCreate(store: secrets)
             self.key = key
@@ -63,15 +71,12 @@ final class AgentController: ObservableObject {
             self.trust = trust
             trusted = trust.all
             replay = try ReplayStore(path: Self.supportFile("replay.sqlite").path)
+        } catch let error as KeychainError where error.status == errSecUserCanceled || error.status == errSecAuthFailed {
+            lastError = "Keychain access was denied. MacPilot keeps its device key there; quit and reopen MacPilot, then choose Always Allow."
+            return
         } catch {
             lastError = "Could not open the local key store: \(error)"
             return
-        }
-        audio = audioSystem.outputStatus()
-        // Observe audio for the whole app lifetime: the menu shows it even when not linked,
-        // and audioChanged() also publishes to the phone while online.
-        audioSystem.startObserving { [weak self] in
-            Task { @MainActor [weak self] in await self?.audioChanged() }
         }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
