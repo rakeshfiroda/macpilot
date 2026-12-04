@@ -2,13 +2,6 @@
 // MacPilot Mac agent. Build: `swift build`; test: `swift test`; app bundle: scripts/build-mac-app.sh
 import PackageDescription
 
-// ably-cocoa ships PrivateHeaders/Ably/ARTSRWebSocket.h as a symlink into SocketRocket/. Clang in
-// Xcode 15.x resolves its `#import "ARTWebSocket.h"` relative to the symlink target and fails to
-// build the Ably module. Adding the real header directory to the search path fixes that; newer
-// toolchains don't need it, and it is harmless there.
-let ablyPrivateHeaders = Context.packageDirectory + "/.build/checkouts/ably-cocoa/Source/PrivateHeaders/Ably"
-let ablyHeaderFix: [SwiftSetting] = [.unsafeFlags(["-Xcc", "-I", "-Xcc", ablyPrivateHeaders])]
-
 let package = Package(
     name: "MacPilot",
     platforms: [.macOS(.v14)],
@@ -16,8 +9,9 @@ let package = Package(
         .executable(name: "MacPilotAgent", targets: ["MacPilotAgent"]),
     ],
     dependencies: [
-        // 1.3+ needs Swift tools 6.1 (Xcode 16.3+); 1.2.62 builds with older Xcode and has the same API we use.
-        .package(url: "https://github.com/ably/ably-cocoa", exact: "1.2.62"),
+        // Ably's device SDK (2.x). Ably rejects the 1.x SDK on accounts billed by monthly active
+        // users, because 1.x does not declare a device or server side. Needs Swift 6.2 (Xcode 26).
+        .package(url: "https://github.com/ably/ably-pubsub-cocoa", exact: "2.0.0"),
     ],
     targets: [
         // Wire protocol: generated catalog, envelope parsing, signature verification,
@@ -32,11 +26,9 @@ let package = Package(
         // HTTPS client for the MacPilot API (enrollment, pairing, realtime tokens).
         .target(name: "CloudAPI", dependencies: ["ProtocolKit"]),
         // Ably realtime transport.
-        .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "Ably", package: "ably-cocoa")],
-                swiftSettings: ablyHeaderFix),
+        .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "AblyPubSubDevice", package: "ably-pubsub-cocoa")]),
         // Menu bar app.
-        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "ProtocolKit"],
-                          swiftSettings: ablyHeaderFix),
+        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "ProtocolKit"]),
 
         .testTarget(name: "ProtocolKitTests", dependencies: ["ProtocolKit"]),
         .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit"]),

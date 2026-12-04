@@ -1,4 +1,4 @@
-import Ably
+import AblyPubSubDevice
 import CloudAPI
 import Foundation
 import ProtocolKit
@@ -38,7 +38,7 @@ public protocol RealtimeTransport: AnyObject {
 public final class AblyRealtimeTransport: RealtimeTransport {
     private let deviceId: String
     private let api: CloudAPI
-    private var client: ARTRealtime?
+    private var client: PubSubClient?
 
     public init(deviceId: String, api: CloudAPI) {
         self.deviceId = deviceId
@@ -47,7 +47,7 @@ public final class AblyRealtimeTransport: RealtimeTransport {
 
     public func connect(onCommand: @escaping (JSONValue) -> Void, onStatus: @escaping (TransportStatus) -> Void) {
         disconnect()
-        let options = ARTClientOptions()
+        let options = ClientOptions()
         let api = self.api
         let deviceId = self.deviceId
         options.authCallback = { _, callback in
@@ -58,7 +58,7 @@ public final class AblyRealtimeTransport: RealtimeTransport {
                         callback(nil, NSError(domain: "MacPilot", code: 1, userInfo: [NSLocalizedDescriptionKey: "Bad token request"]))
                         return
                     }
-                    callback(try ARTTokenRequest.fromJson(dict), nil)
+                    callback(try TokenRequest.fromJson(dict), nil)
                 } catch {
                     callback(nil, error as NSError)
                 }
@@ -67,7 +67,9 @@ public final class AblyRealtimeTransport: RealtimeTransport {
         options.autoConnect = false
         options.echoMessages = false
         options.clientId = "device:\(deviceId)"
-        let client = ARTRealtime(options: options)
+        // The device factory declares this client as running on an end-user device, which
+        // Ably requires on accounts billed by monthly active users (error 40168 otherwise).
+        let client = PubSubDevice.createClient(options: options)
         self.client = client
 
         client.connection.on { change in
@@ -96,11 +98,11 @@ public final class AblyRealtimeTransport: RealtimeTransport {
     }
 
     public func publish(result: CommandResult) {
-        client?.channels.get(Channels.results(deviceId)).publish("result", data: result.json.foundationObject) { _ in }
+        client?.channels.get(Channels.results(deviceId)).publish("result", data: result.json.foundationObject)
     }
 
     public func publish(state: StateMessage) {
-        client?.channels.get(Channels.state(deviceId)).publish("state", data: state.json.foundationObject) { _ in }
+        client?.channels.get(Channels.state(deviceId)).publish("state", data: state.json.foundationObject)
     }
 
     public func disconnect() {
