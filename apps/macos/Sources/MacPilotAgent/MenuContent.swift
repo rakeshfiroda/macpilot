@@ -8,6 +8,7 @@ struct MenuContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
+            audioRow
             Divider()
             switch agent.link {
             case .unlinked: unlinked
@@ -74,7 +75,6 @@ struct MenuContent: View {
 
     private var linked: some View {
         VStack(alignment: .leading, spacing: 10) {
-            audioRow
             pairingSection
             if !agent.trusted.isEmpty {
                 Text("Paired phones").font(.caption).foregroundStyle(.secondary)

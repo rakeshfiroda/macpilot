@@ -68,6 +68,11 @@ final class AgentController: ObservableObject {
             return
         }
         audio = audioSystem.outputStatus()
+        // Observe audio for the whole app lifetime: the menu shows it even when not linked,
+        // and audioChanged() also publishes to the phone while online.
+        audioSystem.startObserving { [weak self] in
+            Task { @MainActor [weak self] in await self?.audioChanged() }
+        }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in self?.transport?.reconnectNow() }
@@ -173,9 +178,6 @@ final class AgentController: ObservableObject {
                 }
             }
         })
-        audioSystem.startObserving { [weak self] in
-            Task { @MainActor [weak self] in await self?.audioChanged() }
-        }
         Task {
             let snapshot = await router.start()
             transport.publish(state: snapshot)
@@ -184,7 +186,6 @@ final class AgentController: ObservableObject {
     }
 
     private func goOffline() {
-        audioSystem.stopObserving()
         transport?.disconnect()
         transport = nil
         router = nil
