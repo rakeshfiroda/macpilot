@@ -40,8 +40,18 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Mac: SystemKit (IOPS battery, IOPM idle-sleep assertion, `pmset sleepnow`/`displaysleepnow` with fixed arguments, CGEvent lock shortcut and brightness keys behind Accessibility, CPU/memory/disk sampling, NSWorkspace apps with a protected-app list), KeepAwakePolicy, router handlers, monitoring leases (sampling only while a phone holds a 30 s lease) | ✅ compiles; Swift tests with fakes pass on CI (Xcode 26) |
 | Mac UI: redesigned menu (status glyph, battery, audio, Remote Access Mode, pairing, safety, Accessibility banner, last remote action) and a Settings window (General, Remote Access, Permissions, Phones) | ✅ compiles on CI and used on the user's Mac |
 | Web: device screens with bottom tabs (Control, Apps, Monitor, More), Control Centre tiles, pointer-capture sliders, bottom-sheet confirmations (sleep, force quit), audio device pickers, app list with lazily fetched icons, live monitor with bounded sparklines and lease renewal only while visible | ✅ typecheck, 37 unit tests, Playwright offline flow; connected screens checked visually with a fake session |
-| Media and Automations tabs | ⏳ Phases 3 and 5 (not shown in the app yet) |
+| Media and Automations tabs | Media: Phase 3 (below). Automations: ⏳ Phase 5 |
 | Device test on the user's MacBook Air M1 + iPhone (2026-12-04) | ✅ the user reported that everything on the checklist works: output/input device switching, mic level and mute, brightness up/down, lock, display off, Remote Access Mode, apps list, icons, open and quit, live monitor. The first build reported no built-in display, so the Brightness card was hidden; fixed by detecting displays on the main thread (commit 77a56b9). Sleep was optional; it was not reported separately |
+
+## Phase 3: Chrome and YouTube Music
+| Item | Status |
+|---|---|
+| Contracts: 18 commands (`media.*` play/pause/toggle/next/previous/seek/volume/shuffle/repeat/search/playTrack/getQueue/openPlayer, `browser.*` listTabs/openTab/activateTab/reloadTab/closeTabs), `media.session` and `browser` state, local IPC message schema | ✅ generated TS + Swift; 48 protocol tests |
+| Mac: `MacPilotHost` native messaging host (only the MacPilot extension origin), Unix socket link to the agent (0700 folder, 0600 socket, same-uid and code-signature check of the host), BrowserBridge, Chrome detection, Settings › Chrome (install/remove the host manifest, show the bundled extension) | ✅ compiles; 50 Swift tests pass on CI (Xcode 26); CI checks the bundle and that the host refuses other callers. ⏳ not yet run on the user's Mac |
+| Chrome extension (WXT, MV3, vanilla TS): background coordinator, YouTube Music adapter (page controls + Media Session, search box, result/queue scraping), tabs (no incognito, host only, http(s) only for opening), popup diagnostics | ✅ typecheck, 34 unit tests with a hand-written page model and fake Chrome APIs. ⏳ real YouTube Music page untested: selectors may need adjusting on device |
+| Web: Media tab (artwork, progress interpolated from the Mac's timestamp, seek, transport, repeat, Mac volume, search, up next, setup states) and Chrome tabs on the Apps tab (switch, reload, multi-select close with confirmation, open link); results checked against their schemas | ✅ typecheck, unit tests, build. ⏳ device test |
+| Shuffle and player volume | ❌ reported unsupported (YouTube Music's shuffle is not a readable toggle; player volume is not reachable from a content script). The phone uses the Mac's system volume |
+| Acceptance: search a song on the iPhone and start playback on the Mac, with nothing streamed to the phone | ⏳ device test pending |
 
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
@@ -57,5 +67,8 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 - Lock Screen and Brightness post the same key events as the keyboard (no public API on Apple Silicon); they need the Accessibility permission, which the user grants on the Mac.
 - MacPilot cannot wake a sleeping Mac. Remote Access Mode only prevents idle sleep; closing the lid still sleeps the Mac.
 
+- YouTube Music is driven through its own page (clicks and the search box), not an API. If YouTube changes the page, the extension reports `incompatible` and the selectors in `apps/extension/lib/ytm/selectors.ts` need an update.
+- Chrome may block playback that does not follow a click on the Mac (autoplay policy). MacPilot reports `AUTOPLAY_BLOCKED` instead of claiming playback started.
+
 ## Manual verification still required
-- None for Phase 2.
+- Phase 3 on the user's Mac and iPhone: Chrome integration setup, loading the extension, search and play, transport, seek, repeat, queue, Chrome tabs.

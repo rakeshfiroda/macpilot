@@ -20,7 +20,8 @@ function headers(): Record<string, string> {
     // Nuxt's SPA shell includes a small inline bootstrap script.
     "script-src 'self' 'unsafe-inline'",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    // Album artwork from YouTube Music's image hosts (loaded with no referrer).
+    "img-src 'self' data: blob: https://lh3.googleusercontent.com https://yt3.googleusercontent.com https://yt3.ggpht.com https://i.ytimg.com",
     "font-src 'self'",
     `connect-src 'self' ${supabase} ${ably}`.replace(/\s+/g, ' '),
     "manifest-src 'self'",

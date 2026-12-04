@@ -23,6 +23,7 @@ const staleNote = computed(() => {
 
 const tabs = [
   { to: '', label: 'Control', icon: 'sliders' },
+  { to: '/media', label: 'Media', icon: 'music' },
   { to: '/apps', label: 'Apps', icon: 'grid' },
   { to: '/monitor', label: 'Monitor', icon: 'activity' },
   { to: '/more', label: 'More', icon: 'more' },

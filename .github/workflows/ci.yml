@@ -81,6 +81,17 @@ jobs:
       - name: Build app bundle (ad hoc signed)
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         run: apps/macos/scripts/build-mac-app.sh
+      - name: Check app bundle (native host + extension)
+        if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
+        working-directory: apps/macos/build/MacPilot.app/Contents
+        run: |
+          test -x MacOS/MacPilotHost
+          test -f Resources/ChromeExtension/manifest.json
+          codesign -dv MacOS/MacPilotHost 2>&1 | grep -q 'Identifier=dev.macpilot.host'
+          # Any caller but the MacPilot extension is refused.
+          if echo | MacOS/MacPilotHost chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/; then exit 1; fi
+          # The extension's origin gets a framed "agent not connected" message, then EOF ends it.
+          MacOS/MacPilotHost chrome-extension://cadeejlfleghgclangpapabenpcbhkhb/ </dev/null | strings | grep -q '"agentConnected":false'
       # Ad hoc signed app for Macs that cannot run Xcode 26 locally. Not notarized.
       - name: Zip app bundle
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}

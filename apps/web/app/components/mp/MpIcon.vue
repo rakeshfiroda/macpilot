@@ -1,6 +1,7 @@
 <script setup lang="ts">
-/** Line icons (24px grid, stroke 2). Decorative: always aria-hidden. */
+/** Line icons (24px grid, stroke 2). Decorative: always aria-hidden. Transport glyphs are solid. */
 const props = defineProps<{ name: string; size?: string }>();
+const SOLID = new Set(['play', 'pause-solid', 'next', 'previous']);
 const paths: Record<string, string[]> = {
   speaker: ['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'],
   'speaker-off': ['M11 5 6 9H2v6h4l5 4V5z', 'm23 9-6 6M17 9l6 6'],
@@ -44,7 +45,41 @@ const paths: Record<string, string[]> = {
     'M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0',
   ],
   pause: ['M6 4h4v16H6zM14 4h4v16h-4z'],
+  'pause-solid': ['M6.5 4.5h3.5v15H6.5zM14 4.5h3.5v15H14z'],
+  play: ['M7 4.5v15l12.5-7.5z'],
+  next: ['M4.5 5.5v13L14 12z', 'M18.5 5.5v13'],
+  previous: ['M19.5 5.5v13L10 12z', 'M5.5 5.5v13'],
+  repeat: [
+    'm17 2 4 4-4 4',
+    'M3 11V9a3 3 0 0 1 3-3h15',
+    'm7 22-4-4 4-4',
+    'M21 13v2a3 3 0 0 1-3 3H3',
+  ],
+  'repeat-one': [
+    'm17 2 4 4-4 4',
+    'M3 11V9a3 3 0 0 1 3-3h15',
+    'm7 22-4-4 4-4',
+    'M21 13v2a3 3 0 0 1-3 3H3',
+    'M11 10.5l1.5-1v5',
+  ],
+  music: [
+    'M9 18V5l12-2v13',
+    'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+  ],
+  globe: [
+    'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z',
+    'M2 12h20',
+    'M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z',
+  ],
+  refresh: ['M21 12a9 9 0 1 1-2.6-6.4L21 8', 'M21 3v5h-5'],
+  list: ['M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
+  external: [
+    'M15 3h6v6',
+    'M10 14 21 3',
+    'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6',
+  ],
 };
+const solid = computed(() => SOLID.has(props.name));
 const d = computed(() => paths[props.name] ?? []);
 </script>
 
@@ -52,7 +87,7 @@ const d = computed(() => paths[props.name] ?? []);
   <svg
     viewBox="0 0 24 24"
     :class="size ?? 'size-5'"
-    fill="none"
+    :fill="solid ? 'currentColor' : 'none'"
     stroke="currentColor"
     stroke-width="2"
     stroke-linecap="round"

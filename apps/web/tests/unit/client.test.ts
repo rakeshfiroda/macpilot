@@ -164,6 +164,21 @@ describe('DeviceSession', () => {
     });
   });
 
+  it('request() fails a result that does not match its schema', async () => {
+    const h = await setup();
+    h.t.emitPresence(true);
+    h.t.emitConn('connected');
+    await vi.waitFor(() => expect(h.t.published).toHaveLength(1));
+    const p = h.s.request('media.search', { query: 'song' });
+    await vi.waitFor(() => expect(h.t.published).toHaveLength(2));
+    const id = envOf(h.t.published[1]!).commandId;
+    const bad = [
+      { id: 'x', title: 'T', subtitle: '', artworkUrl: 'javascript:1', durationSeconds: null },
+    ];
+    h.t.emitResult(result(id, 'succeeded', { result: { results: bad } }));
+    await expect(p).resolves.toMatchObject({ status: 'failed', error: { code: 'INVALID_RESULT' } });
+  });
+
   it('request() resolves immediately when the command cannot be sent', async () => {
     const h = await setup();
     await expect(h.s.request('system.sleep', {})).resolves.toMatchObject({

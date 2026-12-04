@@ -1,5 +1,6 @@
 import {
   COMMAND_CATALOG,
+  RESULT_VALIDATORS,
   EMPTY_SYNCED_STATE,
   applyStateMessage,
   buildEnvelope,
@@ -220,7 +221,17 @@ export class DeviceSession {
     const c = this.find(r.commandId);
     if (!c || TERMINAL.has(c.status)) return; // unknown or already final: ignore late/duplicate results
     if (r.status === 'accepted') return this.update(r.commandId, { status: 'accepted' });
-    if (r.result && this.waiters.has(r.commandId)) this.results.set(r.commandId, r.result);
+    if (r.result && this.waiters.has(r.commandId)) {
+      // The result is shown in the UI (search results, tab titles): check it against its schema.
+      const check = RESULT_VALIDATORS[c.type] as ((v: unknown) => boolean) | undefined;
+      if (check && !check(r.result)) {
+        return this.finish(r.commandId, 'failed', {
+          code: 'INVALID_RESULT',
+          message: 'The Mac sent a result this app does not understand. Update MacPilot.',
+        });
+      }
+      this.results.set(r.commandId, r.result);
+    }
     this.finish(
       r.commandId,
       r.status,

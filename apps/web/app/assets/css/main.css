@@ -84,6 +84,21 @@ body {
   opacity: 0;
 }
 
+/* Now-playing indicator: three bars, transform only. */
+.mp-eq {
+  height: 100%;
+  transform-origin: bottom;
+  animation: mp-eq 900ms var(--ease-in-out) infinite alternate;
+}
+@keyframes mp-eq {
+  from {
+    transform: scaleY(0.3);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
 /* Reduced motion: keep feedback, drop movement. */
 @media (prefers-reduced-motion: reduce) {
   .mp-press:not(:disabled):active {

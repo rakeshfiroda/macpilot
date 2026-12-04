@@ -34,6 +34,22 @@ const labels: Record<string, string> = {
   'apps.quit': 'Quit app',
   'apps.forceQuit': 'Force quit app',
   'system.getInfo': 'Get info',
+  'media.play': 'Play',
+  'media.pause': 'Pause',
+  'media.toggle': 'Play/Pause',
+  'media.next': 'Next song',
+  'media.previous': 'Previous song',
+  'media.seek': 'Seek',
+  'media.setRepeat': 'Repeat',
+  'media.setShuffle': 'Shuffle',
+  'media.setVolume': 'Player volume',
+  'media.search': 'Search music',
+  'media.playTrack': 'Play song',
+  'media.openPlayer': 'Open YouTube Music',
+  'browser.openTab': 'Open link',
+  'browser.activateTab': 'Show tab',
+  'browser.reloadTab': 'Reload tab',
+  'browser.closeTabs': 'Close tabs',
 };
 const hidden = new Set([
   'state.requestSnapshot',
@@ -41,6 +57,8 @@ const hidden = new Set([
   'monitor.unsubscribe',
   'apps.icon',
   'apps.list',
+  'media.getQueue',
+  'browser.listTabs',
 ]);
 const recent = computed(() => c.commands.value.filter((x) => !hidden.has(x.type)).slice(0, 10));
 const ax = computed(() => c.state.value.permissions?.accessibility);
@@ -97,8 +115,8 @@ const ax = computed(() => c.state.value.permissions?.accessibility);
       </dl>
     </UiCard>
     <p class="px-1 text-[13px] leading-snug text-text-3">
-      Media controls and automations arrive in later MacPilot updates. Remove this phone or pause
-      remote access from the MacPilot menu on the Mac.
+      Automations arrive in a later MacPilot update. Remove this phone or pause remote access from
+      the MacPilot menu on the Mac.
     </p>
   </div>
 </template>

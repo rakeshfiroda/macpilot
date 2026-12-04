@@ -13,7 +13,7 @@ Trust boundaries: (1) phone browser, (2) Vercel/Nitro, (3) Supabase, (4) Ably, (
 | Cross-account data access | RLS + automated tests (`scripts/test-db.sh`) |
 | Channel abuse | Ably tokens scoped per device and role (`capabilityFor`) and short-lived |
 | XSS on dashboard | Strict CSP (precompiled validators, no eval), no third-party scripts |
-| Local IPC impersonation | Native messaging host checks the extension origin; host ↔ agent authenticated (Phase 3) |
+| Local IPC impersonation | Native host accepts only the MacPilot extension origin; the agent accepts only its own signed host binary over a private socket (Phase 3, below) |
 
 ## Phase 2 system access
 - **Sleep and display sleep** run `/usr/bin/pmset sleepnow` / `displaysleepnow` with fixed arguments
@@ -29,6 +29,27 @@ Trust boundaries: (1) phone browser, (2) Vercel/Nitro, (3) Supabase, (4) Ably, (
   not paused, and within the battery/power limits; it expires on its own.
 - **Monitoring** samples only while a phone holds a 30 s lease; nothing is stored.
 - Command audit: the `command_audit` table exists, but nothing writes to it yet. When it is wired up it records type and outcome only, never payloads (e.g. which app was opened).
+
+## Phase 3 browser access
+- **Path:** phone → Ably → agent → Unix socket → `MacPilotHost` → Chrome native messaging → extension.
+  Chrome starts the host only for the extension ID in the host manifest; the host also checks the
+  caller origin it is given and exits otherwise.
+- **Agent ↔ host socket:** `~/Library/Application Support/MacPilot/browser.sock` in a 0700 folder,
+  socket 0600. The agent accepts a peer only if it runs as the same user (`getpeereid`) and its code
+  (from the peer's audit token) is the `MacPilotHost` inside the running MacPilot.app with a valid
+  signature. One host at a time; frames are length-prefixed JSON capped at 256 KB (1 MB toward Chrome).
+- **Allowlists on every hop:** the host forwards only the local message kinds and the 18 ops in
+  `contracts/schemas/local-message.schema.json`; the agent re-validates each field and rebuilds the
+  media session from known fields only (lengths capped, https artwork only).
+- **Extension permissions:** `nativeMessaging`, `tabs`, `alarms`, `scripting`, and host access to
+  `https://music.youtube.com/*` only. No cookies permission, no access to other sites' content.
+- **YouTube Music:** controlled through its own page (button clicks, search box, the media element).
+  The extension does not read cookies, call YouTube endpoints, or run code in the page's JavaScript world.
+- **Tabs:** incognito tabs are never listed or changed. Listings carry the title (≤120 characters) and
+  host name only, never full URLs. Only http(s) links can be opened; closing tabs needs confirmation
+  on the phone.
+- **Privacy:** song titles, artists, artwork links, search results and tab titles pass through Ably to
+  the phone, like other state. Nothing is stored in Supabase.
 
 **Not end-to-end encrypted.** Command integrity is end to end (signatures); confidentiality relies on TLS.
 See ADR 0002 for details and the open items.

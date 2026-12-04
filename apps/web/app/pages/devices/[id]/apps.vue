@@ -170,6 +170,8 @@ watch(lastError, (e) => e && (message.value = null));
       <p v-else-if="c.installed.value" class="px-1 text-[14px] text-text-3">No matching apps.</p>
     </section>
 
+    <MpChromeTabs />
+
     <MpSheet
       :open="selected !== null && !confirmForce"
       :title="selected?.name ?? ''"

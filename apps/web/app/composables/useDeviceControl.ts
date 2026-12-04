@@ -19,6 +19,8 @@ const REASONS: Record<string, string> = {
   NO_DEVICE: 'No device',
   TEMPORARILY_UNAVAILABLE: 'Unavailable right now',
   VERSION_INCOMPATIBLE: 'Update MacPilot on the Mac',
+  BROWSER_REQUIRED: 'Open Chrome on the Mac',
+  EXTENSION_REQUIRED: 'Turn on the MacPilot Chrome extension',
 };
 
 export function failureMessage(o: CommandOutcome): string {
@@ -278,6 +280,7 @@ export function useDeviceControl(deviceId: string) {
     commands,
     cap,
     act,
+    request,
     pending,
     errors,
     outputVolume,
