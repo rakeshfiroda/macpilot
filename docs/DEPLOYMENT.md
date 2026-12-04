@@ -6,10 +6,15 @@ No secrets ever go into the repository, the Mac app, or the browser.
 
 ## 1. Supabase
 1. Create a project. Note the **Project URL** and the **anon (publishable) key**.
-2. **Auth → Sign In / Providers → Email**: enable email sign-in and turn on
-   "Confirm email". Then go to **Auth → Email Templates → Magic Link** and make sure the template
-   includes the one-time code `{{ .Token }}`. MacPilot signs in with the
-   6-digit code, not the link, because a link would open Safari instead of the installed app.
+2. **Auth → Sign In / Providers → Email**: enable email sign-in and turn on "Confirm email".
+   Supabase only allows editing email templates with **custom SMTP** (Auth → Emails → SMTP
+   Settings); its built-in sender is also limited to a few emails per hour. For personal use a
+   Gmail app password works: host `smtp.gmail.com`, port `465`, username = your Gmail address,
+   password = an app password (needs 2-Step Verification). Then add the one-time code to **both**
+   templates, **Confirm signup** (used for the first sign-in, which creates the account) and
+   **Magic Link** (later sign-ins), e.g. `<p>Your MacPilot code: <strong>{{ .Token }}</strong></p>`.
+   MacPilot signs in with the code, not the link, because a link would open Safari instead of
+   the installed app.
 3. **Settings → JWT Keys**: use **asymmetric JWT signing keys** (ES256/RS256). The API
    verifies sessions against `<project-url>/auth/v1/.well-known/jwks.json`, so it needs no
    Supabase secret. Legacy HS256-only projects are not supported.
