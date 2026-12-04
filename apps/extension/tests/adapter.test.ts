@@ -14,7 +14,7 @@ import {
   type PageEnv,
 } from '../lib/ytm/adapter';
 import { deepQuery, deepQueryAll, invalidateShadowCache, resolve } from '../lib/ytm/dom';
-import { mount, resultRow, type Mode } from './fixtures/ytm';
+import { ctl as layout, mount, resultRow, type Mode } from './fixtures/ytm';
 
 /** Test lookups that see through shadow roots ('ytmusic-player-bar x' crosses the bar's root). */
 function $<T extends Element = HTMLElement>(sel: string): T {
@@ -25,6 +25,7 @@ function $<T extends Element = HTMLElement>(sel: string): T {
   return el as T;
 }
 const $$ = (sel: string) => deepQueryAll(document, sel) as HTMLElement[];
+const ctl = () => layout((chain) => resolve(document, chain));
 
 let clock = 1_000_000;
 let env: PageEnv;
@@ -35,7 +36,7 @@ function setUrl(path: string) {
   window.history.replaceState(null, '', path);
 }
 
-describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
+describe.each<Mode>(['light', 'shadow', 'closed', 'wiz'])('%s DOM', (mode) => {
   beforeEach(() => {
     mount(mode);
     invalidateShadowCache();
@@ -52,9 +53,11 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
     v.pause = vi.fn(() => {
       paused = true;
     });
-    $<HTMLElement>('#play-pause-button')!.addEventListener('click', () => {
-      paused = !paused;
-    });
+    ctl()
+      .playPause()
+      .addEventListener('click', () => {
+        paused = !paused;
+      });
     env = {
       doc: document,
       win: window,
@@ -94,15 +97,16 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
       });
     });
 
-    it('is loading, then incompatible, when controls are missing', () => {
-      $('ytmusic-player-bar')!.remove();
+    it('is loading, then incompatible, without video and search', () => {
+      $('video')!.remove();
+      $('ytmusic-search-box')!.remove();
       expect(readSession(env).status).toBe('no_player');
       clock += INCOMPATIBLE_AFTER_MS;
       expect(readSession(env).status).toBe('incompatible');
     });
 
     it('reports no track when nothing is loaded', () => {
-      $('ytmusic-player-bar .title')!.textContent = '';
+      ctl().title().textContent = '';
       const s = readSession(env);
       expect(s.title).toBeNull();
       expect(s.positionSeconds).toBeNull();
@@ -110,7 +114,7 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
     });
 
     it('rejects non-https artwork', () => {
-      $('ytmusic-player-bar img')!.setAttribute('src', 'http://x.test/a.jpg');
+      ctl().art().setAttribute('src', 'http://x.test/a.jpg');
       expect(readSession(env).artworkUrl).toBeNull();
     });
   });
@@ -132,11 +136,11 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
       expect(videoIdFromHref('browse/UC123')).toBeNull();
     });
     it('reads repeat from the attribute, then the label', () => {
-      const bar = $('ytmusic-player-bar')!;
+      const bar = ctl().bar();
       bar.setAttribute('repeat-mode', 'ONE');
       expect(readRepeat(env)).toBe('one');
       bar.removeAttribute('repeat-mode');
-      $('.repeat')!.setAttribute('aria-label', 'Repeat all');
+      ctl().repeat().setAttribute('aria-label', 'Repeat all');
       expect(readRepeat(env)).toBe('all');
     });
   });
@@ -213,7 +217,7 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
       $('ytmusic-search-page')!.innerHTML = resultRow('ccccccccccc', 'Third', 'Artist Z');
       $('ytmusic-play-button-renderer')!.addEventListener('click', () => {
         setUrl('/watch?v=ccccccccccc');
-        $('ytmusic-player-bar .title')!.textContent = 'Third';
+        ctl().title().textContent = 'Third';
         paused = false;
       });
       await expect(runOp(env, 'media.playTrack', { trackId: 'ccccccccccc' })).resolves.toEqual({
@@ -257,10 +261,10 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
 
     it('clicks next and previous, and refuses disabled buttons', async () => {
       const next = vi.fn();
-      $('.next-button')!.addEventListener('click', next);
+      ctl().next().addEventListener('click', next);
       await runOp(env, 'media.next', {});
       expect(next).toHaveBeenCalledOnce();
-      $('.previous-button')!.setAttribute('aria-disabled', 'true');
+      ctl().previous().setAttribute('aria-disabled', 'true');
       await expect(runOp(env, 'media.previous', {})).rejects.toMatchObject({
         code: 'NOT_AVAILABLE',
       });
@@ -275,13 +279,20 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
     });
 
     it('cycles repeat until the mode matches', async () => {
-      const bar = $('ytmusic-player-bar')!;
+      const bar = ctl().bar();
+      const button = ctl().repeat();
       const order = ['NONE', 'ALL', 'ONE'];
-      $('.repeat')!.addEventListener('click', () => {
-        bar.setAttribute(
-          'repeat-mode',
-          order[(order.indexOf(bar.getAttribute('repeat-mode')!) + 1) % 3]!,
-        );
+      const labels = ['Repeat off', 'Repeat all', 'Repeat one'];
+      button.addEventListener('click', () => {
+        if (ctl().wiz) {
+          const i = labels.indexOf(button.getAttribute('aria-label')!);
+          button.setAttribute('aria-label', labels[(i + 1) % 3]!);
+        } else {
+          bar.setAttribute(
+            'repeat-mode',
+            order[(order.indexOf(bar.getAttribute('repeat-mode')!) + 1) % 3]!,
+          );
+        }
       });
       await runOp(env, 'media.setRepeat', { mode: 'one' });
       expect(readRepeat(env)).toBe('one');
@@ -321,7 +332,7 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
 
     it('plays a queue item', async () => {
       $$('.song-info')[1]!.addEventListener('click', () => {
-        $('ytmusic-player-bar .title')!.textContent = 'Song Two';
+        ctl().title().textContent = 'Song Two';
         paused = false;
       });
       await expect(runOp(env, 'media.playTrack', { trackId: 'queue_1' })).resolves.toEqual({
@@ -333,23 +344,74 @@ describe.each<Mode>(['light', 'shadow', 'closed'])('%s DOM', (mode) => {
     });
   });
 
+  describe('without recognised player buttons', () => {
+    beforeEach(() => {
+      for (const b of [ctl().playPause(), ctl().next(), ctl().previous(), ctl().repeat()])
+        b.remove();
+    });
+
+    it('stays ready and names what is missing', () => {
+      const s = readSession(env);
+      expect(s.status).toBe('ready');
+      expect(s.title).toBe('Song One');
+      expect(s.message).toBe(
+        'Some YouTube Music controls were not recognised: play/pause, next, previous, repeat.',
+      );
+      expect(s.supports?.repeat).toBe(false);
+    });
+
+    it('plays and pauses through the media element', async () => {
+      await runOp(env, 'media.play', {});
+      expect(v.play).toHaveBeenCalled();
+      expect(paused).toBe(false);
+      await runOp(env, 'media.pause', {});
+      expect(v.pause).toHaveBeenCalled();
+      expect(paused).toBe(true);
+    });
+
+    it('refuses next with a clear error', async () => {
+      await expect(runOp(env, 'media.next', {})).rejects.toMatchObject({
+        code: 'PAGE_INCOMPATIBLE',
+        message: 'MacPilot could not find the YouTube Music next button. Update MacPilot.',
+      });
+    });
+  });
+
   describe('diagnose', () => {
-    it('reports structure and where the player bar was found', () => {
+    it('reports structure, the player outline, and no song text', () => {
+      $('ytmusic-search-page')!.innerHTML = resultRow('ccccccccccc', 'Third', 'Artist Z');
       const d = diagnose(env) as {
         compatible: boolean;
         path: string;
+        missing: string[];
         found: Record<string, boolean>;
-        documentLevel: { playerBar: boolean };
+        documentLevel: { playerBar: boolean; wiz: boolean };
+        controls: Array<Record<string, string>>;
+        searchRowTags: Record<string, number>;
         shadowRoots: number;
         ytmusicTags: string[];
       };
       expect(d.compatible).toBe(true);
-      expect(d.found.playerBar).toBe(true);
+      expect(d.missing).toEqual(mode === 'wiz' ? ['resultRows'] : ['trackInfo', 'shuffle']);
+      expect(d.found.controls).toBe(true);
       expect(d.documentLevel.playerBar).toBe(mode === 'light');
-      expect(d.shadowRoots).toBe(mode === 'light' ? 0 : 3);
-      expect(d.ytmusicTags).toContain('ytmusic-player-bar');
+      expect(d.documentLevel.wiz).toBe(mode === 'wiz');
+      expect(d.shadowRoots).toBe(mode === 'light' || mode === 'wiz' ? 0 : 3);
+      expect(d.ytmusicTags).toContain(
+        mode === 'wiz' ? 'ytmusic-wiz-player-controls' : 'ytmusic-player-bar',
+      );
+      expect(Object.values(d.searchRowTags)).toEqual([1]);
+      if (mode === 'wiz') {
+        expect(d.controls).toContainEqual({
+          tag: 'button',
+          in: 'ytmusic-wiz-player-controls',
+          label: 'Next',
+        });
+        expect(d.controls.some((e) => e.tag === 'path')).toBe(false);
+      }
       expect(d.path).toBe('/');
-      expect(JSON.stringify(d)).not.toContain('Song One');
+      const json = JSON.stringify(d);
+      for (const t of ['Song One', 'Artist A', 'Third']) expect(json).not.toContain(t);
     });
   });
 });

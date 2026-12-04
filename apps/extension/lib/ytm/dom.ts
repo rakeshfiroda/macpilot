@@ -5,6 +5,8 @@
  */
 export type Scope = Document | Element | ShadowRoot;
 export type Sel = string | readonly string[];
+/** Alternatives: the first one that matches anything wins. */
+export type Pick = Sel | { readonly any: readonly Sel[] };
 
 interface ChromeDom {
   openOrClosedShadowRoot?: (el: HTMLElement) => ShadowRoot | null;
@@ -95,7 +97,14 @@ export function deepQuery<T extends Element = Element>(scope: Scope, sel: string
 }
 
 /** Resolve a selector or a chain of selectors, each hop searched inside the previous match. */
-export function resolveAll(scope: Scope, sel: Sel): Element[] {
+export function resolveAll(scope: Scope, sel: Pick): Element[] {
+  if (typeof sel === 'object' && 'any' in sel) {
+    for (const alt of sel.any) {
+      const found = resolveAll(scope, alt);
+      if (found.length) return found;
+    }
+    return [];
+  }
   const chain = typeof sel === 'string' ? [sel] : sel;
   let scopes: Scope[] = [scope];
   for (let i = 0; i < chain.length; i++) {
@@ -113,7 +122,7 @@ export function resolveAll(scope: Scope, sel: Sel): Element[] {
   return [...new Set(scopes as Element[])];
 }
 
-export function resolve<T extends Element = Element>(scope: Scope, sel: Sel): T | null {
+export function resolve<T extends Element = Element>(scope: Scope, sel: Pick): T | null {
   return (resolveAll(scope, sel)[0] as T | undefined) ?? null;
 }
 

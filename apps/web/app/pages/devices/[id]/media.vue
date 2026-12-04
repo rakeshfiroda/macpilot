@@ -320,6 +320,9 @@ const error = computed(
         <p v-if="!control.enabled && control.note" class="text-[13px] text-text-3">
           {{ control.note }}
         </p>
+        <p v-else-if="isReady && session?.message" class="text-[13px] text-text-3">
+          {{ session.message }}
+        </p>
       </section>
 
       <Transition name="mp-fade">

@@ -46,16 +46,20 @@ export default defineContentScript({
       watched = v;
     };
 
-    // Watch the player bar, including its shadow roots if YouTube Music uses shadow DOM.
+    // Watch the player controls, including its shadow roots if YouTube Music uses shadow DOM.
     const observer = new MutationObserver(() => {
       watchVideo();
       soon();
     });
     let observedBar: Element | null = null;
+    let observedInfo: Element | null = null;
     const observe = () => {
-      const bar = resolve(document, S.playerBar);
-      if (bar && bar === observedBar) return;
+      const bar = resolve(document, S.controls);
+      // The newer layout keeps title and artwork outside the controls, in ytmusic-track-info.
+      const info = bar?.localName === 'ytmusic-player-bar' ? null : resolve(document, S.trackInfo);
+      if (bar && bar === observedBar && info === observedInfo) return;
       observedBar = bar;
+      observedInfo = info;
       observer.disconnect();
       const options: MutationObserverInit = {
         subtree: true,
@@ -64,9 +68,12 @@ export default defineContentScript({
         attributes: true,
         attributeFilter: ['src', 'aria-label', 'title', 'repeat-mode', 'repeat-mode_'],
       };
-      observer.observe(bar ?? document.body, options);
-      const own = bar ? shadowOf(bar) : null;
-      if (own) observer.observe(own, options);
+      for (const el of bar ? [bar, info] : [document.body]) {
+        if (!el) continue;
+        observer.observe(el, options);
+        const own = shadowOf(el);
+        if (own) observer.observe(own, options);
+      }
     };
     observe();
     watchVideo();
@@ -76,7 +83,7 @@ export default defineContentScript({
     // if anything changed. report() sends nothing when the session is unchanged.
     setInterval(() => {
       if (document.visibilityState !== 'visible' && observedBar) return;
-      if (!observedBar?.isConnected) {
+      if (!observedBar?.isConnected || (observedInfo && !observedInfo.isConnected)) {
         invalidateShadowCache();
         observedBar = null;
       }

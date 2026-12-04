@@ -5,10 +5,10 @@ import {
   resolve,
   resolveAll,
   structure,
+  type Pick,
   type Scope,
-  type Sel,
 } from './dom';
-import { REQUIRED, S, SELECTORS_VERSION } from './selectors';
+import { CONTROL_NAMES, CONTROLS, REQUIRED, S, SELECTORS_VERSION } from './selectors';
 
 /**
  * YouTube Music adapter. It runs in the content script's isolated world and only uses the
@@ -20,7 +20,7 @@ export interface PageEnv {
   win: Window;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
-  /** Time the content script started; a page with no player bar after 15 s is incompatible. */
+  /** Time the content script started; a page without its core parts after 15 s is incompatible. */
   startedAt: number;
 }
 
@@ -48,7 +48,7 @@ export function clip(s: string | null | undefined, max = TEXT_MAX): string | nul
   return cps.length > max ? cps.slice(0, max).join('') : t;
 }
 
-function text(root: Scope | null, sel: Sel): string | null {
+function text(root: Scope | null, sel: Pick): string | null {
   return clip(root ? (resolve(root, sel)?.textContent ?? null) : null);
 }
 
@@ -77,7 +77,7 @@ export function video(env: PageEnv): HTMLVideoElement | null {
 }
 
 export function readRepeat(env: PageEnv): 'off' | 'all' | 'one' | null {
-  const bar = q(env, 'playerBar');
+  const bar = q(env, 'controls');
   const attr = bar?.getAttribute('repeat-mode') ?? bar?.getAttribute('repeat-mode_');
   if (attr) {
     const a = attr.toUpperCase();
@@ -118,8 +118,13 @@ function bylineParts(env: PageEnv): { artist: string | null; album: string | nul
   return { artist: clip(parts[0]), album: clip(parts[1]) };
 }
 
+/** Playback and search are the core; player buttons are optional (see missingControls). */
 export function compatible(env: PageEnv): boolean {
   return REQUIRED.every((k) => q(env, k) != null);
+}
+
+export function missingControls(env: PageEnv): string[] {
+  return CONTROLS.filter((k) => q(env, k) == null).map((k) => CONTROL_NAMES[k]);
 }
 
 export function readSession(env: PageEnv): MediaSession {
@@ -134,6 +139,7 @@ export function readSession(env: PageEnv): MediaSession {
         };
   }
   const v = video(env);
+  const missing = missingControls(env);
   const md = env.win.navigator.mediaSession?.metadata ?? null;
   const fromBar = bylineParts(env);
   const title = clip(md?.title) ?? text(env.doc, S.title);
@@ -164,24 +170,70 @@ export function readSession(env: PageEnv): MediaSession {
       queue: true,
       search: true,
     },
-    message: null,
+    message: missing.length
+      ? clip(`Some YouTube Music controls were not recognised: ${missing.join(', ')}.`)
+      : null,
   };
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const OUTLINE_MAX = 60;
+
+/**
+ * Structure of the player components: tags, ids, classes and roles. Labels (aria-label/title) are
+ * included only inside the control buttons, where they name actions ("Next"), never song text.
+ */
+function outline(env: PageEnv): Array<Record<string, string>> {
+  const out: Array<Record<string, string>> = [];
+  const parts: Array<[string, boolean]> = [
+    ['ytmusic-wiz-player-controls', true],
+    ['ytmusic-player-bar', true],
+    ['ytmusic-track-info', false],
+  ];
+  for (const [tag, withLabels] of parts) {
+    const host = deepQuery(env.doc, tag);
+    if (!host) continue;
+    for (const el of [host, ...deepQueryAll(host, '*')]) {
+      if (out.length >= OUTLINE_MAX) return out;
+      if (el.namespaceURI === SVG_NS) continue;
+      const e: Record<string, string> = { tag: el.localName };
+      if (el !== host) e.in = tag;
+      if (el.id) e.id = el.id.slice(0, 40);
+      const cls = Array.from(el.classList).slice(0, 3).join(' ');
+      if (cls) e.class = cls.slice(0, 80);
+      const role = el.getAttribute('role');
+      if (role) e.role = role.slice(0, 20);
+      if (withLabels) {
+        const label = clip(el.getAttribute('aria-label') ?? el.getAttribute('title'), 40);
+        if (label) e.label = label;
+      }
+      out.push(e);
+    }
+  }
+  return out;
 }
 
 export function diagnose(env: PageEnv): Record<string, unknown> {
   const found: Record<string, boolean> = {};
   for (const k of Object.keys(S) as Array<keyof typeof S>) found[k] = q(env, k) != null;
   const atDocument = (sel: string) => env.doc.querySelector(sel) != null;
+  const rowTags: Record<string, number> = {};
+  for (const r of resultRows(q(env, 'searchPage') ?? env.doc))
+    rowTags[r.localName] = (rowTags[r.localName] ?? 0) + 1;
   return {
     selectorsVersion: SELECTORS_VERSION,
     compatible: compatible(env),
     path: env.win.location.pathname,
+    missing: Object.keys(found).filter((k) => !found[k]),
     found,
     documentLevel: {
       app: atDocument('ytmusic-app'),
       playerBar: atDocument('ytmusic-player-bar'),
+      wiz: atDocument('ytmusic-wiz-player-controls'),
       video: atDocument('video'),
     },
+    searchRowTags: rowTags,
+    controls: outline(env),
     ...structure(env.doc),
   };
 }
@@ -228,17 +280,68 @@ function rowArtwork(row: Element): string | null {
   return null;
 }
 
+/** Parent element, stepping out of a shadow root to its host. */
+function up(el: Element): Element | null {
+  if (el.parentElement) return el.parentElement;
+  const root = el.getRootNode();
+  return root instanceof ShadowRoot ? root.host : null;
+}
+
+function linkIds(scope: Element): Set<string | null> {
+  return new Set(
+    deepQueryAll(scope, S.rowLink).map((a) => videoIdFromHref(a.getAttribute('href'))),
+  );
+}
+
+/**
+ * The row around a song link when the result renderers are unknown: the nearest ancestor (at most
+ * 6 up) with an image, else the nearest custom element, never one that holds another song's link.
+ */
+function linkRow(link: Element): Element {
+  let custom: Element | null = null;
+  let el: Element = link;
+  for (let i = 0; i < 6; i++) {
+    const parent = up(el);
+    if (!parent || linkIds(parent).size > 1) break;
+    el = parent;
+    if (!custom && el.localName.includes('-') && el.localName !== 'yt-formatted-string')
+      custom = el;
+    if (deepQuery(el, 'img')) return el;
+  }
+  return custom ?? el;
+}
+
+/** Result rows: the known renderers, or rows derived from song links when those are not found. */
+export function resultRows(root: Scope): Element[] {
+  const known = deepQueryAll(root, S.resultRows).filter((r) => deepQuery(r, S.rowLink));
+  if (known.length) return known;
+  const rows: Element[] = [];
+  const seen = new Set<Element>();
+  for (const a of deepQueryAll(root, S.rowLink)) {
+    if (!videoIdFromHref(a.getAttribute('href'))) continue;
+    const r = linkRow(a);
+    if (!seen.has(r)) {
+      seen.add(r);
+      rows.push(r);
+    }
+  }
+  return rows;
+}
+
 export function scrapeResults(env: PageEnv, max = 20): SearchItem[] {
   const root = q(env, 'searchPage') ?? env.doc;
   const out: SearchItem[] = [];
   const seen = new Set<string>();
-  for (const row of deepQueryAll(root, S.resultRows)) {
+  for (const row of resultRows(root)) {
     const link = deepQuery<HTMLAnchorElement>(row, S.rowLink);
     const id = videoIdFromHref(link?.getAttribute('href'));
     if (!id || seen.has(id)) continue;
     const title = text(row, S.rowTitle) ?? clip(link?.textContent);
     if (!title) continue;
-    const secondary = clip(deepQuery(row, S.rowSecondary)?.textContent) ?? '';
+    const secondary =
+      clip(deepQuery(row, S.rowSecondary)?.textContent) ??
+      clip((row.textContent ?? '').replace(title, '').replace(/^\s*•\s*/, '')) ??
+      '';
     const durText = lastDuration(clip(row.textContent) ?? '');
     const subtitle =
       clip(
@@ -299,8 +402,13 @@ async function waitFor(
 
 function must<T extends Element>(env: PageEnv, key: keyof typeof S): T {
   const el = q<T>(env, key);
-  if (!el)
-    throw new OpError('PAGE_INCOMPATIBLE', 'A YouTube Music control is missing. Update MacPilot.');
+  if (!el) {
+    const name = (CONTROL_NAMES as Record<string, string>)[key] ?? 'search';
+    throw new OpError(
+      'PAGE_INCOMPATIBLE',
+      `MacPilot could not find the YouTube Music ${name} button. Update MacPilot.`,
+    );
+  }
   return el;
 }
 
@@ -340,15 +448,18 @@ async function play(env: PageEnv) {
   if (isPlaying(env)) return;
   if (!readSession(env).title)
     throw new OpError('NO_TRACK', 'Nothing is loaded. Search for a song first.');
-  must<HTMLElement>(env, 'playPause').click();
-  await ensurePlaying(env, 1500);
+  const button = q<HTMLElement>(env, 'playPause');
+  button?.click();
+  // Without a recognised button, the media element is started directly.
+  await ensurePlaying(env, button ? 1500 : 0);
 }
 
 async function pause(env: PageEnv) {
   requireLoaded(env);
   if (!isPlaying(env)) return;
-  must<HTMLElement>(env, 'playPause').click();
-  if (!(await waitFor(env, () => !isPlaying(env), 1500))) video(env)?.pause();
+  const button = q<HTMLElement>(env, 'playPause');
+  button?.click();
+  if (!button || !(await waitFor(env, () => !isPlaying(env), 1500))) video(env)?.pause();
 }
 
 async function skip(env: PageEnv, key: 'next' | 'previous') {
@@ -472,7 +583,7 @@ async function playTrack(env: PageEnv, trackId: string): Promise<'started' | 'na
   const root = q(env, 'searchPage') ?? env.doc;
   let row: Element | null = null;
   let link: HTMLAnchorElement | null = null;
-  for (const r of deepQueryAll(root, S.resultRows)) {
+  for (const r of resultRows(root)) {
     const a = (deepQueryAll(r, S.rowLink) as HTMLAnchorElement[]).find(
       (x) => videoIdFromHref(x.getAttribute('href')) === trackId,
     );
