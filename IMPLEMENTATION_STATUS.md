@@ -30,8 +30,8 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Core Audio on real hardware (read + listeners) | ✅ on the user's MacBook Air: menu shows the MacBook speakers; volume keys and mute update the % and icon live (reported by the user, 2026-12-04). Setting volume/mute via a remote command is still untested on hardware |
 | Menu bar UI, linking, pairing approval, Ably connection | 🟡 compiled only; not exercised (needs a Mac session and live services) |
 | Live services | ✅ deployed at mac-pilot-iota.vercel.app; Supabase sign-in, Mac linking and phone pairing worked on the user's devices (2026-12-04) |
-| Realtime connection | 🟡 Ably refused ably-cocoa 1.2.62 with error 40168 (the account is billed by monthly active users and needs SDKs that declare a device/server side). Web moved to `@ably/pubsub-device` 3.3.0 / `@ably/pubsub-server` 3.3.0, Mac to ably-pubsub-cocoa 2.0.0. Not yet confirmed connecting |
-| Live round trip iPhone → Mac | ⛔ pending the realtime connection and a real-device test by the user |
+| Realtime connection | 🟡 Ably refused ably-cocoa 1.2.62 with error 40168 (the account is billed by monthly active users and needs SDKs that declare a device/server side). Web moved to `@ably/pubsub-device` 3.3.0 / `@ably/pubsub-server` 3.3.0, Mac to ably-pubsub-cocoa 2.0.0. ✅ Both connect: the CI-built Mac app and the phone show Connected (user, 2026-12-04) |
+| Live round trip iPhone → Mac | 🟡 phone slider changes the real Mac volume (user's iPhone + MacBook Air, 2026-12-04). Not yet confirmed: Mac → phone updates, and the same over mobile data |
 
 ## Known limitations / decisions
 - Swift is compiled and tested on CI (macOS runner), not on the user's Mac yet.
