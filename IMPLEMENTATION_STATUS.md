@@ -37,11 +37,11 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Item | Status |
 |---|---|
 | Contracts: 18 new typed commands (audio output/input devices, mic level and mute, sleep, lock, Remote Access Mode, display sleep, brightness, apps list/icon/launch/activate/quit/force quit, monitoring leases) and the Phase 2 state (power, battery, monitor, apps, permissions) | ✅ generated TS + Swift; 46 protocol tests; `contracts:check` |
-| Mac: SystemKit (IOPS battery, IOPM idle-sleep assertion, `pmset sleepnow`/`displaysleepnow` with fixed arguments, CGEvent lock shortcut and brightness keys behind Accessibility, CPU/memory/disk sampling, NSWorkspace apps with a protected-app list), KeepAwakePolicy, router handlers, monitoring leases (sampling only while a phone holds a 30 s lease) | ✅ compiles; Swift tests with fakes pass on CI (Xcode 26). **Not yet run on real hardware** |
-| Mac UI: redesigned menu (status glyph, battery, audio, Remote Access Mode, pairing, safety, Accessibility banner, last remote action) and a Settings window (General, Remote Access, Permissions, Phones) | ✅ compiles on CI. Not yet seen on the user's Mac |
-| Web: device screens with bottom tabs (Control, Apps, Monitor, More), Control Centre tiles, pointer-capture sliders, bottom-sheet confirmations (sleep, force quit), audio device pickers, app list with lazily fetched icons, live monitor with bounded sparklines and lease renewal only while visible | ✅ typecheck, 37 unit tests, Playwright offline flow; connected screens checked visually with a fake session. Real Mac not exercised yet |
+| Mac: SystemKit (IOPS battery, IOPM idle-sleep assertion, `pmset sleepnow`/`displaysleepnow` with fixed arguments, CGEvent lock shortcut and brightness keys behind Accessibility, CPU/memory/disk sampling, NSWorkspace apps with a protected-app list), KeepAwakePolicy, router handlers, monitoring leases (sampling only while a phone holds a 30 s lease) | ✅ compiles; Swift tests with fakes pass on CI (Xcode 26) |
+| Mac UI: redesigned menu (status glyph, battery, audio, Remote Access Mode, pairing, safety, Accessibility banner, last remote action) and a Settings window (General, Remote Access, Permissions, Phones) | ✅ compiles on CI and used on the user's Mac |
+| Web: device screens with bottom tabs (Control, Apps, Monitor, More), Control Centre tiles, pointer-capture sliders, bottom-sheet confirmations (sleep, force quit), audio device pickers, app list with lazily fetched icons, live monitor with bounded sparklines and lease renewal only while visible | ✅ typecheck, 37 unit tests, Playwright offline flow; connected screens checked visually with a fake session |
 | Media and Automations tabs | ⏳ Phases 3 and 5 (not shown in the app yet) |
-| Device test (brightness keys on M1, pmset without root, lock shortcut, app icons through Ably, sleep only with the user's go-ahead) | ⏳ pending, needs the user |
+| Device test on the user's MacBook Air M1 + iPhone (2026-12-04) | ✅ the user reported that everything on the checklist works: output/input device switching, mic level and mute, brightness up/down, lock, display off, Remote Access Mode, apps list, icons, open and quit, live monitor. The first build reported no built-in display, so the Brightness card was hidden; fixed by detecting displays on the main thread (commit 77a56b9). Sleep was optional; it was not reported separately |
 
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
@@ -58,4 +58,4 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 - MacPilot cannot wake a sleeping Mac. Remote Access Mode only prevents idle sleep; closing the lid still sleeps the Mac.
 
 ## Manual verification still required
-- Phase 2 commands on the user's MacBook Air (see the Phase 2 table).
+- None for Phase 2.
