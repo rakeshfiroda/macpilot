@@ -1,6 +1,6 @@
 {
   "name": "@macpilot/extension",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "description": "MacPilot Chrome extension: YouTube Music and tab control through the MacPilot Mac app.",

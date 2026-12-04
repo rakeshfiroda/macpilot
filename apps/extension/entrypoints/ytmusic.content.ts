@@ -1,5 +1,6 @@
 import { OpError, type TabMessage, type TabReply } from '../lib/types';
 import { browserEnv, diagnose, readSession, runOp, video } from '../lib/ytm/adapter';
+import { invalidateShadowCache, resolve, shadowOf } from '../lib/ytm/dom';
 import { S } from '../lib/ytm/selectors';
 
 export default defineContentScript({
@@ -45,35 +46,44 @@ export default defineContentScript({
       watched = v;
     };
 
+    // Watch the player bar, including its shadow roots if YouTube Music uses shadow DOM.
     const observer = new MutationObserver(() => {
       watchVideo();
       soon();
     });
+    let observedBar: Element | null = null;
     const observe = () => {
-      const bar = document.querySelector(S.playerBar);
+      const bar = resolve(document, S.playerBar);
+      if (bar && bar === observedBar) return;
+      observedBar = bar;
       observer.disconnect();
-      observer.observe(bar ?? document.body, {
+      const options: MutationObserverInit = {
         subtree: true,
         childList: true,
         characterData: true,
         attributes: true,
         attributeFilter: ['src', 'aria-label', 'title', 'repeat-mode', 'repeat-mode_'],
-      });
+      };
+      observer.observe(bar ?? document.body, options);
+      const own = bar ? shadowOf(bar) : null;
+      if (own) observer.observe(own, options);
     };
     observe();
     watchVideo();
     report(true);
 
-    // Until the player bar appears, recheck (it decides ready vs incompatible).
-    const boot = setInterval(() => {
-      if (document.querySelector(S.playerBar)) {
-        clearInterval(boot);
-        observe();
+    // Fallback while the tab is visible: re-find the player (it can be re-created) and report
+    // if anything changed. report() sends nothing when the session is unchanged.
+    setInterval(() => {
+      if (document.visibilityState !== 'visible' && observedBar) return;
+      if (!observedBar?.isConnected) {
+        invalidateShadowCache();
+        observedBar = null;
       }
+      observe();
       watchVideo();
       report();
     }, 1000);
-    setTimeout(() => clearInterval(boot), 16_000);
 
     setInterval(() => {
       if (watched && !watched.paused) report(true);

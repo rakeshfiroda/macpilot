@@ -52,6 +52,7 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Web: Media tab (artwork, progress interpolated from the Mac's timestamp, seek, transport, repeat, Mac volume, search, up next, setup states) and Chrome tabs on the Apps tab (switch, reload, multi-select close with confirmation, open link); results checked against their schemas | ✅ typecheck, unit tests, build. ⏳ device test |
 | Shuffle and player volume | ❌ reported unsupported (YouTube Music's shuffle is not a readable toggle; player volume is not reachable from a content script). The phone uses the Mac's system volume |
 | Acceptance: search a song on the iPhone and start playback on the Mac, with nothing streamed to the phone | ⏳ device test pending |
+| Device test 1 (2026-12-05, user's MacBook Air + Chrome) | ✅ Chrome integration and the extension connect: popup shows helper Connected and Mac app Running. ❌ YouTube Music page "not recognised": no selector matched, not even the player bar. Likely cause: the page renders inside shadow roots. Extension 0.3.1 searches shadow roots (open, and closed via `chrome.dom`) and the Page check reports page structure; ⏳ retest |
 
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.

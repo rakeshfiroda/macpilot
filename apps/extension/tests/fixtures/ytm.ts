@@ -40,3 +40,31 @@ export function resultRow(id: string, title: string, secondary: string, duration
     <div class="fixed-columns">${duration}</div>
   </ytmusic-responsive-list-item-renderer>`;
 }
+
+export type Mode = 'light' | 'shadow' | 'closed';
+
+/**
+ * Mount PAGE. In shadow modes `ytmusic-app` keeps its content in a shadow root (closed in
+ * 'closed' mode, reachable only through a stubbed chrome.dom), and the player bar and search box
+ * have their own open shadow roots, as a shadow-DOM build of YouTube Music would.
+ */
+export function mount(mode: Mode) {
+  const g = globalThis as { chrome?: unknown };
+  g.chrome = undefined;
+  document.body.innerHTML = PAGE;
+  if (mode === 'light') return;
+  const app = document.querySelector('ytmusic-app')!;
+  const kids = Array.from(app.childNodes);
+  const root = app.attachShadow({ mode: mode === 'closed' ? 'closed' : 'open' });
+  root.append(...kids);
+  for (const tag of ['ytmusic-player-bar', 'ytmusic-search-box']) {
+    const host = root.querySelector(tag)!;
+    const inner = Array.from(host.childNodes);
+    host.attachShadow({ mode: 'open' }).append(...inner);
+  }
+  if (mode === 'closed') {
+    g.chrome = {
+      dom: { openOrClosedShadowRoot: (el: Element) => (el === app ? root : el.shadowRoot) },
+    };
+  }
+}

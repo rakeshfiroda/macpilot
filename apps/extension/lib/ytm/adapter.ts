@@ -1,4 +1,13 @@
 import { OpError, TRACK_ID, type MediaSession, type SearchItem } from '../types';
+import {
+  deepQuery,
+  deepQueryAll,
+  resolve,
+  resolveAll,
+  structure,
+  type Scope,
+  type Sel,
+} from './dom';
 import { REQUIRED, S, SELECTORS_VERSION } from './selectors';
 
 /**
@@ -39,8 +48,13 @@ export function clip(s: string | null | undefined, max = TEXT_MAX): string | nul
   return cps.length > max ? cps.slice(0, max).join('') : t;
 }
 
-function text(root: ParentNode | null, sel: string): string | null {
-  return clip(root?.querySelector(sel)?.textContent ?? null);
+function text(root: Scope | null, sel: Sel): string | null {
+  return clip(root ? (resolve(root, sel)?.textContent ?? null) : null);
+}
+
+/** One page element by selector key, searched through shadow roots. */
+function q<T extends Element = Element>(env: PageEnv, key: keyof typeof S): T | null {
+  return resolve<T>(env.doc, S[key]);
 }
 
 export function httpsUrl(u: string | null | undefined): string | null {
@@ -58,12 +72,12 @@ function round1(n: number): number {
 }
 
 export function video(env: PageEnv): HTMLVideoElement | null {
-  const all = Array.from(env.doc.querySelectorAll<HTMLVideoElement>(S.video));
+  const all = resolveAll(env.doc, S.video) as HTMLVideoElement[];
   return all.find((v) => v.currentSrc || v.src) ?? all[0] ?? null;
 }
 
 export function readRepeat(env: PageEnv): 'off' | 'all' | 'one' | null {
-  const bar = env.doc.querySelector(S.playerBar);
+  const bar = q(env, 'playerBar');
   const attr = bar?.getAttribute('repeat-mode') ?? bar?.getAttribute('repeat-mode_');
   if (attr) {
     const a = attr.toUpperCase();
@@ -71,7 +85,7 @@ export function readRepeat(env: PageEnv): 'off' | 'all' | 'one' | null {
     if (a === 'ALL') return 'all';
     if (a === 'ONE') return 'one';
   }
-  const btn = env.doc.querySelector(S.repeat);
+  const btn = q(env, 'repeat');
   const label = (btn?.getAttribute('aria-label') ?? btn?.getAttribute('title') ?? '').toLowerCase();
   if (!label) return null;
   if (/\bone\b|\b1\b/.test(label)) return 'one';
@@ -93,7 +107,7 @@ function artwork(env: PageEnv): string | null {
     const u = httpsUrl(a.src);
     if (u) return u;
   }
-  const img = env.doc.querySelector<HTMLImageElement>(S.artwork);
+  const img = q<HTMLImageElement>(env, 'artwork');
   return httpsUrl(img?.getAttribute('src'));
 }
 
@@ -105,7 +119,7 @@ function bylineParts(env: PageEnv): { artist: string | null; album: string | nul
 }
 
 export function compatible(env: PageEnv): boolean {
-  return REQUIRED.every((k) => env.doc.querySelector(S[k]) != null);
+  return REQUIRED.every((k) => q(env, k) != null);
 }
 
 export function readSession(env: PageEnv): MediaSession {
@@ -146,7 +160,7 @@ export function readSession(env: PageEnv): MediaSession {
       seek: true,
       volume: false,
       shuffle: false,
-      repeat: env.doc.querySelector(S.repeat) != null,
+      repeat: q(env, 'repeat') != null,
       queue: true,
       search: true,
     },
@@ -156,9 +170,20 @@ export function readSession(env: PageEnv): MediaSession {
 
 export function diagnose(env: PageEnv): Record<string, unknown> {
   const found: Record<string, boolean> = {};
-  for (const k of Object.keys(S) as Array<keyof typeof S>)
-    found[k] = env.doc.querySelector(S[k]) != null;
-  return { selectorsVersion: SELECTORS_VERSION, compatible: compatible(env), found };
+  for (const k of Object.keys(S) as Array<keyof typeof S>) found[k] = q(env, k) != null;
+  const atDocument = (sel: string) => env.doc.querySelector(sel) != null;
+  return {
+    selectorsVersion: SELECTORS_VERSION,
+    compatible: compatible(env),
+    path: env.win.location.pathname,
+    found,
+    documentLevel: {
+      app: atDocument('ytmusic-app'),
+      playerBar: atDocument('ytmusic-player-bar'),
+      video: atDocument('video'),
+    },
+    ...structure(env.doc),
+  };
 }
 
 // ---------- search results and queue ----------
@@ -196,7 +221,7 @@ function biggerArt(u: string | null): string | null {
 }
 
 function rowArtwork(row: Element): string | null {
-  for (const img of Array.from(row.querySelectorAll('img'))) {
+  for (const img of deepQueryAll(row, 'img')) {
     const u = httpsUrl(img.getAttribute('src'));
     if (u) return biggerArt(u);
   }
@@ -204,16 +229,16 @@ function rowArtwork(row: Element): string | null {
 }
 
 export function scrapeResults(env: PageEnv, max = 20): SearchItem[] {
-  const root = env.doc.querySelector(S.searchPage) ?? env.doc;
+  const root = q(env, 'searchPage') ?? env.doc;
   const out: SearchItem[] = [];
   const seen = new Set<string>();
-  for (const row of Array.from(root.querySelectorAll(S.resultRows))) {
-    const link = row.querySelector<HTMLAnchorElement>(S.rowLink);
+  for (const row of deepQueryAll(root, S.resultRows)) {
+    const link = deepQuery<HTMLAnchorElement>(row, S.rowLink);
     const id = videoIdFromHref(link?.getAttribute('href'));
     if (!id || seen.has(id)) continue;
     const title = text(row, S.rowTitle) ?? clip(link?.textContent);
     if (!title) continue;
-    const secondary = clip(row.querySelector(S.rowSecondary)?.textContent) ?? '';
+    const secondary = clip(deepQuery(row, S.rowSecondary)?.textContent) ?? '';
     const durText = lastDuration(clip(row.textContent) ?? '');
     const subtitle =
       clip(
@@ -236,8 +261,8 @@ export function scrapeResults(env: PageEnv, max = 20): SearchItem[] {
 }
 
 export function queueItems(env: PageEnv): Element[] {
-  return Array.from(env.doc.querySelectorAll(S.queueItems)).filter(
-    (el) => !el.closest('[hidden]') && el.querySelector(S.queueTitle) != null,
+  return deepQueryAll(env.doc, S.queueItems).filter(
+    (el) => !el.closest('[hidden]') && deepQuery(el, S.queueTitle) != null,
   );
 }
 
@@ -272,8 +297,8 @@ async function waitFor(
   }
 }
 
-function must<T extends Element>(env: PageEnv, sel: string): T {
-  const el = env.doc.querySelector<T>(sel);
+function must<T extends Element>(env: PageEnv, key: keyof typeof S): T {
+  const el = q<T>(env, key);
   if (!el)
     throw new OpError('PAGE_INCOMPATIBLE', 'A YouTube Music control is missing. Update MacPilot.');
   return el;
@@ -315,20 +340,20 @@ async function play(env: PageEnv) {
   if (isPlaying(env)) return;
   if (!readSession(env).title)
     throw new OpError('NO_TRACK', 'Nothing is loaded. Search for a song first.');
-  must<HTMLElement>(env, S.playPause).click();
+  must<HTMLElement>(env, 'playPause').click();
   await ensurePlaying(env, 1500);
 }
 
 async function pause(env: PageEnv) {
   requireLoaded(env);
   if (!isPlaying(env)) return;
-  must<HTMLElement>(env, S.playPause).click();
+  must<HTMLElement>(env, 'playPause').click();
   if (!(await waitFor(env, () => !isPlaying(env), 1500))) video(env)?.pause();
 }
 
-async function skip(env: PageEnv, sel: string) {
+async function skip(env: PageEnv, key: 'next' | 'previous') {
   requireLoaded(env);
-  const btn = must<HTMLElement>(env, sel);
+  const btn = must<HTMLElement>(env, key);
   if (btn.hasAttribute('disabled') || btn.getAttribute('aria-disabled') === 'true') {
     throw new OpError('NOT_AVAILABLE', 'YouTube Music has nothing to skip to.');
   }
@@ -345,7 +370,7 @@ function seek(env: PageEnv, pos: number) {
 
 async function setRepeat(env: PageEnv, mode: 'off' | 'all' | 'one') {
   requireLoaded(env);
-  const btn = must<HTMLElement>(env, S.repeat);
+  const btn = must<HTMLElement>(env, 'repeat');
   for (let i = 0; i < 3; i++) {
     if (readRepeat(env) === mode) return;
     btn.click();
@@ -366,14 +391,14 @@ function currentQuery(env: PageEnv): string | null {
 
 async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
   requireLoaded(env);
-  const input = must<HTMLInputElement>(env, S.searchInput);
+  const input = must<HTMLInputElement>(env, 'searchInput');
   const before = scrapeResults(env, 3)
     .map((r) => r.id)
     .join(',');
   const sameQuery = currentQuery(env) === query;
   input.focus();
   input.value = query;
-  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   input.dispatchEvent(
     new KeyboardEvent('keydown', {
       key: 'Enter',
@@ -381,6 +406,7 @@ async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
       keyCode: 13,
       which: 13,
       bubbles: true,
+      composed: true,
     }),
   );
   input.blur();
@@ -430,12 +456,12 @@ function urlVideoId(env: PageEnv): string | null {
 
 async function playTrack(env: PageEnv, trackId: string): Promise<'started' | 'navigating'> {
   requireLoaded(env);
-  const q = /^queue_(\d{1,2})$/.exec(trackId);
-  if (q) {
-    const item = queueItems(env)[Number(q[1])];
+  const qm = /^queue_(\d{1,2})$/.exec(trackId);
+  if (qm) {
+    const item = queueItems(env)[Number(qm[1])];
     if (!item) throw new OpError('TRACK_NOT_FOUND', 'That queue item is no longer there.');
     const title = text(item, S.queueTitle);
-    const target = item.querySelector<HTMLElement>(S.queuePlay) ?? (item as HTMLElement);
+    const target = deepQuery<HTMLElement>(item, S.queuePlay) ?? (item as HTMLElement);
     target.click();
     if (!(await waitFor(env, () => titleMatches(env, title), 5000))) {
       throw new OpError('PLAYBACK_NOT_CONFIRMED', 'YouTube Music did not switch to that song.');
@@ -443,11 +469,19 @@ async function playTrack(env: PageEnv, trackId: string): Promise<'started' | 'na
     await ensurePlaying(env, 3000);
     return 'started';
   }
-  const root = env.doc.querySelector(S.searchPage) ?? env.doc;
-  const link = Array.from(root.querySelectorAll<HTMLAnchorElement>(S.rowLink)).find(
-    (a) => videoIdFromHref(a.getAttribute('href')) === trackId,
-  );
-  const row = link?.closest(S.resultRows) ?? null;
+  const root = q(env, 'searchPage') ?? env.doc;
+  let row: Element | null = null;
+  let link: HTMLAnchorElement | null = null;
+  for (const r of deepQueryAll(root, S.resultRows)) {
+    const a = (deepQueryAll(r, S.rowLink) as HTMLAnchorElement[]).find(
+      (x) => videoIdFromHref(x.getAttribute('href')) === trackId,
+    );
+    if (a) {
+      row = r;
+      link = a;
+      break;
+    }
+  }
   if (!link || !row) {
     // Not on screen any more: open the song's page. The page reloads, so the result is reported
     // through the next state update rather than confirmed here.
@@ -456,7 +490,7 @@ async function playTrack(env: PageEnv, trackId: string): Promise<'started' | 'na
     return 'navigating';
   }
   const title = text(row, S.rowTitle) ?? clip(link.textContent);
-  const button = row.querySelector<HTMLElement>(S.rowPlay) ?? link;
+  const button = deepQuery<HTMLElement>(row, S.rowPlay) ?? link;
   button.click();
   if (!(await waitFor(env, () => urlVideoId(env) === trackId || titleMatches(env, title), 6000))) {
     throw new OpError('PLAYBACK_NOT_CONFIRMED', 'YouTube Music did not switch to that song.');
@@ -492,10 +526,10 @@ export async function runOp(
       else await play(env);
       return { accepted: true };
     case 'media.next':
-      await skip(env, S.next);
+      await skip(env, 'next');
       return { accepted: true };
     case 'media.previous':
-      await skip(env, S.previous);
+      await skip(env, 'previous');
       return { accepted: true };
     case 'media.seek':
       seek(env, num(params, 'positionSeconds', 0, 86_400));

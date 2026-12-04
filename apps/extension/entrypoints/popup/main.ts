@@ -16,6 +16,13 @@ const PLAYER: Record<string, string> = {
   signed_out: 'Signed out',
 };
 
+let opened = false;
+$('copy').addEventListener('click', async () => {
+  await navigator.clipboard.writeText($('diag').textContent ?? '');
+  $('copy').textContent = 'Copied';
+  setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
+});
+
 async function refresh() {
   $('version').textContent = `v${chrome.runtime.getManifest().version}`;
   const s = (await chrome.runtime.sendMessage({ type: 'mp:status' })) as Status | undefined;
@@ -35,7 +42,7 @@ async function refresh() {
   hint.hidden = s.native === 'connected' && s.agentConnected;
   hint.textContent =
     s.native !== 'connected'
-      ? 'Open MacPilot on this Mac → Settings → Chrome, and turn on Chrome integration.'
+      ? `Open MacPilot on this Mac → Settings → Chrome, and turn on Chrome integration.${s.lastError ? ` (${s.lastError})` : ''}`
       : 'Open the MacPilot app on this Mac.';
   if (s.session.title) {
     $('now').hidden = false;
@@ -47,7 +54,16 @@ async function refresh() {
       const r = (await chrome.tabs.sendMessage(s.session.tabId, {
         type: 'mp:diagnose',
       })) as TabReply;
-      if (r.ok) $('diag').textContent = JSON.stringify(r.result, null, 2);
+      if (r.ok) {
+        const text = JSON.stringify(r.result, null, 2);
+        if ($('diag').textContent !== text) $('diag').textContent = text;
+        $('copy').hidden = false;
+        // Open the check once, when the page is not recognised.
+        if (s.session.status === 'incompatible' && !opened) {
+          opened = true;
+          ($('check') as HTMLDetailsElement).open = true;
+        }
+      }
     } catch {
       $('diag').textContent = 'The YouTube Music tab did not answer. Reload it.';
     }
