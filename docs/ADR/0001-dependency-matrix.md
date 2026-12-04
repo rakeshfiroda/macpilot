@@ -18,6 +18,7 @@
 
 Swift side: ably-pubsub-cocoa 2.0.0 (exact), product `AblyPubSubDevice`, clients created with `PubSubDevice.createClient`. Ably rejects SDKs that do not declare a device or server side (ably-cocoa 1.x, ably-js 2.x) on accounts billed by monthly active users, with error 40168; ably-cocoa 1.x is now in maintenance mode. 2.0 needs swift-tools 6.2, i.e. Xcode 26, which needs macOS 15.6+. CI builds with Xcode 26 on macos-15 and uploads the app bundle for Macs that cannot. Sparkle is not used yet.
 
-Mac toolchain: the agent must build with Xcode 15.4 / Swift 5.10 on macOS 14.4 (the user's Mac)
-as well as Xcode 16.x. CI's macOS 15 runners only offer Xcode 16.0+ (macos-14 runners are retired);
-16.0–16.4 were verified there. (The Xcode 15 `ablyHeaderFix` for ably-cocoa 1.x was removed with the move to 2.0.)
+Mac toolchain: Xcode 26 / Swift 6.2 (required by ably-pubsub-cocoa 2.x), verified on CI's macos-15
+runner with Xcode 26.3. The app still targets macOS 14. The user's Mac (macOS 14.4, Xcode 15.4) cannot
+build it any more and runs the CI-built app instead. (The Xcode 15 `ablyHeaderFix` for ably-cocoa 1.x
+was removed with the move to 2.0.)
