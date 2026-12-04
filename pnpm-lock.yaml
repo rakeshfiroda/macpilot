@@ -20,12 +20,15 @@ importers:
 
   apps/web:
     dependencies:
+      '@ably/pubsub-device':
+        specifier: 3.3.0
+        version: 3.3.0
+      '@ably/pubsub-server':
+        specifier: 3.3.0
+        version: 3.3.0
       '@macpilot/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      ably:
-        specifier: 2.30.0
-        version: 2.30.0
       jose:
         specifier: 6.2.19
         version: 6.2.19
@@ -100,8 +103,39 @@ importers:
 
 packages:
 
-  '@ably/msgpack-js@0.4.1':
-    resolution: {integrity: sha512-Sjxj6SOr17hExAVrsycN7u6oV4PhZcK7Z2S8dM71CH/butgO47cSo/TL6FJPCXUyDAzKkOWjMUpJGyZkEpyu4Q==}
+  '@ably/pubsub-core@3.3.0':
+    resolution: {integrity: sha512-Df8Ck5ZfteFy3um4q6lkR9w8DR9Tlw+P8aOifgYx1ufDqY+Gl3+AXPzTYqsaB2ODR42hwdKP/ZqteNvgj2rV0Q==}
+    engines: {node: '>=22'}
+
+  '@ably/pubsub-device@3.3.0':
+    resolution: {integrity: sha512-u3nVIDCQ25ZqaG8OP/P0SF0UMpkjzFkPsOddiUC5IO6M5sGBfwi2aGDCv2NrEROLGNi4yddPw2+CrvjIkfEfVg==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      react: '>=16.8.0'
+      react-dom: '>=16.8.0'
+    peerDependenciesMeta:
+      react:
+        optional: true
+      react-dom:
+        optional: true
+
+  '@ably/pubsub-server@3.3.0':
+    resolution: {integrity: sha512-uB8MPeGRq2jRqOg7JXa167yqsrWGu54Jth2R2NDGPjLmVeSN3WvQuBarf3WXEZAMVZzatOmHbi7As7Z54ll5SQ==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@temporalio/activity': 1.x
+      '@temporalio/common': 1.x
+      '@temporalio/plugin': 1.x
+      '@temporalio/workflow': '>=1.18.0 <2.0.0'
+    peerDependenciesMeta:
+      '@temporalio/activity':
+        optional: true
+      '@temporalio/common':
+        optional: true
+      '@temporalio/plugin':
+        optional: true
+      '@temporalio/workflow':
+        optional: true
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     resolution: {integrity: sha512-60vepv88RwcJtSHrD6MjIL6Ta3SOYbgfnkHb+ppAVK+o9mXprRtulx7VlRl3lN3bbvysAfCS7WMVfhUYemB0IQ==}
@@ -1283,18 +1317,6 @@ packages:
     resolution: {integrity: sha512-AO2ac6pjRB3SJmGJo+v5/aK6Omggp6fsLrs6wN9bd35ulu4cCwaAU9+7ZhXjeqHVkaHThLuzH0nZr0YpCDhygg==}
     engines: {node: ^18.17.0 || >=20.5.0}
 
-  ably@2.30.0:
-    resolution: {integrity: sha512-67zEe/PF1yNoAxTuydAvi/nMtUWDeRca8FYsAiWi0Gyko3pp7vw/hGNOAQ38HVRohGsR2iimdNJ8NtSF8Tl2Dg==}
-    engines: {node: '>=16'}
-    peerDependencies:
-      react: '>=16.8.0'
-      react-dom: '>=16.8.0'
-    peerDependenciesMeta:
-      react:
-        optional: true
-      react-dom:
-        optional: true
-
   abort-controller@3.0.0:
     resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
     engines: {node: '>=6.5'}
@@ -1434,10 +1456,6 @@ packages:
   bare-url@2.7.0:
     resolution: {integrity: sha512-48b3W9LRAceBrmsMr5IbSyC1MedLDfhOUOmpnBhCBNCPskfFf+2Ruo0uGn17BxfLTjBavg4bfAOZKRXWRAF1gg==}
 
-  base64-js@1.0.2:
-    resolution: {integrity: sha512-ZXBDPMt/v/8fsIqn+Z5VwrhdR6jVka0bYobHdGia0Nxi7BJ9i/Uvml3AocHIBtIIBhZjBw5MR0aR4ROs/8+SNg==}
-    engines: {node: '>= 0.4'}
-
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
@@ -1451,9 +1469,6 @@ packages:
 
   birpc@2.9.0:
     resolution: {integrity: sha512-KrayHS5pBi69Xi9JmvoqrIgYGDkD6mcSe/i6YKi3w5kekCLzrX4+nawcXqrj2tIp50Kw/mT/s3p+GVK0A0sKxw==}
-
-  bops@1.0.1:
-    resolution: {integrity: sha512-qCMBuZKP36tELrrgXpAfM+gHzqa0nLsWZ+L37ncsb8txYlnAoxOPpVp+g7fK0sGkMXfA0wl8uQkESqw3v4HNag==}
 
   brace-expansion@5.1.2:
     resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
@@ -2850,9 +2865,6 @@ packages:
     resolution: {integrity: sha512-65P7iz6X5yEr1cwcgvQxbbIw7Uk3gOy5dIdtZ4rDveLqhrdJP+Li/Hx6tyK0NEb+2GCyneCMJiGqrADCSNk8sQ==}
     engines: {node: '>=8.0'}
 
-  to-utf8@0.0.1:
-    resolution: {integrity: sha512-zks18/TWT1iHO3v0vFp5qLKOG27m67ycq/Y7a7cTiRuUNlc4gf3HGnkRgMv0NyhnfTamtkYBJl+YeD1/j07gBQ==}
-
   toidentifier@1.0.1:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
     engines: {node: '>=0.6'}
@@ -3364,9 +3376,29 @@ packages:
 
 snapshots:
 
-  '@ably/msgpack-js@0.4.1':
+  '@ably/pubsub-core@3.3.0': {}
+
+  '@ably/pubsub-device@3.3.0':
     dependencies:
-      bops: 1.0.1
+      '@ably/pubsub-core': 3.3.0
+      dequal: 2.0.3
+      fastestsmallesttextencoderdecoder: 1.0.22
+      got: 11.8.6
+      ulid: 2.4.0
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
+
+  '@ably/pubsub-server@3.3.0':
+    dependencies:
+      '@ably/pubsub-core': 3.3.0
+      dequal: 2.0.3
+      got: 11.8.6
+      ws: 8.23.1
+    transitivePeerDependencies:
+      - bufferutil
+      - utf-8-validate
 
   '@apidevtools/json-schema-ref-parser@11.9.3':
     dependencies:
@@ -4701,18 +4733,6 @@ snapshots:
 
   abbrev@3.0.1: {}
 
-  ably@2.30.0:
-    dependencies:
-      '@ably/msgpack-js': 0.4.1
-      dequal: 2.0.3
-      fastestsmallesttextencoderdecoder: 1.0.22
-      got: 11.8.6
-      ulid: 2.4.0
-      ws: 8.23.1
-    transitivePeerDependencies:
-      - bufferutil
-      - utf-8-validate
-
   abort-controller@3.0.0:
     dependencies:
       event-target-shim: 5.0.1
@@ -4841,8 +4861,6 @@ snapshots:
       bare-buffer: 3.7.4
       bare-path: 3.1.3
 
-  base64-js@1.0.2: {}
-
   base64-js@1.5.1: {}
 
   baseline-browser-mapping@2.11.42: {}
@@ -4852,11 +4870,6 @@ snapshots:
       file-uri-to-path: 1.0.0
 
   birpc@2.9.0: {}
-
-  bops@1.0.1:
-    dependencies:
-      base64-js: 1.0.2
-      to-utf8: 0.0.1
 
   brace-expansion@5.1.2:
     dependencies:
@@ -6389,8 +6402,6 @@ snapshots:
   to-regex-range@5.0.1:
     dependencies:
       is-number: 7.0.0
-
-  to-utf8@0.0.1: {}
 
   toidentifier@1.0.1: {}
 

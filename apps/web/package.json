@@ -14,8 +14,9 @@
     "test:e2e": "playwright test --trace off"
   },
   "dependencies": {
+    "@ably/pubsub-device": "3.3.0",
+    "@ably/pubsub-server": "3.3.0",
     "@macpilot/protocol": "workspace:*",
-    "ably": "2.30.0",
     "jose": "6.2.19",
     "pinia": "4.1.0",
     "postgres": "4.2.0",

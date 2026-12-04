@@ -1,5 +1,11 @@
-import { BaseRealtime, FetchRequest, RealtimePresence, WebSocketTransport } from 'ably/modular';
-import type { RealtimeChannel, TokenRequest } from 'ably';
+import {
+  createClient,
+  FetchRequest,
+  RealtimePresence,
+  WebSocketTransport,
+  type PubSubClient,
+} from '@ably/pubsub-device/modular';
+import type { RealtimeChannel, TokenRequest } from '@ably/pubsub-device';
 import { channels, type SignedCommand } from '@macpilot/protocol';
 import type { ConnectionStatus, RealtimeTransport } from './transport';
 
@@ -9,14 +15,14 @@ import type { ConnectionStatus, RealtimeTransport } from './transport';
  * returns a short-lived, channel-scoped TokenRequest. No Ably key is ever in the client.
  */
 export class AblyTransport implements RealtimeTransport {
-  private client: BaseRealtime | null = null;
+  private client: PubSubClient | null = null;
   private connectionListeners = new Set<(s: ConnectionStatus, reason?: string) => void>();
 
   constructor(private readonly getTokenRequest: () => Promise<TokenRequest>) {}
 
-  private ensure(): BaseRealtime {
+  private ensure(): PubSubClient {
     if (this.client) return this.client;
-    this.client = new BaseRealtime({
+    this.client = createClient({
       plugins: { WebSocketTransport, FetchRequest, RealtimePresence },
       autoConnect: false,
       authCallback: (_params, cb) => {
