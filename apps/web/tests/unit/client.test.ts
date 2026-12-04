@@ -136,6 +136,42 @@ describe('DeviceSession', () => {
     expect(h.snap.commands[0]!.status).toBe('succeeded');
   });
 
+  it('request() resolves with the result payload, and with errors without throwing', async () => {
+    const h = await setup();
+    h.t.emitPresence(true);
+    h.t.emitConn('connected');
+    await vi.waitFor(() => expect(h.t.published).toHaveLength(1));
+    const p = h.s.request('apps.list', {});
+    await vi.waitFor(() => expect(h.t.published).toHaveLength(2));
+    const id = envOf(h.t.published[1]!).commandId;
+    const apps = [{ bundleId: 'com.apple.Safari', name: 'Safari' }];
+    h.t.emitResult(result(id, 'succeeded', { result: { apps } }));
+    await expect(p).resolves.toEqual({ status: 'succeeded', result: { apps }, error: undefined });
+    // The payload is not kept in the snapshot.
+    expect(JSON.stringify(h.snap)).not.toContain('com.apple.Safari');
+
+    const q = h.s.request('system.lock', {});
+    await vi.waitFor(() => expect(h.t.published).toHaveLength(3));
+    const id2 = envOf(h.t.published[2]!).commandId;
+    h.t.emitResult(
+      result(id2, 'permission_denied', {
+        error: { code: 'PERMISSION_REQUIRED', message: 'Allow MacPilot', retryable: false },
+      }),
+    );
+    await expect(q).resolves.toMatchObject({
+      status: 'permission_denied',
+      error: { code: 'PERMISSION_REQUIRED' },
+    });
+  });
+
+  it('request() resolves immediately when the command cannot be sent', async () => {
+    const h = await setup();
+    await expect(h.s.request('system.sleep', {})).resolves.toMatchObject({
+      status: 'send_failed',
+      error: { code: 'NOT_CONNECTED' },
+    });
+  });
+
   it('does not queue commands while disconnected or when the Mac is offline', async () => {
     const h = await setup();
     expect((await h.s.send('audio.output.mute', {})).error?.code).toBe('NOT_CONNECTED');

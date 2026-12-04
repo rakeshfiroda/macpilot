@@ -14,7 +14,16 @@
   --color-success: #30d158;
   --color-warning: #ffd60a;
   --color-danger: #ff453a;
+  --color-on-accent: #ffffff;
+  --color-scrim: rgb(0 0 0 / 0.5);
   --radius-tile: 1.25rem;
+  --radius-sheet: 1.75rem;
+  /* Motion (see .claude/skills/macpilot-ui). Never ease-in for UI. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans:
     -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
     sans-serif;
@@ -46,45 +55,48 @@ body {
     env(safe-area-inset-left);
 }
 
+/* Press feedback: scale on touch, interruptible (transition, not keyframes). */
+.mp-press {
+  transition:
+    transform 140ms var(--ease-out),
+    opacity 140ms var(--ease-out),
+    background-color 200ms var(--ease-out),
+    color 200ms var(--ease-out);
+}
+.mp-press:not(:disabled):not([aria-disabled='true']):active {
+  transform: scale(0.97);
+}
+
+/* Route and tab changes: short cross-fade with a 4px lift. */
+.mp-fade-enter-active {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+.mp-fade-leave-active {
+  transition: opacity 120ms var(--ease-out);
+}
+.mp-fade-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.mp-fade-leave-to {
+  opacity: 0;
+}
+
+/* Reduced motion: keep feedback, drop movement. */
 @media (prefers-reduced-motion: reduce) {
+  .mp-press:not(:disabled):active {
+    transform: none;
+    opacity: 0.7;
+  }
+  .mp-fade-enter-from {
+    transform: none;
+  }
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
   }
-}
-
-/* Large, touch-friendly range input. */
-input[type='range'].mp-range {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 100%;
-  height: 3.25rem;
-  border-radius: 1rem;
-  background: linear-gradient(
-    to right,
-    var(--color-text) var(--fill, 0%),
-    var(--color-surface-2) var(--fill, 0%)
-  );
-  cursor: pointer;
-  touch-action: none;
-}
-input[type='range'].mp-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 0;
-  height: 3.25rem;
-}
-input[type='range'].mp-range::-moz-range-thumb {
-  width: 0;
-  height: 3.25rem;
-  border: 0;
-}
-input[type='range'].mp-range:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-input[type='range'].mp-range:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
 }

@@ -33,11 +33,19 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Realtime connection | 🟡 Ably refused ably-cocoa 1.2.62 with error 40168 (the account is billed by monthly active users and needs SDKs that declare a device/server side). Web moved to `@ably/pubsub-device` 3.3.0 / `@ably/pubsub-server` 3.3.0, Mac to ably-pubsub-cocoa 2.0.0. ✅ Both connect: the CI-built Mac app and the phone show Connected (user, 2026-12-04) |
 | Live round trip iPhone ↔ Mac (Phase 1 acceptance) | ✅ on the user's iPhone + MacBook Air (2026-12-04): the phone slider changes the real Mac volume, Mac volume keys update the phone, mute and unmute from the phone work, and it works with the phone on mobile data |
 
+## Phase 2: core system controls
+| Item | Status |
+|---|---|
+| Contracts: 18 new typed commands (audio output/input devices, mic level and mute, sleep, lock, Remote Access Mode, display sleep, brightness, apps list/icon/launch/activate/quit/force quit, monitoring leases) and the Phase 2 state (power, battery, monitor, apps, permissions) | ✅ generated TS + Swift; 46 protocol tests; `contracts:check` |
+| Mac: SystemKit (IOPS battery, IOPM idle-sleep assertion, `pmset sleepnow`/`displaysleepnow` with fixed arguments, CGEvent lock shortcut and brightness keys behind Accessibility, CPU/memory/disk sampling, NSWorkspace apps with a protected-app list), KeepAwakePolicy, router handlers, monitoring leases (sampling only while a phone holds a 30 s lease) | ✅ compiles; Swift tests with fakes pass on CI (Xcode 26). **Not yet run on real hardware** |
+| Mac UI: redesigned menu (status glyph, battery, audio, Remote Access Mode, pairing, safety, Accessibility banner, last remote action) and a Settings window (General, Remote Access, Permissions, Phones) | ✅ compiles on CI. Not yet seen on the user's Mac |
+| Web: device screens with bottom tabs (Control, Apps, Monitor, More), Control Centre tiles, pointer-capture sliders, bottom-sheet confirmations (sleep, force quit), audio device pickers, app list with lazily fetched icons, live monitor with bounded sparklines and lease renewal only while visible | ✅ typecheck, 37 unit tests, Playwright offline flow; connected screens checked visually with a fake session. Real Mac not exercised yet |
+| Media and Automations tabs | ⏳ Phases 3 and 5 (not shown in the app yet) |
+| Device test (brightness keys on M1, pmset without root, lock shortcut, app icons through Ably, sleep only with the user's go-ahead) | ⏳ pending, needs the user |
+
 ## Known limitations / decisions
-- Swift is compiled and tested on CI (macOS runner), not on the user's Mac yet.
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.
-- Live services are not configured; nothing has been deployed. See docs/DEPLOYMENT.md.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
   non-extractable controller key, so a stolen session token alone cannot control a Mac.
@@ -46,6 +54,8 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 - Command authenticity is enforced with ES256 signatures; transport confidentiality relies on TLS to Ably.
   The system is **not** end-to-end encrypted.
 
+- Lock Screen and Brightness post the same key events as the keyboard (no public API on Apple Silicon); they need the Accessibility permission, which the user grants on the Mac.
+- MacPilot cannot wake a sleeping Mac. Remote Access Mode only prevents idle sleep; closing the lid still sleeps the Mac.
+
 ## Manual verification still required
-- Real-device iPhone ↔ Mac round trip over mobile data.
-- Core Audio behaviour on the target MacBook Air M1 (volume and mute listeners).
+- Phase 2 commands on the user's MacBook Air (see the Phase 2 table).

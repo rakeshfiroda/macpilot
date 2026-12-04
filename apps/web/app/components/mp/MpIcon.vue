@@ -1,0 +1,64 @@
+<script setup lang="ts">
+/** Line icons (24px grid, stroke 2). Decorative: always aria-hidden. */
+const props = defineProps<{ name: string; size?: string }>();
+const paths: Record<string, string[]> = {
+  speaker: ['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'],
+  'speaker-off': ['M11 5 6 9H2v6h4l5 4V5z', 'm23 9-6 6M17 9l6 6'],
+  mic: [
+    'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z',
+    'M19 10v2a7 7 0 0 1-14 0v-2M12 19v3',
+  ],
+  'mic-off': [
+    'm2 2 20 20',
+    'M9 9v3a3 3 0 0 0 5.1 2.1M15 9.3V5a3 3 0 0 0-5.9-.7',
+    'M17 16.9A7 7 0 0 1 5 12v-2m14 0v2c0 .8-.1 1.5-.4 2.2M12 19v3',
+  ],
+  moon: ['M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
+  lock: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+  display: ['M3 4h18v12H3z', 'M8 20h8M12 16v4'],
+  'display-off': ['M3 4h18v12H3z', 'M8 20h8M12 16v4', 'm3 4 18 12'],
+  sun: [
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+    'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  ],
+  'sun-dim': ['M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M12 4v1M12 19v1M5 12h1M18 12h1'],
+  cup: [
+    'M17 8h1a4 4 0 0 1 0 8h-1',
+    'M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z',
+    'M6 2v2M10 2v2M14 2v2',
+  ],
+  battery: ['M2 7h16v10H2z', 'M22 11v2'],
+  bolt: ['M13 2 3 14h9l-1 8 10-12h-9l1-8z'],
+  grid: ['M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z'],
+  sliders: ['M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'],
+  activity: ['M22 12h-4l-3 9L9 3l-3 9H2'],
+  more: [
+    'M12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM19 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM5 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
+  ],
+  chevron: ['m9 18 6-6-6-6'],
+  check: ['M20 6 9 17l-5-5'],
+  x: ['M18 6 6 18M6 6l12 12'],
+  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'],
+  power: ['M18.4 6.6a9 9 0 1 1-12.8 0', 'M12 2v10'],
+  hand: [
+    'M18 11V6a2 2 0 0 0-4 0v5M14 10V4a2 2 0 0 0-4 0v6M10 10.5V6a2 2 0 0 0-4 0v8a8 8 0 0 0 16 0v-3a2 2 0 0 0-4 0',
+  ],
+  pause: ['M6 4h4v16H6zM14 4h4v16h-4z'],
+};
+const d = computed(() => paths[props.name] ?? []);
+</script>
+
+<template>
+  <svg
+    viewBox="0 0 24 24"
+    :class="size ?? 'size-5'"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true"
+  >
+    <path v-for="p in d" :key="p" :d="p" />
+  </svg>
+</template>

@@ -32,6 +32,13 @@ export interface SessionSnapshot {
   commands: TrackedCommand[];
 }
 
+/** Terminal outcome of a command, including the Mac's result payload (kept out of the snapshot). */
+export interface CommandOutcome {
+  status: CommandStatus;
+  result?: Record<string, unknown>;
+  error?: { code: string; message: string };
+}
+
 export interface SessionIdentity {
   deviceId: string;
   controllerId: string;
@@ -69,6 +76,8 @@ export class DeviceSession {
   private readonly unsubs: Array<() => void> = [];
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private snapshotRequested = 0;
+  private readonly waiters = new Map<string, Array<(o: CommandOutcome) => void>>();
+  private readonly results = new Map<string, Record<string, unknown>>();
 
   constructor(
     private readonly transport: RealtimeTransport,
@@ -106,6 +115,8 @@ export class DeviceSession {
     this.unsubs.splice(0).forEach((u) => u());
     this.timers.forEach((t) => clearTimeout(t));
     this.timers.clear();
+    this.waiters.clear();
+    this.results.clear();
     this.transport.close();
   }
 
@@ -168,6 +179,26 @@ export class DeviceSession {
     return this.find(env.commandId)!;
   }
 
+  /** Sends a command and resolves with its terminal outcome (never rejects). */
+  async request<T extends CommandType>(
+    type: T,
+    payload: CommandPayloads[T],
+  ): Promise<CommandOutcome> {
+    const c = await this.send(type, payload);
+    if (TERMINAL.has(c.status)) return this.outcome(c);
+    return new Promise((resolve) => {
+      const list = this.waiters.get(c.commandId) ?? [];
+      list.push(resolve);
+      this.waiters.set(c.commandId, list);
+    });
+  }
+
+  private outcome(c: TrackedCommand): CommandOutcome {
+    const result = this.results.get(c.commandId);
+    this.results.delete(c.commandId);
+    return { status: c.status, result, error: c.error };
+  }
+
   private async requestSnapshot(force = false) {
     // At most one snapshot request per 2 s unless forced.
     if (!force && this.now() - this.snapshotRequested < 2000) return;
@@ -189,6 +220,7 @@ export class DeviceSession {
     const c = this.find(r.commandId);
     if (!c || TERMINAL.has(c.status)) return; // unknown or already final: ignore late/duplicate results
     if (r.status === 'accepted') return this.update(r.commandId, { status: 'accepted' });
+    if (r.result && this.waiters.has(r.commandId)) this.results.set(r.commandId, r.result);
     this.finish(
       r.commandId,
       r.status,
@@ -220,7 +252,14 @@ export class DeviceSession {
     const t = this.timers.get(id);
     if (t) (clearTimeout(t), this.timers.delete(id));
     this.update(id, { status, error, stateRevision });
-    return this.find(id)!;
+    const done = this.find(id)!;
+    const waiting = this.waiters.get(id);
+    if (waiting) {
+      this.waiters.delete(id);
+      const o = this.outcome(done);
+      waiting.forEach((w) => w(o));
+    }
+    return done;
   }
 
   private set(patch: Partial<SessionSnapshot>) {
