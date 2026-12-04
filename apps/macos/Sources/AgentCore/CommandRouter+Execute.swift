@@ -1,0 +1,204 @@
+import AudioKit
+import Foundation
+import ProtocolKit
+import SystemKit
+
+extension CommandRouter {
+    func execute(_ cmd: VerifiedCommand) async -> RouterOutput {
+        let id = cmd.envelope.commandId
+        let p = cmd.envelope.payload
+        do {
+            switch cmd.type {
+            // MARK: Audio
+            case .audioOutputSetVolume, .audioInputSetVolume:
+                let scope: AudioScope = cmd.type == .audioOutputSetVolume ? .output : .input
+                guard let volume = p["volume"]?.safeIntegerValue else { return invalid(id, "Missing volume.") }
+                guard audio.status(scope).volumeSettable else { throw AudioError.volumeNotSettable }
+                try audio.setVolume(Int(volume), scope: scope)
+                let status = audio.status(scope)
+                return await succeed(id, ["volume": .number(Double(status.volume ?? Int(volume)))], changes: audioChanges())
+
+            case .audioOutputMute, .audioOutputUnmute, .audioInputMute, .audioInputUnmute:
+                let scope: AudioScope = [.audioOutputMute, .audioOutputUnmute].contains(cmd.type) ? .output : .input
+                let mute = cmd.type == .audioOutputMute || cmd.type == .audioInputMute
+                guard audio.status(scope).muteSettable else { throw AudioError.muteNotSettable }
+                try audio.setMuted(mute, scope: scope)
+                return await succeed(id, ["muted": .bool(audio.status(scope).muted ?? mute)], changes: audioChanges())
+
+            case .audioOutputSelectDevice, .audioInputSelectDevice:
+                let scope: AudioScope = cmd.type == .audioOutputSelectDevice ? .output : .input
+                guard let uid = p["deviceId"]?.stringValue else { return invalid(id, "Missing device.") }
+                try audio.setDefaultDevice(uid, scope: scope)
+                return await succeed(id, ["deviceId": .string(audio.status(scope).deviceId ?? uid)], changes: audioChanges())
+
+            // MARK: System
+            case .systemGetInfo:
+                return RouterOutput(results: [result(id, .succeeded, result: [
+                    "model": .string(info.model), "osVersion": .string(info.osVersion),
+                    "architecture": .string(info.architecture), "agentVersion": .string(info.agentVersion),
+                ])])
+
+            case .stateRequestSnapshot:
+                let snap = await state.snapshot(now: clock())
+                return RouterOutput(results: [result(id, .succeeded, result: ["revision": .number(Double(snap.revision))])],
+                                    state: [snap])
+
+            case .systemSleep:
+                // Acknowledge first; the phone shows "Sleeping…" and must not wait for proof (spec 9.1).
+                let power = system.power
+                return RouterOutput(results: [result(id, .succeeded, result: ["accepted": .bool(true)])],
+                                    deferred: {
+                                        try? await Task.sleep(nanoseconds: 800_000_000)
+                                        try? power.sleepNow()
+                                    })
+
+            case .systemLock:
+                try system.keys.lockScreen()
+                return await succeed(id, ["locked": .bool(true)])
+
+            case .systemKeepAwake:
+                guard let enabled = p["enabled"]?.boolValue else { return invalid(id, "Missing enabled.") }
+                let now = clock()
+                var settings = keepAwake
+                settings.enabled = enabled
+                if enabled {
+                    settings.until = p["durationMinutes"]?.safeIntegerValue.map { now + $0 * 60_000 }
+                    if let only = p["onlyWhileCharging"]?.boolValue { settings.onlyWhileCharging = only }
+                    if let min = p["minBatteryPercent"]?.safeIntegerValue { settings.minBatteryPercent = Int(min) }
+                } else {
+                    settings.until = nil
+                }
+                keepAwake = settings
+                onKeepAwakeChange?(settings)
+                let changes = powerChanges(now: now)
+                return await succeed(id, [
+                    "enabled": .bool(keepAwake.enabled),
+                    "until": keepAwake.until.map { .number(Double($0)) } ?? .null,
+                ], changes: changes)
+
+            // MARK: Display
+            case .displaySleep:
+                let power = system.power
+                return RouterOutput(results: [result(id, .succeeded, result: ["accepted": .bool(true)])],
+                                    deferred: {
+                                        try? await Task.sleep(nanoseconds: 300_000_000)
+                                        try? power.displaySleepNow()
+                                    })
+
+            case .displayAdjustBrightness:
+                guard let direction = p["direction"]?.stringValue else { return invalid(id, "Missing direction.") }
+                guard system.keys.hasBuiltInDisplay() else { throw SystemControlError.unsupported }
+                try system.keys.stepBrightness(up: direction == "up")
+                return await succeed(id, ["direction": .string(direction)])
+
+            // MARK: Apps
+            case .appsList:
+                let apps = system.apps.installed()
+                return RouterOutput(results: [result(id, .succeeded, result: ["apps": .array(apps.map {
+                    .object(["bundleId": .string($0.bundleId), "name": .string($0.name)])
+                })])])
+
+            case .appsIcon:
+                guard let bundleId = p["bundleId"]?.stringValue else { return invalid(id, "Missing app.") }
+                guard let png = system.apps.iconPNG(bundleId: bundleId, maxBytes: 17_000) else { throw SystemControlError.appNotFound }
+                return RouterOutput(results: [result(id, .succeeded, result: [
+                    "bundleId": .string(bundleId), "png": .string(png.base64EncodedString()),
+                ])])
+
+            case .appsLaunch:
+                guard let bundleId = p["bundleId"]?.stringValue else { return invalid(id, "Missing app.") }
+                try await system.apps.launch(bundleId: bundleId)
+                return await succeed(id, ["bundleId": .string(bundleId)], changes: StateMapping.apps(system.apps.running()))
+
+            case .appsActivate:
+                guard let bundleId = p["bundleId"]?.stringValue else { return invalid(id, "Missing app.") }
+                try system.apps.activate(bundleId: bundleId)
+                return await succeed(id, ["bundleId": .string(bundleId)], changes: StateMapping.apps(system.apps.running()))
+
+            case .appsQuit:
+                guard let bundleId = p["bundleId"]?.stringValue else { return invalid(id, "Missing app.") }
+                let requested = try system.apps.quit(bundleId: bundleId)
+                return await succeed(id, ["bundleId": .string(bundleId), "requested": .bool(requested)])
+
+            case .appsForceQuit:
+                guard let bundleId = p["bundleId"]?.stringValue else { return invalid(id, "Missing app.") }
+                let terminated = try system.apps.forceQuit(bundleId: bundleId)
+                return await succeed(id, ["bundleId": .string(bundleId), "terminated": .bool(terminated)])
+
+            // MARK: Monitoring
+            case .monitorSubscribe:
+                let now = clock()
+                monitorLeases[cmd.envelope.controllerId] = now + Int64(Self.monitorLeaseSeconds) * 1000
+                var output = RouterOutput(results: [result(id, .succeeded, result: ["leaseSeconds": .number(Double(Self.monitorLeaseSeconds))])])
+                output.state = await monitorTick()
+                return output
+
+            case .monitorUnsubscribe:
+                monitorLeases[cmd.envelope.controllerId] = nil
+                var output = RouterOutput(results: [result(id, .succeeded, result: ["active": .bool(monitorLive)])])
+                output.state = await monitorTick()
+                return output
+            }
+        } catch let error as AudioError {
+            return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
+        } catch let error as SystemControlError {
+            return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
+        } catch {
+            return RouterOutput(results: [result(id, .failed, error: CommandError(
+                code: "INTERNAL_ERROR", message: "The command failed on the Mac.", retryable: true))])
+        }
+    }
+
+    static func status(for error: AudioError) -> CommandStatus {
+        switch error {
+        case .volumeNotSettable, .muteNotSettable: return .unsupported
+        case .unknownDevice: return .rejected
+        case .noOutputDevice, .noInputDevice, .coreAudio: return .failed
+        }
+    }
+
+    static func commandError(for error: AudioError) -> CommandError {
+        switch error {
+        case .noOutputDevice:
+            return CommandError(code: "NO_OUTPUT_DEVICE", message: "This Mac has no audio output device right now.", retryable: true)
+        case .noInputDevice:
+            return CommandError(code: "NO_INPUT_DEVICE", message: "This Mac has no microphone right now.", retryable: true)
+        case .volumeNotSettable:
+            return CommandError(code: "VOLUME_NOT_SETTABLE", message: "This device does not allow volume changes.", retryable: false)
+        case .muteNotSettable:
+            return CommandError(code: "MUTE_NOT_SETTABLE", message: "This device has no mute control.", retryable: false)
+        case .unknownDevice:
+            return CommandError(code: "UNKNOWN_DEVICE", message: "That audio device is no longer connected.", retryable: false)
+        case .coreAudio(let status):
+            return CommandError(code: "AUDIO_ERROR", message: "Core Audio error \(status).", retryable: true)
+        }
+    }
+
+    static func status(for error: SystemControlError) -> CommandStatus {
+        switch error {
+        case .accessibilityRequired: return .permissionDenied
+        case .unsupported: return .unsupported
+        case .appNotFound, .appNotRunning, .protectedApp: return .rejected
+        case .failed: return .failed
+        }
+    }
+
+    static func commandError(for error: SystemControlError) -> CommandError {
+        switch error {
+        case .accessibilityRequired:
+            return CommandError(code: "PERMISSION_REQUIRED",
+                                message: "Allow MacPilot in System Settings › Privacy & Security › Accessibility on the Mac.",
+                                retryable: false)
+        case .unsupported:
+            return CommandError(code: "UNSUPPORTED", message: "This Mac does not support that.", retryable: false)
+        case .appNotFound:
+            return CommandError(code: "APP_NOT_FOUND", message: "That app is not installed on this Mac.", retryable: false)
+        case .appNotRunning:
+            return CommandError(code: "APP_NOT_RUNNING", message: "That app is not running.", retryable: false)
+        case .protectedApp:
+            return CommandError(code: "PROTECTED_APP", message: "MacPilot does not quit this app remotely.", retryable: false)
+        case .failed(let message):
+            return CommandError(code: "FAILED", message: String(message.prefix(200)), retryable: true)
+        }
+    }
+}

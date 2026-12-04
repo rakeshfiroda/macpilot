@@ -1,0 +1,30 @@
+{
+  "type": "system.sleep",
+  "summary": "Put the Mac to sleep. The agent acknowledges before sleeping; the result may never arrive.",
+  "capability": "system.sleep",
+  "risk": "high",
+  "confirmation": "phone",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 16,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "type": "audio.input.unmute",
+  "summary": "Unmute the default input device, when the device supports a mute control.",
+  "capability": "audio.input.mute",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "muted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "muted"
+    ]
+  }
+}

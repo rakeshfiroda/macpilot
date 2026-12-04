@@ -21,16 +21,19 @@ let package = Package(
         .target(name: "SecurityKit", dependencies: ["ProtocolKit"], linkerSettings: [.linkedLibrary("sqlite3")]),
         // Core Audio default-output volume/mute with property listeners.
         .target(name: "AudioKit", linkerSettings: [.linkedFramework("CoreAudio"), .linkedFramework("AudioToolbox")]),
+        // Power, displays, key events (lock, brightness), monitoring and apps through public APIs.
+        .target(name: "SystemKit", linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("AppKit"),
+                                                    .linkedFramework("ApplicationServices")]),
         // Device state (epoch + revision), command router, handlers.
-        .target(name: "AgentCore", dependencies: ["ProtocolKit", "SecurityKit", "AudioKit"]),
+        .target(name: "AgentCore", dependencies: ["ProtocolKit", "SecurityKit", "AudioKit", "SystemKit"]),
         // HTTPS client for the MacPilot API (enrollment, pairing, realtime tokens).
         .target(name: "CloudAPI", dependencies: ["ProtocolKit"]),
         // Ably realtime transport.
         .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "AblyPubSubDevice", package: "ably-pubsub-cocoa")]),
         // Menu bar app.
-        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "ProtocolKit"]),
+        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "SystemKit", "ProtocolKit"]),
 
         .testTarget(name: "ProtocolKitTests", dependencies: ["ProtocolKit"]),
-        .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit"]),
+        .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit", "SystemKit"]),
     ]
 )

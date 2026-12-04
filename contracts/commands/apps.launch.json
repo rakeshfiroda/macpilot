@@ -1,0 +1,43 @@
+{
+  "type": "apps.launch",
+  "summary": "Launch an application by bundle id, or bring it to the front if it is running.",
+  "capability": "apps.launch",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 10000,
+  "maxPayloadBytes": 320,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "bundleId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9.-]+$"
+      }
+    },
+    "required": [
+      "bundleId"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "bundleId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9.-]+$"
+      }
+    },
+    "required": [
+      "bundleId"
+    ]
+  }
+}

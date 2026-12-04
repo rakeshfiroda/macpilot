@@ -1,0 +1,30 @@
+{
+  "type": "system.lock",
+  "summary": "Lock the screen (needs the Accessibility permission on the Mac).",
+  "capability": "system.lock",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "locked": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "locked"
+    ]
+  }
+}

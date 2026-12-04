@@ -1,0 +1,45 @@
+{
+  "type": "display.adjustBrightness",
+  "summary": "Step the built-in display brightness up or down by one system step (needs the Accessibility permission). The level itself cannot be read.",
+  "capability": "display.brightness",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 48,
+  "idempotent": false,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "direction": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    "required": [
+      "direction"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "direction": {
+        "type": "string",
+        "enum": [
+          "up",
+          "down"
+        ]
+      }
+    },
+    "required": [
+      "direction"
+    ]
+  }
+}

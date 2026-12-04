@@ -1,0 +1,30 @@
+{
+  "type": "monitor.unsubscribe",
+  "summary": "End this controller's monitoring lease.",
+  "capability": "monitor.live",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "active": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "active"
+    ]
+  }
+}

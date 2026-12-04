@@ -90,7 +90,76 @@ output?: {
 deviceName?: (string | null)
 volume?: (number | null)
 muted?: (boolean | null)
+deviceId?: (string | null)
+/**
+ * @maxItems 32
+ */
+devices?: {
+id: string
+name: string
+}[]
 }
+input?: {
+deviceId?: (string | null)
+deviceName?: (string | null)
+volume?: (number | null)
+muted?: (boolean | null)
+/**
+ * @maxItems 32
+ */
+devices?: {
+id: string
+name: string
+}[]
+}
+}
+power?: {
+battery?: (null | {
+percent?: number
+charging?: boolean
+pluggedIn?: boolean
+minutesRemaining?: (number | null)
+})
+thermalState?: ("nominal" | "fair" | "serious" | "critical")
+keepAwake?: {
+enabled?: boolean
+active?: boolean
+until?: (number | null)
+onlyWhileCharging?: boolean
+minBatteryPercent?: (number | null)
+reason?: (null | "user" | "battery_low" | "unplugged" | "expired")
+}
+}
+monitor?: {
+live?: boolean
+sampledAt?: (number | null)
+cpuPercent?: (number | null)
+memory?: {
+usedBytes?: number
+totalBytes?: number
+pressure?: ("normal" | "warning" | "critical")
+}
+disk?: {
+freeBytes?: number
+totalBytes?: number
+}
+uptimeSeconds?: (number | null)
+}
+apps?: {
+/**
+ * @maxItems 200
+ */
+running?: {
+bundleId: string
+name: string
+active: boolean
+}[]
+}
+permissions?: {
+accessibility?: boolean
+}
+display?: {
+hasBuiltIn?: boolean
 }
 capabilities?: CapabilityMap
 }
@@ -130,12 +199,109 @@ changes: {
 }
 }
 
+export interface AppsActivatePayload {
+bundleId: string
+}
+
+export interface AppsActivateResult {
+bundleId: string
+}
+
+export interface AppsForceQuitPayload {
+bundleId: string
+}
+
+export interface AppsForceQuitResult {
+bundleId: string
+terminated: boolean
+}
+
+export interface AppsIconPayload {
+bundleId: string
+}
+
+export interface AppsIconResult {
+bundleId: string
+png: string
+}
+
+export interface AppsLaunchPayload {
+bundleId: string
+}
+
+export interface AppsLaunchResult {
+bundleId: string
+}
+
+export interface AppsListPayload {
+
+}
+
+export interface AppsListResult {
+/**
+ * @maxItems 500
+ */
+apps: {
+bundleId: string
+name: string
+}[]
+}
+
+export interface AppsQuitPayload {
+bundleId: string
+}
+
+export interface AppsQuitResult {
+bundleId: string
+requested: boolean
+}
+
+export interface AudioInputMutePayload {
+
+}
+
+export interface AudioInputMuteResult {
+muted: boolean
+}
+
+export interface AudioInputSelectDevicePayload {
+deviceId: string
+}
+
+export interface AudioInputSelectDeviceResult {
+deviceId: string
+}
+
+export interface AudioInputSetVolumePayload {
+volume: number
+}
+
+export interface AudioInputSetVolumeResult {
+volume: number
+}
+
+export interface AudioInputUnmutePayload {
+
+}
+
+export interface AudioInputUnmuteResult {
+muted: boolean
+}
+
 export interface AudioOutputMutePayload {
 
 }
 
 export interface AudioOutputMuteResult {
 muted: boolean
+}
+
+export interface AudioOutputSelectDevicePayload {
+deviceId: string
+}
+
+export interface AudioOutputSelectDeviceResult {
+deviceId: string
 }
 
 export interface AudioOutputSetVolumePayload {
@@ -152,6 +318,38 @@ export interface AudioOutputUnmutePayload {
 
 export interface AudioOutputUnmuteResult {
 muted: boolean
+}
+
+export interface DisplayAdjustBrightnessPayload {
+direction: ("up" | "down")
+}
+
+export interface DisplayAdjustBrightnessResult {
+direction: ("up" | "down")
+}
+
+export interface DisplaySleepPayload {
+
+}
+
+export interface DisplaySleepResult {
+accepted: boolean
+}
+
+export interface MonitorSubscribePayload {
+intervalMs?: number
+}
+
+export interface MonitorSubscribeResult {
+leaseSeconds: number
+}
+
+export interface MonitorUnsubscribePayload {
+
+}
+
+export interface MonitorUnsubscribeResult {
+active: boolean
 }
 
 export interface StateRequestSnapshotPayload {
@@ -173,18 +371,82 @@ architecture: ("arm64" | "x86_64")
 agentVersion: string
 }
 
+export interface SystemKeepAwakePayload {
+enabled: boolean
+durationMinutes?: number
+onlyWhileCharging?: boolean
+minBatteryPercent?: number
+}
+
+export interface SystemKeepAwakeResult {
+enabled: boolean
+until: (number | null)
+}
+
+export interface SystemLockPayload {
+
+}
+
+export interface SystemLockResult {
+locked: boolean
+}
+
+export interface SystemSleepPayload {
+
+}
+
+export interface SystemSleepResult {
+accepted: boolean
+}
+
 export interface CommandPayloads {
+  'apps.activate': AppsActivatePayload;
+  'apps.forceQuit': AppsForceQuitPayload;
+  'apps.icon': AppsIconPayload;
+  'apps.launch': AppsLaunchPayload;
+  'apps.list': AppsListPayload;
+  'apps.quit': AppsQuitPayload;
+  'audio.input.mute': AudioInputMutePayload;
+  'audio.input.selectDevice': AudioInputSelectDevicePayload;
+  'audio.input.setVolume': AudioInputSetVolumePayload;
+  'audio.input.unmute': AudioInputUnmutePayload;
   'audio.output.mute': AudioOutputMutePayload;
+  'audio.output.selectDevice': AudioOutputSelectDevicePayload;
   'audio.output.setVolume': AudioOutputSetVolumePayload;
   'audio.output.unmute': AudioOutputUnmutePayload;
+  'display.adjustBrightness': DisplayAdjustBrightnessPayload;
+  'display.sleep': DisplaySleepPayload;
+  'monitor.subscribe': MonitorSubscribePayload;
+  'monitor.unsubscribe': MonitorUnsubscribePayload;
   'state.requestSnapshot': StateRequestSnapshotPayload;
   'system.getInfo': SystemGetInfoPayload;
+  'system.keepAwake': SystemKeepAwakePayload;
+  'system.lock': SystemLockPayload;
+  'system.sleep': SystemSleepPayload;
 }
 export interface CommandResults {
+  'apps.activate': AppsActivateResult;
+  'apps.forceQuit': AppsForceQuitResult;
+  'apps.icon': AppsIconResult;
+  'apps.launch': AppsLaunchResult;
+  'apps.list': AppsListResult;
+  'apps.quit': AppsQuitResult;
+  'audio.input.mute': AudioInputMuteResult;
+  'audio.input.selectDevice': AudioInputSelectDeviceResult;
+  'audio.input.setVolume': AudioInputSetVolumeResult;
+  'audio.input.unmute': AudioInputUnmuteResult;
   'audio.output.mute': AudioOutputMuteResult;
+  'audio.output.selectDevice': AudioOutputSelectDeviceResult;
   'audio.output.setVolume': AudioOutputSetVolumeResult;
   'audio.output.unmute': AudioOutputUnmuteResult;
+  'display.adjustBrightness': DisplayAdjustBrightnessResult;
+  'display.sleep': DisplaySleepResult;
+  'monitor.subscribe': MonitorSubscribeResult;
+  'monitor.unsubscribe': MonitorUnsubscribeResult;
   'state.requestSnapshot': StateRequestSnapshotResult;
   'system.getInfo': SystemGetInfoResult;
+  'system.keepAwake': SystemKeepAwakeResult;
+  'system.lock': SystemLockResult;
+  'system.sleep': SystemSleepResult;
 }
 export type CommandType = keyof CommandPayloads;

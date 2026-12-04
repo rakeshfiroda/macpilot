@@ -1,0 +1,48 @@
+{
+  "type": "apps.icon",
+  "summary": "Return a small PNG icon (64 px, base64) for an application.",
+  "capability": "apps.list",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 320,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "bundleId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9.-]+$"
+      }
+    },
+    "required": [
+      "bundleId"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "bundleId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9.-]+$"
+      },
+      "png": {
+        "type": "string",
+        "maxLength": 24000
+      }
+    },
+    "required": [
+      "bundleId",
+      "png"
+    ]
+  }
+}

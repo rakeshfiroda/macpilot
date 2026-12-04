@@ -1,0 +1,39 @@
+{
+  "type": "monitor.subscribe",
+  "summary": "Start or renew a live monitoring lease. While a lease is active the agent publishes CPU, memory and disk samples on the state channel.",
+  "capability": "monitor.live",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 48,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "intervalMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 10000
+      }
+    },
+    "required": []
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "leaseSeconds": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 120
+      }
+    },
+    "required": [
+      "leaseSeconds"
+    ]
+  }
+}

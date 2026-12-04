@@ -1,33 +1,70 @@
 import AudioKit
 import Foundation
 import ProtocolKit
+import SystemKit
 
 /// What the transport should publish after handling an input.
 public struct RouterOutput: Sendable {
     public var results: [CommandResult] = []
     public var state: [StateMessage] = []
+    /// Runs after `results` and `state` are published (e.g. sleep: acknowledge first, then act).
+    public var deferred: (@Sendable () async -> Void)?
 
-    public init(results: [CommandResult] = [], state: [StateMessage] = []) {
+    public init(results: [CommandResult] = [], state: [StateMessage] = [], deferred: (@Sendable () async -> Void)? = nil) {
         self.results = results
         self.state = state
+        self.deferred = deferred
     }
+}
+
+/// The parts of the Mac the router controls besides audio.
+public struct SystemServices: Sendable {
+    public let power: PowerSystem
+    public let keys: KeyEventSystem
+    public let monitor: MonitorSystem
+    public let apps: AppsSystem
+
+    public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem) {
+        self.power = power
+        self.keys = keys
+        self.monitor = monitor
+        self.apps = apps
+    }
+}
+
+/// The most recent remote action, for the menu bar ("Recent remote action").
+public struct LastAction: Equatable, Sendable {
+    public let type: String
+    public let at: Int64
+    public let ok: Bool
 }
 
 /// Verifies and executes remote commands. Only the typed commands in CommandCatalog
 /// exist; there is no generic or shell execution path.
 public actor CommandRouter {
     public nonisolated let deviceId: String
-    private let verifier: CommandVerifier
-    private let trust: TrustedKeyProvider
-    private let replay: ReplayGuard
-    private let state: DeviceStateStore
-    private let audio: AudioSystem
-    private let info: SystemInfo
-    private let clock: @Sendable () -> Int64
+    let verifier: CommandVerifier
+    let trust: TrustedKeyProvider
+    let replay: ReplayGuard
+    let state: DeviceStateStore
+    let audio: AudioSystem
+    let system: SystemServices
+    let info: SystemInfo
+    let clock: @Sendable () -> Int64
     public private(set) var isPaused: Bool
+    public internal(set) var keepAwake: KeepAwakeSettings
+    public private(set) var lastAction: LastAction?
+    /// Called when Remote Access Mode settings change, so the app can persist them.
+    var onKeepAwakeChange: (@Sendable (KeepAwakeSettings) -> Void)?
+    /// Monitoring leases by controller id (expiry, epoch ms).
+    var monitorLeases: [String: Int64] = [:]
+    var monitorWasLive = false
+
+    public static let monitorLeaseSeconds = 30
 
     public init(deviceId: String, trust: TrustedKeyProvider, replay: ReplayGuard, state: DeviceStateStore,
-                audio: AudioSystem, info: SystemInfo, paused: Bool = false,
+                audio: AudioSystem, system: SystemServices, info: SystemInfo, paused: Bool = false,
+                keepAwake: KeepAwakeSettings = .off,
                 clock: @escaping @Sendable () -> Int64 = { currentTimeMillis() }) {
         self.deviceId = deviceId
         self.verifier = CommandVerifier(deviceId: deviceId)
@@ -35,20 +72,72 @@ public actor CommandRouter {
         self.replay = replay
         self.state = state
         self.audio = audio
+        self.system = system
         self.info = info
         self.isPaused = paused
+        self.keepAwake = keepAwake
         self.clock = clock
+    }
+
+    public func setKeepAwakeObserver(_ observer: @escaping @Sendable (KeepAwakeSettings) -> Void) {
+        onKeepAwakeChange = observer
+    }
+
+    // MARK: - State refresh
+
+    func capabilityInputs() -> CapabilityInputs {
+        CapabilityInputs(output: audio.status(.output), input: audio.status(.input),
+                         accessibility: system.keys.accessibilityTrusted(),
+                         hasBuiltInDisplay: system.keys.hasBuiltInDisplay(), paused: isPaused)
+    }
+
+    func audioChanges() -> [String: JSONValue] {
+        var changes = StateMapping.audio(audio.status(.output), scope: .output, devices: audio.devices(.output))
+        changes.merge(StateMapping.audio(audio.status(.input), scope: .input, devices: audio.devices(.input))) { a, _ in a }
+        return changes
+    }
+
+    /// Applies Remote Access Mode policy (assertion on/off) and returns the power state paths.
+    func powerChanges(now: Int64) -> [String: JSONValue] {
+        let battery = system.power.battery()
+        let decision = KeepAwakePolicy.evaluate(keepAwake, battery: battery, now: now)
+        if decision.settings != keepAwake {
+            keepAwake = decision.settings
+            onKeepAwakeChange?(keepAwake)
+        }
+        let held = system.power.setPreventIdleSleep(decision.active && !isPaused)
+        var shown = decision
+        shown.active = held
+        return StateMapping.power(battery: battery, thermal: system.power.thermalState(), keepAwake: shown)
+    }
+
+    func environmentChanges() -> [String: JSONValue] {
+        StateMapping.environment(accessibility: system.keys.accessibilityTrusted(),
+                                 hasBuiltInDisplay: system.keys.hasBuiltInDisplay())
+    }
+
+    /// Publishes `changes` and, if the capability map changed, a new snapshot.
+    func publish(_ changes: [String: JSONValue], now: Int64) async -> [StateMessage] {
+        var out: [StateMessage] = []
+        if !changes.isEmpty, let patch = await state.update(changes, now: now) { out.append(patch) }
+        if let snap = await state.setCapabilities(StateMapping.capabilities(capabilityInputs()), now: now) {
+            out.append(snap)
+        }
+        return out
     }
 
     /// Fills the state store from the real system and returns the first snapshot.
     public func start() async -> StateMessage {
         let now = clock()
-        let status = audio.outputStatus()
         var initial = StateMapping.device(info)
-        initial.merge(StateMapping.audio(status)) { a, _ in a }
+        initial.merge(audioChanges()) { a, _ in a }
         initial.merge(StateMapping.connection(paused: isPaused)) { a, _ in a }
+        initial.merge(powerChanges(now: now)) { a, _ in a }
+        initial.merge(environmentChanges()) { a, _ in a }
+        initial.merge(StateMapping.apps(system.apps.running())) { a, _ in a }
+        initial.merge(StateMapping.monitor(nil, live: false, at: now)) { a, _ in a }
         _ = await state.update(initial, now: now)
-        _ = await state.setCapabilities(StateMapping.capabilities(audio: status, paused: isPaused), now: now)
+        _ = await state.setCapabilities(StateMapping.capabilities(capabilityInputs()), now: now)
         return await state.snapshot(now: now)
     }
 
@@ -56,27 +145,62 @@ public actor CommandRouter {
         await state.snapshot(now: clock())
     }
 
-    /// Re-reads audio state (called from Core Audio listeners). Returns messages to publish.
+    /// Re-reads audio state (called from Core Audio listeners).
     public func refreshAudio() async -> [StateMessage] {
+        await publish(audioChanges(), now: clock())
+    }
+
+    /// Re-reads battery/thermal and re-applies Remote Access Mode (power listener and a slow timer).
+    public func refreshPower() async -> [StateMessage] {
         let now = clock()
-        let status = audio.outputStatus()
-        var out: [StateMessage] = []
-        if let patch = await state.update(StateMapping.audio(status), now: now) { out.append(patch) }
-        if let snap = await state.setCapabilities(StateMapping.capabilities(audio: status, paused: isPaused), now: now) {
-            out.append(snap)
-        }
-        return out
+        return await publish(powerChanges(now: now), now: now)
+    }
+
+    /// Re-reads running apps (NSWorkspace notifications).
+    public func refreshApps() async -> [StateMessage] {
+        await publish(StateMapping.apps(system.apps.running()), now: clock())
+    }
+
+    /// Re-reads permissions and displays (slow timer; there is no Accessibility change notification).
+    public func refreshEnvironment() async -> [StateMessage] {
+        await publish(environmentChanges(), now: clock())
     }
 
     public func setPaused(_ paused: Bool) async -> [StateMessage] {
         isPaused = paused
         let now = clock()
-        var out: [StateMessage] = []
-        if let patch = await state.update(StateMapping.connection(paused: paused), now: now) { out.append(patch) }
-        let caps = StateMapping.capabilities(audio: audio.outputStatus(), paused: paused)
-        if let snap = await state.setCapabilities(caps, now: now) { out.append(snap) }
-        return out
+        if paused { monitorLeases.removeAll() }
+        var changes = StateMapping.connection(paused: paused)
+        changes.merge(powerChanges(now: now)) { a, _ in a }
+        return await publish(changes, now: now)
     }
+
+    /// Local change from the Mac's own UI.
+    public func setKeepAwake(_ settings: KeepAwakeSettings) async -> [StateMessage] {
+        keepAwake = settings
+        onKeepAwakeChange?(settings)
+        return await refreshPower()
+    }
+
+    // MARK: - Monitoring leases
+
+    public var monitorLive: Bool { !monitorLeases.isEmpty }
+
+    /// Called by the app's timer while live. Drops expired leases, samples when any lease is
+    /// active, and publishes `monitor.live = false` once when the last lease ends.
+    public func monitorTick() async -> [StateMessage] {
+        let now = clock()
+        monitorLeases = monitorLeases.filter { $0.value > now }
+        let live = !monitorLeases.isEmpty
+        defer { monitorWasLive = live }
+        if live {
+            return await publish(StateMapping.monitor(system.monitor.sample(), live: true, at: now), now: now)
+        }
+        if monitorWasLive { return await publish(StateMapping.monitor(nil, live: false, at: now), now: now) }
+        return []
+    }
+
+    // MARK: - Commands
 
     /// Handles one message from the commands channel.
     public func handle(_ raw: JSONValue) async -> RouterOutput {
@@ -92,82 +216,36 @@ public actor CommandRouter {
                 return RouterOutput(results: [result(cmd.envelope.commandId, .rejected, error: CommandError(
                     code: "REMOTE_ACCESS_PAUSED", message: "Remote access is paused on this Mac.", retryable: false))])
             }
-            return await execute(cmd)
-        }
-    }
-
-    private func execute(_ cmd: VerifiedCommand) async -> RouterOutput {
-        let id = cmd.envelope.commandId
-        do {
-            switch cmd.type {
-            case .audioOutputSetVolume:
-                guard let volume = cmd.envelope.payload["volume"]?.safeIntegerValue else {
-                    return RouterOutput(results: [result(id, .rejected, error: CommandError(
-                        code: "INVALID_PAYLOAD", message: "Missing volume.", retryable: false))])
-                }
-                guard audio.outputStatus().volumeSettable else { throw AudioError.volumeNotSettable }
-                try audio.setVolume(Int(volume))
-                return await afterAudioChange(id) { ["volume": .number(Double($0.volume ?? Int(volume)))] }
-
-            case .audioOutputMute, .audioOutputUnmute:
-                let mute = cmd.type == .audioOutputMute
-                guard audio.outputStatus().muteSettable else { throw AudioError.muteNotSettable }
-                try audio.setMuted(mute)
-                return await afterAudioChange(id) { ["muted": .bool($0.muted ?? mute)] }
-
-            case .systemGetInfo:
-                return RouterOutput(results: [result(id, .succeeded, result: [
-                    "model": .string(info.model), "osVersion": .string(info.osVersion),
-                    "architecture": .string(info.architecture), "agentVersion": .string(info.agentVersion),
-                ])])
-
-            case .stateRequestSnapshot:
-                let snap = await state.snapshot(now: clock())
-                return RouterOutput(results: [result(id, .succeeded, result: ["revision": .number(Double(snap.revision))])],
-                                    state: [snap])
+            let output = await execute(cmd)
+            if Self.recordsLastAction(cmd.type), let status = output.results.first?.status {
+                lastAction = LastAction(type: cmd.type.rawValue, at: now, ok: status == .succeeded)
             }
-        } catch let error as AudioError {
-            return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
-        } catch {
-            return RouterOutput(results: [result(id, .failed, error: CommandError(
-                code: "INTERNAL_ERROR", message: "The command failed on the Mac.", retryable: true))])
+            return output
         }
     }
 
-    /// Reads back the real state after a change so the phone sees what actually happened.
-    private func afterAudioChange(_ id: String, _ makeResult: (AudioOutputStatus) -> [String: JSONValue]) async -> RouterOutput {
-        let status = audio.outputStatus()
-        var messages: [StateMessage] = []
-        if let patch = await state.update(StateMapping.audio(status), now: clock()) { messages.append(patch) }
-        let revision = await state.revision
-        return RouterOutput(results: [result(id, .succeeded, result: makeResult(status), stateRevision: revision)],
-                            state: messages)
+    static func recordsLastAction(_ type: CommandType) -> Bool {
+        switch type {
+        case .stateRequestSnapshot, .monitorSubscribe, .monitorUnsubscribe, .appsList, .appsIcon, .systemGetInfo: return false
+        default: return true
+        }
     }
 
-    private func result(_ commandId: String, _ status: CommandStatus, result: [String: JSONValue]? = nil,
-                        error: CommandError? = nil, stateRevision: Int? = nil) -> CommandResult {
+    func result(_ commandId: String, _ status: CommandStatus, result: [String: JSONValue]? = nil,
+                error: CommandError? = nil, stateRevision: Int? = nil) -> CommandResult {
         CommandResult(commandId: commandId, deviceId: deviceId, status: status, timestamp: clock(),
                       result: result, error: error, stateRevision: stateRevision)
     }
 
-    static func status(for error: AudioError) -> CommandStatus {
-        switch error {
-        case .volumeNotSettable, .muteNotSettable: return .unsupported
-        case .noOutputDevice, .coreAudio: return .failed
-        }
+    func invalid(_ id: String, _ message: String) -> RouterOutput {
+        RouterOutput(results: [result(id, .rejected, error: CommandError(code: "INVALID_PAYLOAD", message: message, retryable: false))])
     }
 
-    static func commandError(for error: AudioError) -> CommandError {
-        switch error {
-        case .noOutputDevice:
-            return CommandError(code: "NO_OUTPUT_DEVICE", message: "This Mac has no audio output device right now.", retryable: true)
-        case .volumeNotSettable:
-            return CommandError(code: "VOLUME_NOT_SETTABLE", message: "The current output device does not allow volume changes.", retryable: false)
-        case .muteNotSettable:
-            return CommandError(code: "MUTE_NOT_SETTABLE", message: "The current output device cannot be muted.", retryable: false)
-        case .coreAudio(let status):
-            return CommandError(code: "AUDIO_ERROR", message: "Core Audio error \(status).", retryable: true)
-        }
+    /// Succeeds with `payload` after publishing `changes` (re-read from the system, never assumed).
+    func succeed(_ id: String, _ payload: [String: JSONValue], changes: [String: JSONValue] = [:]) async -> RouterOutput {
+        let messages = await publish(changes, now: clock())
+        let revision = await state.revision
+        return RouterOutput(results: [result(id, .succeeded, result: payload, stateRevision: revision)], state: messages)
     }
 
     static func message(for code: RejectionCode) -> String {

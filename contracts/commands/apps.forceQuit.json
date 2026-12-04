@@ -1,0 +1,47 @@
+{
+  "type": "apps.forceQuit",
+  "summary": "Force quit a running application. Unsaved work is lost.",
+  "capability": "apps.forceQuit",
+  "risk": "high",
+  "confirmation": "phone",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 320,
+  "idempotent": true,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "bundleId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9.-]+$"
+      }
+    },
+    "required": [
+      "bundleId"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "bundleId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 255,
+        "pattern": "^[A-Za-z0-9.-]+$"
+      },
+      "terminated": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "bundleId",
+      "terminated"
+    ]
+  }
+}

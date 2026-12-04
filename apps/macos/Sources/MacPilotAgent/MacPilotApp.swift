@@ -12,6 +12,10 @@ struct MacPilotApp: App {
             MenuLabel(agent: appDelegate.agent)
         }
         .menuBarExtraStyle(.window)
+
+        Settings {
+            SettingsView().environmentObject(appDelegate.agent)
+        }
     }
 }
 
@@ -19,7 +23,8 @@ struct MenuLabel: View {
     @ObservedObject var agent: AgentController
 
     var body: some View {
-        Image(systemName: agent.paused || agent.emergencyStopped ? "pause.circle" : "dot.radiowaves.left.and.right")
+        Image(systemName: agent.connectionState.menuBarSymbol)
+            .accessibilityLabel("MacPilot")
     }
 }
 

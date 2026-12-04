@@ -6,11 +6,29 @@ public enum ProtocolInfo {
 }
 
 public enum CommandType: String, Sendable, CaseIterable, Codable {
+    case appsActivate = "apps.activate"
+    case appsForceQuit = "apps.forceQuit"
+    case appsIcon = "apps.icon"
+    case appsLaunch = "apps.launch"
+    case appsList = "apps.list"
+    case appsQuit = "apps.quit"
+    case audioInputMute = "audio.input.mute"
+    case audioInputSelectDevice = "audio.input.selectDevice"
+    case audioInputSetVolume = "audio.input.setVolume"
+    case audioInputUnmute = "audio.input.unmute"
     case audioOutputMute = "audio.output.mute"
+    case audioOutputSelectDevice = "audio.output.selectDevice"
     case audioOutputSetVolume = "audio.output.setVolume"
     case audioOutputUnmute = "audio.output.unmute"
+    case displayAdjustBrightness = "display.adjustBrightness"
+    case displaySleep = "display.sleep"
+    case monitorSubscribe = "monitor.subscribe"
+    case monitorUnsubscribe = "monitor.unsubscribe"
     case stateRequestSnapshot = "state.requestSnapshot"
     case systemGetInfo = "system.getInfo"
+    case systemKeepAwake = "system.keepAwake"
+    case systemLock = "system.lock"
+    case systemSleep = "system.sleep"
 }
 
 public enum RiskLevel: String, Sendable { case low, moderate, high, sensitive }
@@ -33,19 +51,55 @@ public struct CommandPolicy: Sendable {
 
 public enum CommandCatalog {
     public static let policies: [CommandType: CommandPolicy] = [
+        .appsActivate: CommandPolicy(type: .appsActivate, capability: "apps.launch", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .appsForceQuit: CommandPolicy(type: .appsForceQuit, capability: "apps.forceQuit", risk: .high, confirmation: .phone, timeoutMs: 5000, maxPayloadBytes: 320, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .appsIcon: CommandPolicy(type: .appsIcon, capability: "apps.list", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .appsLaunch: CommandPolicy(type: .appsLaunch, capability: "apps.launch", risk: .moderate, confirmation: .none, timeoutMs: 10000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .metadata, cancellable: false),
+        .appsList: CommandPolicy(type: .appsList, capability: "apps.list", risk: .low, confirmation: .none, timeoutMs: 8000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .appsQuit: CommandPolicy(type: .appsQuit, capability: "apps.quit", risk: .moderate, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 320, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .audioInputMute: CommandPolicy(type: .audioInputMute, capability: "audio.input.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .audioInputSelectDevice: CommandPolicy(type: .audioInputSelectDevice, capability: "audio.input.select", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .audioInputSetVolume: CommandPolicy(type: .audioInputSetVolume, capability: "audio.input.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 64, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .audioInputUnmute: CommandPolicy(type: .audioInputUnmute, capability: "audio.input.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputMute: CommandPolicy(type: .audioOutputMute, capability: "audio.output.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .audioOutputSelectDevice: CommandPolicy(type: .audioOutputSelectDevice, capability: "audio.output.select", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputSetVolume: CommandPolicy(type: .audioOutputSetVolume, capability: "audio.output.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 64, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputUnmute: CommandPolicy(type: .audioOutputUnmute, capability: "audio.output.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .displayAdjustBrightness: CommandPolicy(type: .displayAdjustBrightness, capability: "display.brightness", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 48, idempotent: false, retry: .safe, audit: .none, cancellable: false),
+        .displaySleep: CommandPolicy(type: .displaySleep, capability: "display.sleep", risk: .moderate, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .monitorSubscribe: CommandPolicy(type: .monitorSubscribe, capability: "monitor.live", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 48, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .monitorUnsubscribe: CommandPolicy(type: .monitorUnsubscribe, capability: "monitor.live", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .stateRequestSnapshot: CommandPolicy(type: .stateRequestSnapshot, capability: "state.sync", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .systemGetInfo: CommandPolicy(type: .systemGetInfo, capability: "system.info", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .systemKeepAwake: CommandPolicy(type: .systemKeepAwake, capability: "system.keepAwake", risk: .moderate, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 160, idempotent: true, retry: .safe, audit: .metadata, cancellable: false),
+        .systemLock: CommandPolicy(type: .systemLock, capability: "system.lock", risk: .moderate, confirmation: .none, timeoutMs: 4000, maxPayloadBytes: 16, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .systemSleep: CommandPolicy(type: .systemSleep, capability: "system.sleep", risk: .high, confirmation: .phone, timeoutMs: 5000, maxPayloadBytes: 16, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
     ]
 
     /// Payload schemas, interpreted by ProtocolKit.SchemaNode.validate.
     public static let payloadSchemas: [CommandType: SchemaNode] = [
+        .appsActivate: .object(properties: ["bundleId": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil)], required: ["bundleId"]),
+        .appsForceQuit: .object(properties: ["bundleId": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil)], required: ["bundleId"]),
+        .appsIcon: .object(properties: ["bundleId": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil)], required: ["bundleId"]),
+        .appsLaunch: .object(properties: ["bundleId": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil)], required: ["bundleId"]),
+        .appsList: .object(properties: [:], required: []),
+        .appsQuit: .object(properties: ["bundleId": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil)], required: ["bundleId"]),
+        .audioInputMute: .object(properties: [:], required: []),
+        .audioInputSelectDevice: .object(properties: ["deviceId": .string(minLength: 1, maxLength: 256, pattern: nil, enumValues: nil)], required: ["deviceId"]),
+        .audioInputSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
+        .audioInputUnmute: .object(properties: [:], required: []),
         .audioOutputMute: .object(properties: [:], required: []),
+        .audioOutputSelectDevice: .object(properties: ["deviceId": .string(minLength: 1, maxLength: 256, pattern: nil, enumValues: nil)], required: ["deviceId"]),
         .audioOutputSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
         .audioOutputUnmute: .object(properties: [:], required: []),
+        .displayAdjustBrightness: .object(properties: ["direction": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["up","down"])], required: ["direction"]),
+        .displaySleep: .object(properties: [:], required: []),
+        .monitorSubscribe: .object(properties: ["intervalMs": .integer(minimum: 1000, maximum: 10000)], required: []),
+        .monitorUnsubscribe: .object(properties: [:], required: []),
         .stateRequestSnapshot: .object(properties: [:], required: []),
         .systemGetInfo: .object(properties: [:], required: []),
+        .systemKeepAwake: .object(properties: ["durationMinutes": .integer(minimum: 1, maximum: 1440), "enabled": .boolean, "minBatteryPercent": .integer(minimum: 5, maximum: 100), "onlyWhileCharging": .boolean], required: ["enabled"]),
+        .systemLock: .object(properties: [:], required: []),
+        .systemSleep: .object(properties: [:], required: []),
     ]
 }

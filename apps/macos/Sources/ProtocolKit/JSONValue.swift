@@ -25,6 +25,11 @@ public enum JSONValue: Equatable, Sendable {
         return nil
     }
 
+    public var arrayValue: [JSONValue]? {
+        if case .array(let a) = self { return a }
+        return nil
+    }
+
     /// The value as an integer if it is a JSON number with no fractional part that is a
     /// safe integer (|n| <= 2^53 - 1), matching what JavaScript can represent exactly.
     public var safeIntegerValue: Int64? {

@@ -10,18 +10,37 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "maxLength": 128 },
-        "model": { "type": "string", "maxLength": 64 },
-        "osVersion": { "type": "string", "maxLength": 32 },
-        "architecture": { "enum": ["arm64", "x86_64"] },
-        "agentVersion": { "type": "string", "maxLength": 32 }
+        "name": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "osVersion": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "architecture": {
+          "enum": [
+            "arm64",
+            "x86_64"
+          ]
+        },
+        "agentVersion": {
+          "type": "string",
+          "maxLength": 32
+        }
       }
     },
     "connection": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "remoteAccessPaused": { "type": "boolean" }
+        "remoteAccessPaused": {
+          "type": "boolean"
+        }
       }
     },
     "audio": {
@@ -32,13 +51,322 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "deviceName": { "type": ["string", "null"], "maxLength": 128 },
-            "volume": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
-            "muted": { "type": ["boolean", "null"] }
+            "deviceName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "volume": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "muted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "deviceId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 256
+            },
+            "devices": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "input": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "deviceId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 256
+            },
+            "deviceName": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 128
+            },
+            "volume": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "muted": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "devices": {
+              "type": "array",
+              "maxItems": 32,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "maxLength": 256
+                  },
+                  "name": {
+                    "type": "string",
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "id",
+                  "name"
+                ]
+              }
+            }
           }
         }
       }
     },
-    "capabilities": { "$ref": "https://macpilot.dev/schemas/capabilities.json" }
+    "power": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "battery": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "percent": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "charging": {
+                  "type": "boolean"
+                },
+                "pluggedIn": {
+                  "type": "boolean"
+                },
+                "minutesRemaining": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                }
+              }
+            }
+          ]
+        },
+        "thermalState": {
+          "enum": [
+            "nominal",
+            "fair",
+            "serious",
+            "critical"
+          ]
+        },
+        "keepAwake": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "until": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "onlyWhileCharging": {
+              "type": "boolean"
+            },
+            "minBatteryPercent": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 5,
+              "maximum": 100
+            },
+            "reason": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                null,
+                "user",
+                "battery_low",
+                "unplugged",
+                "expired"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "monitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "live": {
+          "type": "boolean"
+        },
+        "sampledAt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cpuPercent": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 100
+        },
+        "memory": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "usedBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "totalBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pressure": {
+              "enum": [
+                "normal",
+                "warning",
+                "critical"
+              ]
+            }
+          }
+        },
+        "disk": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "freeBytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "totalBytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "uptimeSeconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "apps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "running": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "bundleId": {
+                "type": "string",
+                "maxLength": 255
+              },
+              "name": {
+                "type": "string",
+                "maxLength": 128
+              },
+              "active": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "bundleId",
+              "name",
+              "active"
+            ]
+          }
+        }
+      }
+    },
+    "permissions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accessibility": {
+          "type": "boolean"
+        }
+      }
+    },
+    "display": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hasBuiltIn": {
+          "type": "boolean"
+        }
+      }
+    },
+    "capabilities": {
+      "$ref": "https://macpilot.dev/schemas/capabilities.json"
+    }
   }
 }

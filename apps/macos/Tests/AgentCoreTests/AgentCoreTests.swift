@@ -4,24 +4,118 @@ import CryptoKit
 import Foundation
 import ProtocolKit
 import SecurityKit
+import SystemKit
 import XCTest
 
 final class FakeAudio: AudioSystem, @unchecked Sendable {
-    var status = AudioOutputStatus(deviceName: "MacBook Air Speakers", volume: 30, muted: false, volumeSettable: true, muteSettable: true)
+    var status = AudioOutputStatus(deviceId: "spk", deviceName: "MacBook Air Speakers", volume: 30, muted: false, volumeSettable: true, muteSettable: true)
+    var input = AudioEndpointStatus(deviceId: "mic", deviceName: "MacBook Air Microphone", volume: 50, muted: nil, volumeSettable: true, muteSettable: false)
+    var outputs = [AudioDevice(id: "spk", name: "MacBook Air Speakers"), AudioDevice(id: "hdmi", name: "Studio Display")]
+    var inputs = [AudioDevice(id: "mic", name: "MacBook Air Microphone")]
     var setVolumeCalls: [Int] = []
 
-    func outputStatus() -> AudioOutputStatus { status }
-    func setVolume(_ percent: Int) throws {
+    func status(_ scope: AudioScope) -> AudioEndpointStatus { scope == .output ? status : input }
+    func devices(_ scope: AudioScope) -> [AudioDevice] { scope == .output ? outputs : inputs }
+    func setVolume(_ percent: Int, scope: AudioScope) throws {
+        if scope == .input {
+            guard input.volumeSettable else { throw AudioError.volumeNotSettable }
+            input.volume = percent
+            return
+        }
         guard status.volumeSettable else { throw AudioError.volumeNotSettable }
         setVolumeCalls.append(percent)
         status.volume = percent
     }
-    func setMuted(_ muted: Bool) throws {
+    func setMuted(_ muted: Bool, scope: AudioScope) throws {
+        if scope == .input {
+            guard input.muteSettable else { throw AudioError.muteNotSettable }
+            input.muted = muted
+            return
+        }
         guard status.muteSettable else { throw AudioError.muteNotSettable }
         status.muted = muted
     }
+    func setDefaultDevice(_ uid: String, scope: AudioScope) throws {
+        let list = scope == .output ? outputs : inputs
+        guard let d = list.first(where: { $0.id == uid }) else { throw AudioError.unknownDevice }
+        if scope == .output { status.deviceId = d.id; status.deviceName = d.name } else { input.deviceId = d.id; input.deviceName = d.name }
+    }
     func startObserving(_ onChange: @escaping @Sendable () -> Void) {}
     func stopObserving() {}
+}
+
+final class FakePower: PowerSystem, @unchecked Sendable {
+    var batteryStatus: BatteryStatus? = BatteryStatus(percent: 80, charging: false, pluggedIn: false, minutesRemaining: 300)
+    var held = false
+    var sleepCalls = 0
+    var displaySleepCalls = 0
+    func battery() -> BatteryStatus? { batteryStatus }
+    func thermalState() -> ThermalLevel { .nominal }
+    @discardableResult func setPreventIdleSleep(_ on: Bool) -> Bool { held = on; return held }
+    func sleepNow() throws { sleepCalls += 1 }
+    func displaySleepNow() throws { displaySleepCalls += 1 }
+    func startObserving(_ onChange: @escaping @Sendable () -> Void) {}
+}
+
+final class FakeKeys: KeyEventSystem, @unchecked Sendable {
+    var trusted = false
+    var builtIn = true
+    var locks = 0
+    var steps: [Bool] = []
+    func accessibilityTrusted() -> Bool { trusted }
+    func hasBuiltInDisplay() -> Bool { builtIn }
+    func lockScreen() throws {
+        guard trusted else { throw SystemControlError.accessibilityRequired }
+        locks += 1
+    }
+    func stepBrightness(up: Bool) throws {
+        guard trusted else { throw SystemControlError.accessibilityRequired }
+        steps.append(up)
+    }
+}
+
+final class FakeMonitor: MonitorSystem, @unchecked Sendable {
+    var samples = 0
+    func sample() -> MonitorSample {
+        samples += 1
+        return MonitorSample(cpuPercent: 12, memoryUsedBytes: 4, memoryTotalBytes: 8, memoryPressure: "normal",
+                             diskFreeBytes: 100, diskTotalBytes: 200, uptimeSeconds: 60)
+    }
+}
+
+final class FakeApps: AppsSystem, @unchecked Sendable {
+    var runningApps = [RunningApp(bundleId: "com.apple.Safari", name: "Safari", active: true)]
+    var quits: [String] = []
+    var forceQuits: [String] = []
+    func running() -> [RunningApp] { runningApps }
+    func installed() -> [InstalledApp] { [InstalledApp(bundleId: "com.apple.Safari", name: "Safari"), InstalledApp(bundleId: "com.apple.Notes", name: "Notes")] }
+    func iconPNG(bundleId: String, maxBytes: Int) -> Data? { bundleId == "com.apple.Safari" ? Data([0x89, 0x50]) : nil }
+    func launch(bundleId: String) async throws {
+        guard installed().contains(where: { $0.bundleId == bundleId }) else { throw SystemControlError.appNotFound }
+        runningApps.append(RunningApp(bundleId: bundleId, name: bundleId, active: true))
+    }
+    func activate(bundleId: String) throws {
+        guard runningApps.contains(where: { $0.bundleId == bundleId }) else { throw SystemControlError.appNotRunning }
+    }
+    func quit(bundleId: String) throws -> Bool {
+        guard !ProtectedApps.bundleIds.contains(bundleId) else { throw SystemControlError.protectedApp }
+        quits.append(bundleId)
+        return true
+    }
+    func forceQuit(bundleId: String) throws -> Bool {
+        guard !ProtectedApps.bundleIds.contains(bundleId) else { throw SystemControlError.protectedApp }
+        forceQuits.append(bundleId)
+        return true
+    }
+    func startObserving(_ onChange: @escaping @Sendable () -> Void) {}
+}
+
+struct FakeSystem {
+    let power = FakePower()
+    let keys = FakeKeys()
+    let monitor = FakeMonitor()
+    let apps = FakeApps()
+    var services: SystemServices { SystemServices(power: power, keys: keys, monitor: monitor, apps: apps) }
 }
 
 /// Builds signed commands the way the phone does.
@@ -53,14 +147,14 @@ final class CommandRouterTests: XCTestCase {
     let now: Int64 = 1_796_317_200_000
     let info = SystemInfo(name: "Test Mac", model: "Mac15,12", osVersion: "15.5", architecture: "arm64", agentVersion: "0.1.0")
 
-    private func makeRouter(audio: FakeAudio = FakeAudio(), phone: TestPhone = TestPhone(), trustPhone: Bool = true,
-                            paused: Bool = false) throws -> (CommandRouter, DeviceStateStore) {
+    private func makeRouter(audio: FakeAudio = FakeAudio(), system: FakeSystem = FakeSystem(), phone: TestPhone = TestPhone(),
+                            trustPhone: Bool = true, paused: Bool = false) throws -> (CommandRouter, DeviceStateStore) {
         let trust = try TrustStore(store: InMemorySecretStore())
         if trustPhone { try trust.trust(phone.trusted) }
         let state = DeviceStateStore(deviceId: deviceId, sessionEpoch: "epoch-test")
         let now = self.now
         let router = CommandRouter(deviceId: deviceId, trust: trust, replay: try ReplayStore(path: nil), state: state,
-                                   audio: audio, info: info, paused: paused, clock: { now })
+                                   audio: audio, system: system.services, info: info, paused: paused, clock: { now })
         return (router, state)
     }
 
@@ -177,6 +271,192 @@ final class CommandRouterTests: XCTestCase {
         let out = await router.handle(try phone.command("system.getInfo", deviceId: deviceId, now: now))
         XCTAssertEqual(out.results.first?.result?["model"], "Mac15,12")
         XCTAssertEqual(out.results.first?.result?["architecture"], "arm64")
+    }
+}
+
+final class Phase2RouterTests: XCTestCase {
+    let deviceId = "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11"
+    let info = SystemInfo(name: "Test Mac", model: "Mac15,12", osVersion: "15.5", architecture: "arm64", agentVersion: "0.1.0")
+
+    final class Clock: @unchecked Sendable { var now: Int64 = 1_796_317_200_000 }
+
+    private func makeRouter(audio: FakeAudio = FakeAudio(), system: FakeSystem = FakeSystem(), clock: Clock = Clock(),
+                            keepAwake: KeepAwakeSettings = .off) throws -> (CommandRouter, TestPhone) {
+        let phone = TestPhone()
+        let trust = try TrustStore(store: InMemorySecretStore())
+        try trust.trust(phone.trusted)
+        let router = CommandRouter(deviceId: deviceId, trust: trust, replay: try ReplayStore(path: nil),
+                                   state: DeviceStateStore(deviceId: deviceId, sessionEpoch: "e"),
+                                   audio: audio, system: system.services, info: info, keepAwake: keepAwake,
+                                   clock: { clock.now })
+        return (router, phone)
+    }
+
+    private func run(_ router: CommandRouter, _ phone: TestPhone, _ type: String, _ payload: JSONValue = [:], at now: Int64 = 1_796_317_200_000) async throws -> RouterOutput {
+        await router.handle(try phone.command(type, payload, deviceId: deviceId, now: now))
+    }
+
+    func testSnapshotCarriesPhase2State() async throws {
+        let (router, _) = try makeRouter()
+        let snap = await router.start()
+        let state = snap.json["state"]
+        XCTAssertEqual(state?["audio"]?["input"]?["deviceName"], "MacBook Air Microphone")
+        XCTAssertEqual(state?["audio"]?["output"]?["devices"]?.arrayValue?.count, 2)
+        XCTAssertEqual(state?["power"]?["battery"]?["percent"], 80)
+        XCTAssertEqual(state?["power"]?["keepAwake"]?["active"], false)
+        XCTAssertEqual(state?["apps"]?["running"]?.arrayValue?.count, 1)
+        XCTAssertEqual(state?["permissions"]?["accessibility"], false)
+        XCTAssertEqual(state?["monitor"]?["live"], false)
+        XCTAssertEqual(state?["capabilities"]?["system.lock"]?["reason"], "PERMISSION_REQUIRED")
+        XCTAssertEqual(state?["capabilities"]?["audio.input.mute"]?["reason"], "UNSUPPORTED_HARDWARE")
+    }
+
+    func testInputVolumeAndDeviceSelection() async throws {
+        let audio = FakeAudio()
+        let (router, phone) = try makeRouter(audio: audio)
+        _ = await router.start()
+        var out = try await run(router, phone, "audio.input.setVolume", ["volume": 70])
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        XCTAssertEqual(audio.input.volume, 70)
+        out = try await run(router, phone, "audio.output.selectDevice", ["deviceId": "hdmi"])
+        XCTAssertEqual(out.results.first?.result?["deviceId"], "hdmi")
+        XCTAssertEqual(audio.status.deviceName, "Studio Display")
+        out = try await run(router, phone, "audio.output.selectDevice", ["deviceId": "gone"])
+        XCTAssertEqual(out.results.first?.error?.code, "UNKNOWN_DEVICE")
+        out = try await run(router, phone, "audio.input.mute")
+        XCTAssertEqual(out.results.first?.status, .unsupported)
+    }
+
+    func testLockAndBrightnessNeedAccessibility() async throws {
+        let system = FakeSystem()
+        let (router, phone) = try makeRouter(system: system)
+        _ = await router.start()
+        var out = try await run(router, phone, "system.lock")
+        XCTAssertEqual(out.results.first?.status, .permissionDenied)
+        XCTAssertEqual(out.results.first?.error?.code, "PERMISSION_REQUIRED")
+        XCTAssertEqual(system.keys.locks, 0)
+
+        system.keys.trusted = true
+        let messages = await router.refreshEnvironment()
+        XCTAssertFalse(messages.isEmpty)
+        out = try await run(router, phone, "system.lock")
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        out = try await run(router, phone, "display.adjustBrightness", ["direction": "down"])
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        XCTAssertEqual(system.keys.steps, [false])
+        let last = await router.lastAction
+        XCTAssertEqual(last?.type, "display.adjustBrightness")
+    }
+
+    func testSleepAcknowledgesBeforeActing() async throws {
+        let system = FakeSystem()
+        let (router, phone) = try makeRouter(system: system)
+        _ = await router.start()
+        let out = try await run(router, phone, "system.sleep")
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        XCTAssertEqual(out.results.first?.result?["accepted"], true)
+        XCTAssertEqual(system.power.sleepCalls, 0, "must not sleep before the acknowledgement is published")
+        await out.deferred?()
+        XCTAssertEqual(system.power.sleepCalls, 1)
+    }
+
+    func testRemoteAccessModeHoldsAssertionAndExpires() async throws {
+        let system = FakeSystem()
+        let clock = Clock()
+        let (router, phone) = try makeRouter(system: system, clock: clock)
+        _ = await router.start()
+        let out = try await run(router, phone, "system.keepAwake", ["enabled": true, "durationMinutes": 30], at: clock.now)
+        XCTAssertEqual(out.results.first?.result?["enabled"], true)
+        XCTAssertEqual(out.results.first?.result?["until"], .number(Double(clock.now + 30 * 60_000)))
+        XCTAssertTrue(system.power.held)
+
+        system.power.batteryStatus = BatteryStatus(percent: 10, charging: false, pluggedIn: false, minutesRemaining: 20)
+        _ = await router.refreshPower()
+        XCTAssertFalse(system.power.held, "pauses below the battery threshold")
+
+        system.power.batteryStatus = BatteryStatus(percent: 10, charging: true, pluggedIn: true, minutesRemaining: nil)
+        _ = await router.refreshPower()
+        XCTAssertTrue(system.power.held, "resumes on power")
+
+        clock.now += 31 * 60_000
+        _ = await router.refreshPower()
+        XCTAssertFalse(system.power.held)
+        let settings = await router.keepAwake
+        XCTAssertFalse(settings.enabled)
+    }
+
+    func testPauseReleasesRemoteAccessAssertion() async throws {
+        let system = FakeSystem()
+        let (router, _) = try makeRouter(system: system, keepAwake: KeepAwakeSettings(enabled: true, minBatteryPercent: nil))
+        _ = await router.start()
+        XCTAssertTrue(system.power.held)
+        _ = await router.setPaused(true)
+        XCTAssertFalse(system.power.held)
+    }
+
+    func testAppsCommands() async throws {
+        let system = FakeSystem()
+        let (router, phone) = try makeRouter(system: system)
+        _ = await router.start()
+        var out = try await run(router, phone, "apps.list")
+        XCTAssertEqual(out.results.first?.result?["apps"]?.arrayValue?.count, 2)
+        out = try await run(router, phone, "apps.launch", ["bundleId": "com.apple.Notes"])
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        XCTAssertFalse(out.state.isEmpty, "running list is republished")
+        out = try await run(router, phone, "apps.launch", ["bundleId": "com.example.Missing"])
+        XCTAssertEqual(out.results.first?.error?.code, "APP_NOT_FOUND")
+        out = try await run(router, phone, "apps.forceQuit", ["bundleId": "com.apple.finder"])
+        XCTAssertEqual(out.results.first?.error?.code, "PROTECTED_APP")
+        out = try await run(router, phone, "apps.forceQuit", ["bundleId": "com.apple.Safari"])
+        XCTAssertEqual(system.apps.forceQuits, ["com.apple.Safari"])
+        out = try await run(router, phone, "apps.icon", ["bundleId": "com.apple.Safari"])
+        XCTAssertEqual(out.results.first?.result?["png"], "iVA=")
+    }
+
+    func testAppsRejectPathsAsBundleIds() async throws {
+        let (router, phone) = try makeRouter()
+        _ = await router.start()
+        let out = try await run(router, phone, "apps.launch", ["bundleId": "/Applications/Calculator.app"])
+        XCTAssertEqual(out.results.first?.status, .rejected)
+        XCTAssertEqual(out.results.first?.error?.code, "INVALID_PAYLOAD")
+    }
+
+    func testMonitorLeaseLifecycle() async throws {
+        let system = FakeSystem()
+        let clock = Clock()
+        let (router, phone) = try makeRouter(system: system, clock: clock)
+        _ = await router.start()
+        XCTAssertTrue(await router.monitorTick().isEmpty, "no sampling without a lease")
+        XCTAssertEqual(system.monitor.samples, 0)
+
+        let out = try await run(router, phone, "monitor.subscribe", at: clock.now)
+        XCTAssertEqual(out.results.first?.result?["leaseSeconds"], 30)
+        XCTAssertFalse(out.state.isEmpty)
+        XCTAssertEqual(system.monitor.samples, 1)
+
+        clock.now += 31_000
+        let ended = await router.monitorTick()
+        XCTAssertEqual(ended.count, 1, "publishes live = false once")
+        XCTAssertTrue(await router.monitorTick().isEmpty)
+        XCTAssertEqual(system.monitor.samples, 1)
+    }
+}
+
+final class KeepAwakePolicyTests: XCTestCase {
+    func testDecisions() {
+        let battery = BatteryStatus(percent: 50, charging: false, pluggedIn: false, minutesRemaining: nil)
+        XCTAssertFalse(KeepAwakePolicy.evaluate(.off, battery: battery, now: 0).active)
+        let on = KeepAwakeSettings(enabled: true, until: nil, onlyWhileCharging: false, minBatteryPercent: 20)
+        XCTAssertEqual(KeepAwakePolicy.evaluate(on, battery: battery, now: 0).reason, .user)
+        XCTAssertEqual(KeepAwakePolicy.evaluate(on, battery: nil, now: 0).active, true, "desktop Macs have no battery")
+        var charging = on
+        charging.onlyWhileCharging = true
+        XCTAssertEqual(KeepAwakePolicy.evaluate(charging, battery: battery, now: 0).reason, .unplugged)
+        var timed = on
+        timed.until = 100
+        let expired = KeepAwakePolicy.evaluate(timed, battery: battery, now: 100)
+        XCTAssertEqual(expired.reason, .expired)
+        XCTAssertFalse(expired.settings.enabled)
     }
 }
 

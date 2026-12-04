@@ -3,10 +3,12 @@ import AppKit
 import AudioKit
 import CloudAPI
 import Foundation
+import Network
 import ProtocolKit
 import Security
 import SecurityKit
 import ServiceManagement
+import SystemKit
 import TransportKit
 
 /// App-level coordinator. Everything security-relevant (verification, trust, replay) lives in
@@ -38,12 +40,28 @@ final class AgentController: ObservableObject {
     @Published var lastError: String?
     @Published var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? AgentController.defaultServer
     @Published private(set) var keyKind: String = ""
+    @Published private(set) var battery: BatteryStatus?
+    @Published private(set) var keepAwake: KeepAwakeSettings = AgentController.loadKeepAwake()
+    @Published private(set) var keepAwakeActive = false
+    @Published private(set) var accessibilityTrusted = false
+    @Published private(set) var lastAction: LastAction?
+    @Published private(set) var monitorLive = false
 
     private let secrets: SecretStore = KeychainSecretStore()
     private var key: DeviceKey?
     private var trust: TrustStore?
     private var replay: ReplayStore?
     private let audioSystem = CoreAudioSystem()
+    private let power = MacPowerSystem()
+    private let keys = MacKeyEventSystem()
+    private let monitor = MacMonitorSystem()
+    private let apps = MacAppsSystem()
+    private var system: SystemServices { SystemServices(power: power, keys: keys, monitor: monitor, apps: apps) }
+    private var monitorTimer: Timer?
+    private var slowTimer: Timer?
+    private var appsRefreshPending = false
+    private let pathMonitor = NWPathMonitor()
+    private var lastPathSatisfied: Bool?
     private var router: CommandRouter?
     private var transport: AblyRealtimeTransport?
     private var pollTask: Task<Void, Never>?
@@ -63,6 +81,26 @@ final class AgentController: ObservableObject {
         audioSystem.startObserving { [weak self] in
             Task { @MainActor [weak self] in await self?.audioChanged() }
         }
+        battery = power.battery()
+        accessibilityTrusted = keys.accessibilityTrusted()
+        power.startObserving { [weak self] in
+            Task { @MainActor [weak self] in await self?.powerChanged() }
+        }
+        apps.startObserving { [weak self] in
+            Task { @MainActor [weak self] in self?.appsChanged() }
+        }
+        // Battery level, Remote Access Mode expiry, and the Accessibility permission (which has
+        // no change notification) are re-read once a minute. Cheap: no sampling happens here.
+        slowTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.slowTick() }
+        }
+        slowTimer?.tolerance = 10
+        // Reconnect as soon as the network comes back instead of waiting for Ably's backoff.
+        pathMonitor.pathUpdateHandler = { [weak self] path in
+            let satisfied = path.status == .satisfied
+            Task { @MainActor [weak self] in self?.networkChanged(satisfied: satisfied) }
+        }
+        pathMonitor.start(queue: DispatchQueue(label: "dev.macpilot.network"))
         do {
             let key = try DeviceKey.loadOrCreate(store: secrets)
             self.key = key
@@ -165,7 +203,8 @@ final class AgentController: ObservableObject {
         guard let trust, let replay, let api = api() else { return }
         let state = DeviceStateStore(deviceId: deviceId)
         let router = CommandRouter(deviceId: deviceId, trust: trust, replay: replay, state: state, audio: audioSystem,
-                                   info: SystemInfo.current(agentVersion: Self.agentVersion), paused: paused)
+                                   system: system, info: SystemInfo.current(agentVersion: Self.agentVersion),
+                                   paused: paused, keepAwake: keepAwake)
         let transport = AblyRealtimeTransport(deviceId: deviceId, api: api)
         self.router = router
         self.transport = transport
@@ -184,9 +223,13 @@ final class AgentController: ObservableObject {
             }
         })
         Task {
+            await router.setKeepAwakeObserver { settings in
+                Task { @MainActor [weak self] in self?.keepAwakeChanged(settings) }
+            }
             let snapshot = await router.start()
             transport.publish(state: snapshot)
             audio = audioSystem.outputStatus()
+            await syncFromRouter()
         }
     }
 
@@ -195,6 +238,9 @@ final class AgentController: ObservableObject {
         transport = nil
         router = nil
         transportStatus = .offline
+        stopMonitorTimer()
+        // Offline the Mac is not reachable anyway, so Remote Access Mode stops holding the Mac awake.
+        keepAwakeActive = power.setPreventIdleSleep(false)
     }
 
     private func handle(_ json: JSONValue) async {
@@ -203,6 +249,119 @@ final class AgentController: ObservableObject {
         for message in out.state { transport.publish(state: message) }
         for result in out.results { transport.publish(result: result) }
         audio = audioSystem.outputStatus()
+        await syncFromRouter()
+        if await router.monitorLive { startMonitorTimer() }
+        if let deferred = out.deferred { await deferred() }
+    }
+
+    private func publish(_ messages: [StateMessage]) {
+        guard let transport else { return }
+        for message in messages { transport.publish(state: message) }
+    }
+
+    /// Mirrors router-owned state into the menu.
+    private func syncFromRouter() async {
+        guard let router else { return }
+        lastAction = await router.lastAction
+        monitorLive = await router.monitorLive
+        keepAwake = await router.keepAwake
+    }
+
+    private func powerChanged() async {
+        battery = power.battery()
+        guard let router else { return }
+        publish(await router.refreshPower())
+        await syncFromRouter()
+        keepAwakeActive = keepAwake.enabled && KeepAwakePolicy.evaluate(keepAwake, battery: battery, now: currentTimeMillis()).active && !paused
+    }
+
+    /// Launch/quit/activate notifications arrive in bursts; publish the list once per burst.
+    private func appsChanged() {
+        guard router != nil, !appsRefreshPending else { return }
+        appsRefreshPending = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self else { return }
+            self.appsRefreshPending = false
+            guard let router = self.router else { return }
+            self.publish(await router.refreshApps())
+        }
+    }
+
+    private func slowTick() async {
+        accessibilityTrusted = keys.accessibilityTrusted()
+        await powerChanged()
+        guard let router else { return }
+        publish(await router.refreshEnvironment())
+    }
+
+    private func networkChanged(satisfied: Bool) {
+        defer { lastPathSatisfied = satisfied }
+        guard satisfied, lastPathSatisfied == false, !emergencyStopped else { return }
+        transport?.reconnectNow()
+    }
+
+    // MARK: - Live monitoring (only while a phone holds a lease)
+
+    private func startMonitorTimer() {
+        guard monitorTimer == nil else { return }
+        monitorTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.monitorTick() }
+        }
+        monitorTimer?.tolerance = 0.3
+    }
+
+    private func stopMonitorTimer() {
+        monitorTimer?.invalidate()
+        monitorTimer = nil
+        monitorLive = false
+    }
+
+    private func monitorTick() async {
+        guard let router else { return stopMonitorTimer() }
+        publish(await router.monitorTick())
+        if await !router.monitorLive { stopMonitorTimer() }
+    }
+
+    // MARK: - Remote Access Mode (local controls)
+
+    private static func loadKeepAwake() -> KeepAwakeSettings {
+        guard let data = UserDefaults.standard.data(forKey: "keepAwake.v1"),
+              let settings = try? JSONDecoder().decode(KeepAwakeSettings.self, from: data) else { return .off }
+        return settings
+    }
+
+    private func keepAwakeChanged(_ settings: KeepAwakeSettings) {
+        keepAwake = settings
+        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: "keepAwake.v1") }
+    }
+
+    /// From the menu or Settings. Takes effect while MacPilot is online.
+    func setKeepAwake(_ settings: KeepAwakeSettings) {
+        keepAwakeChanged(settings)
+        guard let router else { return }
+        Task {
+            publish(await router.setKeepAwake(settings))
+            await powerChanged()
+        }
+    }
+
+    func setKeepAwake(enabled: Bool, minutes: Int? = nil) {
+        var s = keepAwake
+        s.enabled = enabled
+        s.until = enabled ? minutes.map { currentTimeMillis() + Int64($0) * 60_000 } : nil
+        setKeepAwake(s)
+    }
+
+    func requestAccessibility() {
+        MacKeyEventSystem.requestAccessibility()
+        accessibilityTrusted = keys.accessibilityTrusted()
+    }
+
+    func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private func audioChanged() async {
@@ -219,6 +378,7 @@ final class AgentController: ObservableObject {
         guard let router, let transport else { return }
         Task {
             for message in await router.setPaused(value) { transport.publish(state: message) }
+            await powerChanged()
         }
     }
 

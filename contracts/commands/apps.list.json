@@ -1,0 +1,51 @@
+{
+  "type": "apps.list",
+  "summary": "List installed applications (name and bundle id).",
+  "capability": "apps.list",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 8000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "apps": {
+        "type": "array",
+        "maxItems": 500,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "bundleId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "pattern": "^[A-Za-z0-9.-]+$"
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "bundleId",
+            "name"
+          ]
+        }
+      }
+    },
+    "required": [
+      "apps"
+    ]
+  }
+}
