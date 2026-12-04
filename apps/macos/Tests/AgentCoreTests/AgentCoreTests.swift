@@ -527,7 +527,7 @@ final class Phase3RouterTests: XCTestCase {
     func testSessionIsRebuiltFromKnownFieldsOnly() {
         var b = BrowserStatus(chromeInstalled: true, chromeRunning: true, extensionConnected: true)
         b.session = ["status": "ready", "title": .string(String(repeating: "a", count: 400)), "artworkUrl": "http://x/a.jpg",
-                     "positionSeconds": 12.345, "volume": 150, "evil": "<script>", "repeat": "sometimes", "playing": true]
+                     "positionSeconds": .number(12.345), "volume": 150, "evil": "<script>", "repeat": "sometimes", "playing": true]
         let s = StateMapping.mediaSession(b)
         XCTAssertEqual(s["title"]?.stringValue?.count, 300)
         XCTAssertEqual(s["artworkUrl"], .null)

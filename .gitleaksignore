@@ -1,0 +1,2 @@
+# Chrome extension manifest public key (fixes the extension ID; not a secret). Later commits mark the line gitleaks:allow.
+27d32b9628837a18bbb38e766e3ed2c9d6a0a98e:apps/extension/wxt.config.ts:generic-api-key:9
