@@ -1,4 +1,5 @@
 import AudioKit
+import BrowserKit
 import Foundation
 import ProtocolKit
 import SystemKit
@@ -10,9 +11,12 @@ public struct CapabilityInputs: Equatable, Sendable {
     public var accessibility: Bool
     public var hasBuiltInDisplay: Bool
     public var paused: Bool
+    public var browser: BrowserStatus
 
     public init(output: AudioEndpointStatus, input: AudioEndpointStatus, accessibility: Bool,
-                hasBuiltInDisplay: Bool, paused: Bool) {
+                hasBuiltInDisplay: Bool, paused: Bool,
+                browser: BrowserStatus = BrowserStatus(chromeInstalled: false, chromeRunning: false, extensionConnected: false)) {
+        self.browser = browser
         self.output = output
         self.input = input
         self.accessibility = accessibility
@@ -112,6 +116,61 @@ public enum StateMapping {
         ["permissions.accessibility": .bool(accessibility), "display.hasBuiltIn": .bool(hasBuiltInDisplay)]
     }
 
+    // MARK: - Browser and media
+
+    private static func text(_ v: JSONValue?, max: Int) -> JSONValue {
+        guard let s = v?.stringValue else { return .null }
+        return .string(String(s.unicodeScalars.prefix(max)))
+    }
+
+    private static func seconds(_ v: JSONValue?) -> JSONValue {
+        guard case .number(let n)? = v, n.isFinite, n >= 0, n <= 864_000 else { return .null }
+        return .number((n * 10).rounded() / 10)
+    }
+
+    /// Rebuilds the extension's now-playing report from known fields only, with the same limits
+    /// as the device-state schema. Page text is untrusted: nothing else passes through.
+    public static func mediaSession(_ b: BrowserStatus) -> JSONValue {
+        if !b.chromeRunning { return ["status": "chrome_not_running"] }
+        if !b.extensionConnected { return ["status": "no_extension"] }
+        guard let s = b.session, let status = s["status"]?.stringValue,
+              ["no_player", "signed_out", "incompatible", "ready"].contains(status) else { return ["status": "no_player"] }
+        var out: [String: JSONValue] = ["status": .string(status), "message": text(s["message"], max: 300)]
+        out["provider"] = s["provider"] == "youtube_music" ? "youtube_music" : .null
+        if let tab = s["tabId"]?.safeIntegerValue, tab >= 0 { out["tabId"] = .number(Double(tab)) }
+        guard status == "ready" else { return .object(out) }
+        out["title"] = text(s["title"], max: 300)
+        out["artist"] = text(s["artist"], max: 300)
+        out["album"] = text(s["album"], max: 300)
+        if let art = s["artworkUrl"]?.stringValue, art.hasPrefix("https://"), art.unicodeScalars.count <= 1024 {
+            out["artworkUrl"] = .string(art)
+        } else {
+            out["artworkUrl"] = .null
+        }
+        out["playing"] = .bool(s["playing"]?.boolValue ?? false)
+        out["positionSeconds"] = seconds(s["positionSeconds"])
+        out["durationSeconds"] = seconds(s["durationSeconds"])
+        if let at = s["positionAt"]?.safeIntegerValue, at >= 0 { out["positionAt"] = .number(Double(at)) } else { out["positionAt"] = .null }
+        if let v = s["volume"]?.safeIntegerValue, (0 ... 100).contains(v) { out["volume"] = .number(Double(v)) } else { out["volume"] = .null }
+        out["shuffle"] = s["shuffle"]?.boolValue.map { .bool($0) } ?? .null
+        if let r = s["repeat"]?.stringValue, ["off", "all", "one"].contains(r) { out["repeat"] = .string(r) } else { out["repeat"] = .null }
+        var supports: [String: JSONValue] = [:]
+        for key in ["seek", "volume", "shuffle", "repeat", "queue", "search"] {
+            supports[key] = .bool(s["supports"]?[key]?.boolValue ?? false)
+        }
+        out["supports"] = .object(supports)
+        return .object(out)
+    }
+
+    public static func browser(_ b: BrowserStatus) -> [String: JSONValue] {
+        [
+            "browser.chromeRunning": .bool(b.chromeRunning),
+            "browser.extensionConnected": .bool(b.extensionConnected),
+            "browser.extensionVersion": b.extensionConnected ? text(b.extensionVersion.map { .string($0) }, max: 32) : .null,
+            "media.session": mediaSession(b),
+        ]
+    }
+
     private static func capability(supported: Bool, enabled: Bool, reason: String? = nil) -> JSONValue {
         var o: [String: JSONValue] = ["supported": .bool(supported), "enabled": .bool(enabled)]
         if let reason { o["reason"] = .string(reason) }
@@ -119,6 +178,12 @@ public enum StateMapping {
     }
 
     private static let on = capability(supported: true, enabled: true)
+
+    private static func browserCapability(_ b: BrowserStatus) -> JSONValue {
+        if !b.chromeRunning { return capability(supported: b.chromeInstalled, enabled: false, reason: "BROWSER_REQUIRED") }
+        if !b.extensionConnected { return capability(supported: true, enabled: false, reason: "EXTENSION_REQUIRED") }
+        return on
+    }
 
     /// Capability map. A capability is only `enabled` if this Mac can actually perform it now.
     public static func capabilities(_ c: CapabilityInputs) -> [String: JSONValue] {
@@ -151,6 +216,11 @@ public enum StateMapping {
             "apps.quit": on,
             "apps.forceQuit": on,
             "monitor.live": on,
+            "media.control": browserCapability(c.browser),
+            "media.search": browserCapability(c.browser),
+            "media.queue": browserCapability(c.browser),
+            "browser.tabs": browserCapability(c.browser),
+            "media.open": c.browser.chromeInstalled ? on : capability(supported: false, enabled: false, reason: "BROWSER_REQUIRED"),
         ]
         var out = map.mapValues(gate)
         out["state.sync"] = on

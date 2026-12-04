@@ -1,0 +1,42 @@
+{
+  "type": "browser.openTab",
+  "summary": "Open an http(s) URL in a new Chrome tab.",
+  "capability": "browser.tabs",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 2300,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "url": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 2048,
+        "pattern": "^https?://[^\\s]+$"
+      }
+    },
+    "required": [
+      "url"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "tabId": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "required": [
+      "tabId"
+    ]
+  }
+}

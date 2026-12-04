@@ -1,0 +1,31 @@
+{
+  "type": "media.toggle",
+  "summary": "Toggle play/pause in the selected media player.",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 200,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

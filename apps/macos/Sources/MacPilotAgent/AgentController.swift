@@ -1,6 +1,7 @@
 import AgentCore
 import AppKit
 import AudioKit
+import BrowserKit
 import CloudAPI
 import Foundation
 import Network
@@ -47,6 +48,8 @@ final class AgentController: ObservableObject {
     @Published private(set) var lastAction: LastAction?
     @Published private(set) var monitorLive = false
     @Published private(set) var builtInDisplay = false
+    @Published private(set) var browserStatus = BrowserStatus(chromeInstalled: false, chromeRunning: false, extensionConnected: false)
+    @Published private(set) var chromeIntegration: ChromeIntegration.State = .notInstalled
 
     private let secrets: SecretStore = KeychainSecretStore()
     private var key: DeviceKey?
@@ -57,7 +60,14 @@ final class AgentController: ObservableObject {
     private let keys = MacKeyEventSystem()
     private let monitor = MacMonitorSystem()
     private let apps = MacAppsSystem()
-    private var system: SystemServices { SystemServices(power: power, keys: keys, monitor: monitor, apps: apps) }
+    /// MacPilotHost ships next to the agent executable (Contents/MacOS in the app bundle).
+    static let hostExecutable = Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("MacPilotHost")
+    private let bridge = BrowserBridge(expectedHost: AgentController.hostExecutable)
+    private lazy var chrome = ChromeBrowser(bridge: bridge)
+    private var browserRefreshPending = false
+    private var system: SystemServices {
+        SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: chrome)
+    }
     private var monitorTimer: Timer?
     private var slowTimer: Timer?
     private var appsRefreshPending = false
@@ -94,6 +104,7 @@ final class AgentController: ObservableObject {
         power.startObserving { [weak self] in
             Task { @MainActor [weak self] in await self?.powerChanged() }
         }
+        startBrowserLink()
         apps.startObserving { [weak self] in
             Task { @MainActor [weak self] in self?.appsChanged() }
         }
@@ -291,9 +302,82 @@ final class AgentController: ObservableObject {
             try? await Task.sleep(for: .milliseconds(400))
             guard let self else { return }
             self.appsRefreshPending = false
+            self.browserStatus = self.chrome.status()
             guard let router = self.router else { return }
             self.publish(await router.refreshApps())
+            self.publish(await router.refreshBrowser())
         }
+    }
+
+    // MARK: - Chrome
+
+    private func startBrowserLink() {
+        do {
+            try bridge.start { [weak self] in
+                Task { @MainActor [weak self] in self?.browserChanged() }
+            }
+        } catch {
+            lastError = "Could not start the Chrome link: \(error.localizedDescription)"
+        }
+        chromeIntegration = ChromeIntegration.state(hostPath: Self.hostExecutable.path)
+        // Keep the registration pointing at this copy of the app (e.g. after it was moved).
+        if chromeIntegration == .needsUpdate { installChromeIntegration() }
+        browserStatus = chrome.status()
+    }
+
+    /// Extension events can arrive several times a second; publish at most every 250 ms.
+    private func browserChanged() {
+        guard !browserRefreshPending else { return }
+        browserRefreshPending = true
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(250))
+            guard let self else { return }
+            self.browserRefreshPending = false
+            self.browserStatus = self.chrome.status()
+            guard let router = self.router else { return }
+            self.publish(await router.refreshBrowser())
+        }
+    }
+
+    /// Registers MacPilotHost with Chrome (local click only).
+    func installChromeIntegration() {
+        do {
+            try ChromeIntegration.install(hostPath: Self.hostExecutable.path)
+        } catch {
+            lastError = "Could not register MacPilot with Chrome: \(error.localizedDescription)"
+        }
+        chromeIntegration = ChromeIntegration.state(hostPath: Self.hostExecutable.path)
+    }
+
+    func removeChromeIntegration() {
+        try? ChromeIntegration.uninstall()
+        chromeIntegration = ChromeIntegration.state(hostPath: Self.hostExecutable.path)
+    }
+
+    /// The unpacked extension bundled in the app is copied to a stable folder, because Chrome
+    /// keeps loading an unpacked extension from the folder it was added from.
+    static var extensionFolder: URL { LocalSocket.directory.appendingPathComponent("ChromeExtension", isDirectory: true) }
+
+    var bundledExtensionAvailable: Bool {
+        Bundle.main.resourceURL.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("ChromeExtension/manifest.json").path) } ?? false
+    }
+
+    func revealExtensionFolder() {
+        guard let source = Bundle.main.resourceURL?.appendingPathComponent("ChromeExtension") else { return }
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: LocalSocket.directory, withIntermediateDirectories: true)
+            if fm.fileExists(atPath: Self.extensionFolder.path) { try fm.removeItem(at: Self.extensionFolder) }
+            try fm.copyItem(at: source, to: Self.extensionFolder)
+            NSWorkspace.shared.activateFileViewerSelecting([Self.extensionFolder])
+        } catch {
+            lastError = "Could not prepare the extension folder: \(error.localizedDescription)"
+        }
+    }
+
+    func openChromeExtensionsPage() {
+        guard let app = ChromeBrowser.appURL, let url = URL(string: "chrome://extensions") else { return }
+        NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
     private func screensChanged() async {

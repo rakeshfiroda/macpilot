@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://macpilot.dev/schemas/local-message.json",
+  "title": "LocalMessage",
+  "description": "Messages between the Chrome extension and the Mac agent, carried through the native messaging host. Version 1. The host forwards only these kinds and ops; the agent validates every field again.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "kind",
+        "extensionVersion",
+        "adapters"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "hello"
+        },
+        "extensionVersion": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[0-9.]+$"
+        },
+        "adapters": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "enum": [
+              "youtube_music"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "kind",
+        "session"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "state"
+        },
+        "session": {
+          "$ref": "https://macpilot.dev/schemas/device-state.json#/properties/media/properties/session"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "op",
+        "params"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "request"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "op": {
+          "enum": [
+            "browser.activateTab",
+            "browser.closeTabs",
+            "browser.listTabs",
+            "browser.openTab",
+            "browser.reloadTab",
+            "media.getQueue",
+            "media.next",
+            "media.openPlayer",
+            "media.pause",
+            "media.play",
+            "media.playTrack",
+            "media.previous",
+            "media.search",
+            "media.seek",
+            "media.setRepeat",
+            "media.setShuffle",
+            "media.setVolume",
+            "media.toggle"
+          ]
+        },
+        "params": {
+          "type": "object"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "kind",
+        "id",
+        "ok"
+      ],
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "response"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "result": {
+          "type": "object"
+        },
+        "error": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "code",
+            "message"
+          ],
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Z][A-Z0-9_]{1,63}$"
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 300
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "v",
+        "kind",
+        "agentConnected"
+      ],
+      "description": "From the native host to the extension only: whether the Mac agent is reachable.",
+      "properties": {
+        "v": {
+          "const": 1
+        },
+        "kind": {
+          "const": "host"
+        },
+        "agentConnected": {
+          "type": "boolean"
+        }
+      }
+    }
+  ]
+}

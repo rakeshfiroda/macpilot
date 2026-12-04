@@ -1,0 +1,42 @@
+{
+  "type": "media.setRepeat",
+  "summary": "Set repeat mode where the player supports it.",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 200,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "mode": {
+        "type": "string",
+        "enum": [
+          "off",
+          "all",
+          "one"
+        ]
+      }
+    },
+    "required": [
+      "mode"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

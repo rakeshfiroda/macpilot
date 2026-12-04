@@ -1,0 +1,40 @@
+{
+  "type": "media.playTrack",
+  "summary": "Play a track from search results or the queue on the Mac.",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 15000,
+  "maxPayloadBytes": 200,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "trackId": {
+        "type": "string",
+        "minLength": 6,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_-]+$"
+      }
+    },
+    "required": [
+      "trackId"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

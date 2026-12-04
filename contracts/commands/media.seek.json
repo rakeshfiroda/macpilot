@@ -1,0 +1,39 @@
+{
+  "type": "media.seek",
+  "summary": "Seek within the current track.",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 200,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "positionSeconds": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 86400
+      }
+    },
+    "required": [
+      "positionSeconds"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

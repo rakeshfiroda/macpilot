@@ -7,6 +7,7 @@ let package = Package(
     platforms: [.macOS(.v14)],
     products: [
         .executable(name: "MacPilotAgent", targets: ["MacPilotAgent"]),
+        .executable(name: "MacPilotHost", targets: ["MacPilotHost"]),
     ],
     dependencies: [
         // Ably's device SDK (2.x). Ably rejects the 1.x SDK on accounts billed by monthly active
@@ -24,16 +25,23 @@ let package = Package(
         // Power, displays, key events (lock, brightness), monitoring and apps through public APIs.
         .target(name: "SystemKit", linkerSettings: [.linkedFramework("IOKit"), .linkedFramework("AppKit"),
                                                     .linkedFramework("ApplicationServices")]),
+        // Chrome link: native messaging framing and rules, the local socket between the host and
+        // the agent (peer-checked), the agent-side bridge and Chrome registration.
+        .target(name: "BrowserKit", dependencies: ["ProtocolKit"],
+                linkerSettings: [.linkedFramework("AppKit"), .linkedFramework("Security")]),
+        // Chrome native messaging host, shipped inside MacPilot.app next to the agent.
+        .executableTarget(name: "MacPilotHost", dependencies: ["BrowserKit", "ProtocolKit"]),
         // Device state (epoch + revision), command router, handlers.
-        .target(name: "AgentCore", dependencies: ["ProtocolKit", "SecurityKit", "AudioKit", "SystemKit"]),
+        .target(name: "AgentCore", dependencies: ["ProtocolKit", "SecurityKit", "AudioKit", "SystemKit", "BrowserKit"]),
         // HTTPS client for the MacPilot API (enrollment, pairing, realtime tokens).
         .target(name: "CloudAPI", dependencies: ["ProtocolKit"]),
         // Ably realtime transport.
         .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "AblyPubSubDevice", package: "ably-pubsub-cocoa")]),
         // Menu bar app.
-        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "SystemKit", "ProtocolKit"]),
+        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "SystemKit", "ProtocolKit", "BrowserKit"]),
 
         .testTarget(name: "ProtocolKitTests", dependencies: ["ProtocolKit"]),
-        .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit", "SystemKit"]),
+        .testTarget(name: "BrowserKitTests", dependencies: ["BrowserKit", "ProtocolKit"]),
+        .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit", "SystemKit", "BrowserKit"]),
     ]
 )

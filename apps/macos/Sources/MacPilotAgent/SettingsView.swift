@@ -1,5 +1,6 @@
 import AgentCore
 import AppKit
+import BrowserKit
 import SecurityKit
 import SwiftUI
 import SystemKit
@@ -14,6 +15,7 @@ struct SettingsView: View {
             GeneralSettings().tabItem { Label("General", systemImage: "gearshape") }
             RemoteAccessSettings().tabItem { Label("Remote Access", systemImage: "cup.and.saucer") }
             PermissionsSettings().tabItem { Label("Permissions", systemImage: "hand.raised") }
+            ChromeSettings().tabItem { Label("Chrome", systemImage: "globe") }
             PhonesSettings().tabItem { Label("Phones", systemImage: "iphone") }
         }
         .frame(width: 520)
@@ -143,6 +145,70 @@ private struct PhonesSettings: View {
                 }
             } footer: {
                 Text("Removing a phone takes effect on this Mac immediately, even without a network connection.")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct ChromeSettings: View {
+    @EnvironmentObject var agent: AgentController
+
+    private func check(_ ok: Bool, _ yes: String, _ no: String) -> some View {
+        Label(ok ? yes : no, systemImage: ok ? "checkmark.circle.fill" : "circle")
+            .foregroundStyle(ok ? Color.green : Color.secondary)
+    }
+
+    var body: some View {
+        let b = agent.browserStatus
+        Form {
+            Section {
+                LabeledContent("Google Chrome") {
+                    check(b.chromeInstalled, b.chromeRunning ? "Running" : "Installed", "Not installed")
+                }
+                LabeledContent {
+                    switch agent.chromeIntegration {
+                    case .installed:
+                        HStack {
+                            check(true, "On", "")
+                            Button("Turn Off") { agent.removeChromeIntegration() }
+                        }
+                    case .needsUpdate, .notInstalled:
+                        Button("Turn On") { agent.installChromeIntegration() }
+                            .disabled(!b.chromeInstalled)
+                    }
+                } label: {
+                    Text("Chrome integration")
+                    Text("Lets the MacPilot extension talk to this app")
+                }
+                LabeledContent("MacPilot extension") {
+                    check(b.extensionConnected,
+                          "Connected" + (b.extensionVersion.map { " · v\($0)" } ?? ""),
+                          b.chromeRunning ? "Not connected" : "Chrome is not running")
+                }
+            } footer: {
+                Text("Controls YouTube Music and Chrome tabs from your phone. The extension runs only on music.youtube.com, reads the player and search results, and never reads other pages or your browsing history. Commands from the phone are checked by this app first.")
+            }
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("1. Turn on Chrome integration above.")
+                    Text("2. Open chrome://extensions and turn on Developer mode (top right).")
+                    Text("3. Click Load unpacked and choose the MacPilot ChromeExtension folder.")
+                    HStack {
+                        Button("Show Extension Folder") { agent.revealExtensionFolder() }
+                            .disabled(!agent.bundledExtensionAvailable)
+                        Button("Open Chrome Extensions") { agent.openChromeExtensionsPage() }
+                            .disabled(!b.chromeInstalled)
+                    }
+                    if !agent.bundledExtensionAvailable {
+                        Text("This build does not include the extension.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .font(.callout)
+            } header: {
+                Text("Install the extension")
+            } footer: {
+                Text("After an update, click Show Extension Folder again, then the reload button on the extension in chrome://extensions.")
             }
         }
         .formStyle(.grouped)

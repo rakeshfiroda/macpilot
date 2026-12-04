@@ -1,5 +1,6 @@
 import AgentCore
 import AudioKit
+import BrowserKit
 import CryptoKit
 import Foundation
 import ProtocolKit
@@ -110,12 +111,27 @@ final class FakeApps: AppsSystem, @unchecked Sendable {
     func startObserving(_ onChange: @escaping @Sendable () -> Void) {}
 }
 
+final class FakeBrowser: BrowserSystem, @unchecked Sendable {
+    var current = BrowserStatus(chromeInstalled: true, chromeRunning: true, extensionConnected: true, extensionVersion: "0.3.0")
+    var requests: [(String, [String: JSONValue])] = []
+    var reply: Result<[String: JSONValue], BrowserError> = .success(["accepted": true])
+    var launched: [URL] = []
+
+    func status() -> BrowserStatus { current }
+    func request(op: String, params: [String: JSONValue], timeoutMs: Int) async throws -> [String: JSONValue] {
+        requests.append((op, params))
+        return try reply.get()
+    }
+    func launchChrome(url: URL) throws { launched.append(url) }
+}
+
 struct FakeSystem {
     let power = FakePower()
     let keys = FakeKeys()
     let monitor = FakeMonitor()
     let apps = FakeApps()
-    var services: SystemServices { SystemServices(power: power, keys: keys, monitor: monitor, apps: apps) }
+    let browser = FakeBrowser()
+    var services: SystemServices { SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: browser) }
 }
 
 /// Builds signed commands the way the phone does.
@@ -441,6 +457,99 @@ final class Phase2RouterTests: XCTestCase {
         let after = await router.monitorTick()
         XCTAssertTrue(after.isEmpty)
         XCTAssertEqual(system.monitor.samples, 1)
+    }
+}
+
+final class Phase3RouterTests: XCTestCase {
+    let deviceId = "6f1c2a5e-0b7d-4c1e-9a43-2d5b8e9f0a11"
+
+    private func makeRouter(system: FakeSystem) throws -> (CommandRouter, TestPhone) {
+        let phone = TestPhone()
+        let trust = try TrustStore(store: InMemorySecretStore())
+        try trust.trust(phone.trusted)
+        let router = CommandRouter(deviceId: deviceId, trust: trust, replay: try ReplayStore(path: nil),
+                                   state: DeviceStateStore(deviceId: deviceId, sessionEpoch: "e"),
+                                   audio: FakeAudio(), system: system.services,
+                                   info: SystemInfo(name: "Mac", model: "M", osVersion: "14.4", architecture: "arm64", agentVersion: "0.3.0"))
+        return (router, phone)
+    }
+
+    private func send(_ router: CommandRouter, _ phone: TestPhone, _ type: String, _ payload: [String: JSONValue] = [:]) async throws -> RouterOutput {
+        await router.handle(try phone.command(type, .object(payload), deviceId: deviceId, now: currentTimeMillis()))
+    }
+
+    func testMediaCommandsAreForwardedToTheExtension() async throws {
+        let system = FakeSystem()
+        system.browser.reply = .success(["results": []])
+        let (router, phone) = try makeRouter(system: system)
+        _ = await router.start()
+        let out = try await send(router, phone, "media.search", ["query": "lofi"])
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        XCTAssertEqual(system.browser.requests.first?.0, "media.search")
+        XCTAssertEqual(system.browser.requests.first?.1["query"], "lofi")
+    }
+
+    func testExtensionNotConnected() async throws {
+        let system = FakeSystem()
+        system.browser.reply = .failure(.notConnected)
+        let (router, phone) = try makeRouter(system: system)
+        let out = try await send(router, phone, "media.play")
+        XCTAssertEqual(out.results.first?.status, .failed)
+        XCTAssertEqual(out.results.first?.error?.code, "EXTENSION_NOT_CONNECTED")
+    }
+
+    func testExtensionErrorsPassThrough() async throws {
+        let system = FakeSystem()
+        system.browser.reply = .failure(.remote(code: "AUTOPLAY_BLOCKED", message: "Press play on the Mac."))
+        let (router, phone) = try makeRouter(system: system)
+        let out = try await send(router, phone, "media.playTrack", ["trackId": "dQw4w9WgXcQ"])
+        XCTAssertEqual(out.results.first?.error?.code, "AUTOPLAY_BLOCKED")
+    }
+
+    func testOpenPlayerLaunchesChromeWithoutTheExtension() async throws {
+        let system = FakeSystem()
+        system.browser.current.extensionConnected = false
+        let (router, phone) = try makeRouter(system: system)
+        let out = try await send(router, phone, "media.openPlayer")
+        XCTAssertEqual(out.results.first?.status, .succeeded)
+        XCTAssertEqual(system.browser.launched, [URL(string: "https://music.youtube.com/")!])
+        XCTAssertTrue(system.browser.requests.isEmpty)
+    }
+
+    func testInvalidPayloadNeverReachesTheExtension() async throws {
+        let system = FakeSystem()
+        let (router, phone) = try makeRouter(system: system)
+        let out = try await send(router, phone, "browser.openTab", ["url": "file:///etc/passwd"])
+        XCTAssertNotEqual(out.results.first?.status, .succeeded)
+        XCTAssertTrue(system.browser.requests.isEmpty)
+    }
+
+    func testSessionIsRebuiltFromKnownFieldsOnly() {
+        var b = BrowserStatus(chromeInstalled: true, chromeRunning: true, extensionConnected: true)
+        b.session = ["status": "ready", "title": .string(String(repeating: "a", count: 400)), "artworkUrl": "http://x/a.jpg",
+                     "positionSeconds": 12.345, "volume": 150, "evil": "<script>", "repeat": "sometimes", "playing": true]
+        let s = StateMapping.mediaSession(b)
+        XCTAssertEqual(s["title"]?.stringValue?.count, 300)
+        XCTAssertEqual(s["artworkUrl"], .null)
+        XCTAssertEqual(s["positionSeconds"], .number(12.3))
+        XCTAssertEqual(s["volume"], .null)
+        XCTAssertEqual(s["repeat"], .null)
+        XCTAssertNil(s["evil"])
+        XCTAssertEqual(StateMapping.mediaSession(BrowserStatus(chromeInstalled: true, chromeRunning: false, extensionConnected: false))["status"],
+                       "chrome_not_running")
+        XCTAssertEqual(StateMapping.mediaSession(BrowserStatus(chromeInstalled: true, chromeRunning: true, extensionConnected: false))["status"],
+                       "no_extension")
+    }
+
+    func testCapabilitiesFollowTheExtension() {
+        let audio = AudioEndpointStatus(deviceId: nil, deviceName: nil, volume: nil, muted: nil, volumeSettable: false, muteSettable: false)
+        let off = StateMapping.capabilities(CapabilityInputs(output: audio, input: audio, accessibility: true, hasBuiltInDisplay: true, paused: false,
+            browser: BrowserStatus(chromeInstalled: true, chromeRunning: true, extensionConnected: false)))
+        XCTAssertEqual(off["media.control"]?["reason"], "EXTENSION_REQUIRED")
+        XCTAssertEqual(off["media.open"]?["enabled"], true)
+        let on = StateMapping.capabilities(CapabilityInputs(output: audio, input: audio, accessibility: true, hasBuiltInDisplay: true, paused: false,
+            browser: BrowserStatus(chromeInstalled: true, chromeRunning: true, extensionConnected: true)))
+        XCTAssertEqual(on["media.control"]?["enabled"], true)
     }
 }
 

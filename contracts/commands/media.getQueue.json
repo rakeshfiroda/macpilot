@@ -1,0 +1,79 @@
+{
+  "type": "media.getQueue",
+  "summary": "Return the player's upcoming queue where supported.",
+  "capability": "media.queue",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 8000,
+  "maxPayloadBytes": 200,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "items": {
+        "type": "array",
+        "maxItems": 50,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 6,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "artworkUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1024,
+              "pattern": "^https://"
+            },
+            "durationSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 86400
+            },
+            "current": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "subtitle",
+            "artworkUrl",
+            "durationSeconds",
+            "current"
+          ]
+        }
+      }
+    },
+    "required": [
+      "items"
+    ]
+  }
+}

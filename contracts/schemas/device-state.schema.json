@@ -367,6 +367,174 @@
     },
     "capabilities": {
       "$ref": "https://macpilot.dev/schemas/capabilities.json"
+    },
+    "media": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "session": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Now playing in the selected browser media player. Published as one object.",
+          "required": [
+            "status"
+          ],
+          "properties": {
+            "status": {
+              "enum": [
+                "chrome_not_running",
+                "no_extension",
+                "no_player",
+                "signed_out",
+                "incompatible",
+                "ready"
+              ]
+            },
+            "provider": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "youtube_music",
+                null
+              ]
+            },
+            "tabId": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            },
+            "artist": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            },
+            "album": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            },
+            "artworkUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1024,
+              "pattern": "^https://"
+            },
+            "playing": {
+              "type": "boolean"
+            },
+            "positionSeconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "durationSeconds": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "positionAt": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "volume": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 100
+            },
+            "shuffle": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "repeat": {
+              "enum": [
+                "off",
+                "all",
+                "one",
+                null
+              ]
+            },
+            "supports": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "seek": {
+                  "type": "boolean"
+                },
+                "volume": {
+                  "type": "boolean"
+                },
+                "shuffle": {
+                  "type": "boolean"
+                },
+                "repeat": {
+                  "type": "boolean"
+                },
+                "queue": {
+                  "type": "boolean"
+                },
+                "search": {
+                  "type": "boolean"
+                }
+              }
+            },
+            "message": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 300
+            }
+          }
+        }
+      }
+    },
+    "browser": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "chromeRunning": {
+          "type": "boolean"
+        },
+        "extensionConnected": {
+          "type": "boolean"
+        },
+        "extensionVersion": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32
+        }
+      }
     }
   }
 }

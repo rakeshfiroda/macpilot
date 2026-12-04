@@ -1,0 +1,74 @@
+{
+  "type": "browser.listTabs",
+  "summary": "List Chrome tabs (title and site only; no page contents or history).",
+  "capability": "browser.tabs",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 5000,
+  "maxPayloadBytes": 200,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "tabs": {
+        "type": "array",
+        "maxItems": 200,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tabId": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "windowId": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "host": {
+              "type": "string",
+              "maxLength": 255
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "audible": {
+              "type": "boolean"
+            },
+            "media": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "tabId",
+            "windowId",
+            "title",
+            "host",
+            "active",
+            "audible",
+            "media"
+          ]
+        }
+      }
+    },
+    "required": [
+      "tabs"
+    ]
+  }
+}

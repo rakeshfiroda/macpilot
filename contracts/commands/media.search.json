@@ -1,0 +1,83 @@
+{
+  "type": "media.search",
+  "summary": "Search the selected media player's catalog. Returns playable tracks.",
+  "capability": "media.search",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 15000,
+  "maxPayloadBytes": 600,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "query": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "required": [
+      "query"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "results": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 6,
+              "maxLength": 64,
+              "pattern": "^[A-Za-z0-9_-]+$"
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "subtitle": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "artworkUrl": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1024,
+              "pattern": "^https://"
+            },
+            "durationSeconds": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 86400
+            }
+          },
+          "required": [
+            "id",
+            "title",
+            "subtitle",
+            "artworkUrl",
+            "durationSeconds"
+          ]
+        }
+      }
+    },
+    "required": [
+      "results"
+    ]
+  }
+}

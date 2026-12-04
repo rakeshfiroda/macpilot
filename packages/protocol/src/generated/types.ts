@@ -14,7 +14,7 @@ export interface CapabilityMap {
 [k: string]: {
 supported: boolean
 enabled: boolean
-reason?: ("UNSUPPORTED_HARDWARE" | "UNSUPPORTED_OS" | "PERMISSION_REQUIRED" | "DISABLED_BY_USER" | "TEMPORARILY_UNAVAILABLE" | "VERSION_INCOMPATIBLE" | "NO_DEVICE")
+reason?: ("UNSUPPORTED_HARDWARE" | "UNSUPPORTED_OS" | "PERMISSION_REQUIRED" | "DISABLED_BY_USER" | "TEMPORARILY_UNAVAILABLE" | "VERSION_INCOMPATIBLE" | "NO_DEVICE" | "EXTENSION_REQUIRED" | "BROWSER_REQUIRED")
 } | undefined
 }
 
@@ -162,7 +162,112 @@ display?: {
 hasBuiltIn?: boolean
 }
 capabilities?: CapabilityMap
+media?: {
+/**
+ * Now playing in the selected browser media player. Published as one object.
+ */
+session?: {
+status: ("chrome_not_running" | "no_extension" | "no_player" | "signed_out" | "incompatible" | "ready")
+provider?: ("youtube_music" | null)
+tabId?: (number | null)
+title?: (string | null)
+artist?: (string | null)
+album?: (string | null)
+artworkUrl?: (string | null)
+playing?: boolean
+positionSeconds?: (number | null)
+durationSeconds?: (number | null)
+positionAt?: (number | null)
+volume?: (number | null)
+shuffle?: (boolean | null)
+repeat?: ("off" | "all" | "one" | null)
+supports?: {
+seek?: boolean
+volume?: boolean
+shuffle?: boolean
+repeat?: boolean
+queue?: boolean
+search?: boolean
 }
+message?: (string | null)
+}
+}
+browser?: {
+chromeRunning?: boolean
+extensionConnected?: boolean
+extensionVersion?: (string | null)
+}
+}
+/**
+ * Messages between the Chrome extension and the Mac agent, carried through the native messaging host. Version 1. The host forwards only these kinds and ops; the agent validates every field again.
+ */
+export type LocalMessage = ({
+v: 1
+kind: "hello"
+extensionVersion: string
+/**
+ * @maxItems 8
+ */
+adapters: []|["youtube_music"]|["youtube_music", "youtube_music"]|["youtube_music", "youtube_music", "youtube_music"]|["youtube_music", "youtube_music", "youtube_music", "youtube_music"]|["youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music"]|["youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music"]|["youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music"]|["youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music", "youtube_music"]
+} | {
+v: 1
+kind: "state"
+session: Session
+} | {
+v: 1
+kind: "request"
+id: string
+op: ("browser.activateTab" | "browser.closeTabs" | "browser.listTabs" | "browser.openTab" | "browser.reloadTab" | "media.getQueue" | "media.next" | "media.openPlayer" | "media.pause" | "media.play" | "media.playTrack" | "media.previous" | "media.search" | "media.seek" | "media.setRepeat" | "media.setShuffle" | "media.setVolume" | "media.toggle")
+params: {
+
+}
+} | {
+v: 1
+kind: "response"
+id: string
+ok: boolean
+result?: {
+
+}
+error?: {
+code: string
+message: string
+}
+} | {
+v: 1
+kind: "host"
+agentConnected: boolean
+})
+
+/**
+ * Now playing in the selected browser media player. Published as one object.
+ */
+export interface Session {
+status: ("chrome_not_running" | "no_extension" | "no_player" | "signed_out" | "incompatible" | "ready")
+provider?: ("youtube_music" | null)
+tabId?: (number | null)
+title?: (string | null)
+artist?: (string | null)
+album?: (string | null)
+artworkUrl?: (string | null)
+playing?: boolean
+positionSeconds?: (number | null)
+durationSeconds?: (number | null)
+positionAt?: (number | null)
+volume?: (number | null)
+shuffle?: (boolean | null)
+repeat?: ("off" | "all" | "one" | null)
+supports?: {
+seek?: boolean
+volume?: boolean
+shuffle?: boolean
+repeat?: boolean
+queue?: boolean
+search?: boolean
+}
+message?: (string | null)
+}
+
 /**
  * Transport wrapper. `envelope` is the exact signed UTF-8 JSON text of a CommandEnvelope; receivers verify the signature over these bytes before parsing, so no cross-language canonicalization is needed.
  */
@@ -320,6 +425,61 @@ export interface AudioOutputUnmuteResult {
 muted: boolean
 }
 
+export interface BrowserActivateTabPayload {
+tabId: number
+}
+
+export interface BrowserActivateTabResult {
+accepted: boolean
+}
+
+export interface BrowserCloseTabsPayload {
+/**
+ * @minItems 1
+ * @maxItems 50
+ */
+tabIds: [number, ...(number)[]]
+}
+
+export interface BrowserCloseTabsResult {
+closed: number
+}
+
+export interface BrowserListTabsPayload {
+
+}
+
+export interface BrowserListTabsResult {
+/**
+ * @maxItems 200
+ */
+tabs: {
+tabId: number
+windowId: number
+title: string
+host: string
+active: boolean
+audible: boolean
+media: boolean
+}[]
+}
+
+export interface BrowserOpenTabPayload {
+url: string
+}
+
+export interface BrowserOpenTabResult {
+tabId: number
+}
+
+export interface BrowserReloadTabPayload {
+tabId: number
+}
+
+export interface BrowserReloadTabResult {
+accepted: boolean
+}
+
 export interface DisplayAdjustBrightnessPayload {
 direction: ("up" | "down")
 }
@@ -333,6 +493,1383 @@ export interface DisplaySleepPayload {
 }
 
 export interface DisplaySleepResult {
+accepted: boolean
+}
+
+export interface MediaGetQueuePayload {
+
+}
+
+export interface MediaGetQueueResult {
+/**
+ * @maxItems 50
+ */
+items: {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+current: boolean
+}[]
+}
+
+export interface MediaNextPayload {
+
+}
+
+export interface MediaNextResult {
+accepted: boolean
+}
+
+export interface MediaOpenPlayerPayload {
+
+}
+
+export interface MediaOpenPlayerResult {
+accepted: boolean
+}
+
+export interface MediaPausePayload {
+
+}
+
+export interface MediaPauseResult {
+accepted: boolean
+}
+
+export interface MediaPlayPayload {
+
+}
+
+export interface MediaPlayResult {
+accepted: boolean
+}
+
+export interface MediaPlayTrackPayload {
+trackId: string
+}
+
+export interface MediaPlayTrackResult {
+accepted: boolean
+}
+
+export interface MediaPreviousPayload {
+
+}
+
+export interface MediaPreviousResult {
+accepted: boolean
+}
+
+export interface MediaSearchPayload {
+query: string
+}
+
+export interface MediaSearchResult {
+/**
+ * @maxItems 20
+ */
+results: []|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]|[{
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}, {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}]
+}
+
+export interface MediaSeekPayload {
+positionSeconds: number
+}
+
+export interface MediaSeekResult {
+accepted: boolean
+}
+
+export interface MediaSetRepeatPayload {
+mode: ("off" | "all" | "one")
+}
+
+export interface MediaSetRepeatResult {
+accepted: boolean
+}
+
+export interface MediaSetShufflePayload {
+enabled: boolean
+}
+
+export interface MediaSetShuffleResult {
+accepted: boolean
+}
+
+export interface MediaSetVolumePayload {
+volume: number
+}
+
+export interface MediaSetVolumeResult {
+accepted: boolean
+}
+
+export interface MediaTogglePayload {
+
+}
+
+export interface MediaToggleResult {
 accepted: boolean
 }
 
@@ -414,8 +1951,26 @@ export interface CommandPayloads {
   'audio.output.selectDevice': AudioOutputSelectDevicePayload;
   'audio.output.setVolume': AudioOutputSetVolumePayload;
   'audio.output.unmute': AudioOutputUnmutePayload;
+  'browser.activateTab': BrowserActivateTabPayload;
+  'browser.closeTabs': BrowserCloseTabsPayload;
+  'browser.listTabs': BrowserListTabsPayload;
+  'browser.openTab': BrowserOpenTabPayload;
+  'browser.reloadTab': BrowserReloadTabPayload;
   'display.adjustBrightness': DisplayAdjustBrightnessPayload;
   'display.sleep': DisplaySleepPayload;
+  'media.getQueue': MediaGetQueuePayload;
+  'media.next': MediaNextPayload;
+  'media.openPlayer': MediaOpenPlayerPayload;
+  'media.pause': MediaPausePayload;
+  'media.play': MediaPlayPayload;
+  'media.playTrack': MediaPlayTrackPayload;
+  'media.previous': MediaPreviousPayload;
+  'media.search': MediaSearchPayload;
+  'media.seek': MediaSeekPayload;
+  'media.setRepeat': MediaSetRepeatPayload;
+  'media.setShuffle': MediaSetShufflePayload;
+  'media.setVolume': MediaSetVolumePayload;
+  'media.toggle': MediaTogglePayload;
   'monitor.subscribe': MonitorSubscribePayload;
   'monitor.unsubscribe': MonitorUnsubscribePayload;
   'state.requestSnapshot': StateRequestSnapshotPayload;
@@ -439,8 +1994,26 @@ export interface CommandResults {
   'audio.output.selectDevice': AudioOutputSelectDeviceResult;
   'audio.output.setVolume': AudioOutputSetVolumeResult;
   'audio.output.unmute': AudioOutputUnmuteResult;
+  'browser.activateTab': BrowserActivateTabResult;
+  'browser.closeTabs': BrowserCloseTabsResult;
+  'browser.listTabs': BrowserListTabsResult;
+  'browser.openTab': BrowserOpenTabResult;
+  'browser.reloadTab': BrowserReloadTabResult;
   'display.adjustBrightness': DisplayAdjustBrightnessResult;
   'display.sleep': DisplaySleepResult;
+  'media.getQueue': MediaGetQueueResult;
+  'media.next': MediaNextResult;
+  'media.openPlayer': MediaOpenPlayerResult;
+  'media.pause': MediaPauseResult;
+  'media.play': MediaPlayResult;
+  'media.playTrack': MediaPlayTrackResult;
+  'media.previous': MediaPreviousResult;
+  'media.search': MediaSearchResult;
+  'media.seek': MediaSeekResult;
+  'media.setRepeat': MediaSetRepeatResult;
+  'media.setShuffle': MediaSetShuffleResult;
+  'media.setVolume': MediaSetVolumeResult;
+  'media.toggle': MediaToggleResult;
   'monitor.subscribe': MonitorSubscribeResult;
   'monitor.unsubscribe': MonitorUnsubscribeResult;
   'state.requestSnapshot': StateRequestSnapshotResult;

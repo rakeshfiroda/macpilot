@@ -20,8 +20,26 @@ public enum CommandType: String, Sendable, CaseIterable, Codable {
     case audioOutputSelectDevice = "audio.output.selectDevice"
     case audioOutputSetVolume = "audio.output.setVolume"
     case audioOutputUnmute = "audio.output.unmute"
+    case browserActivateTab = "browser.activateTab"
+    case browserCloseTabs = "browser.closeTabs"
+    case browserListTabs = "browser.listTabs"
+    case browserOpenTab = "browser.openTab"
+    case browserReloadTab = "browser.reloadTab"
     case displayAdjustBrightness = "display.adjustBrightness"
     case displaySleep = "display.sleep"
+    case mediaGetQueue = "media.getQueue"
+    case mediaNext = "media.next"
+    case mediaOpenPlayer = "media.openPlayer"
+    case mediaPause = "media.pause"
+    case mediaPlay = "media.play"
+    case mediaPlayTrack = "media.playTrack"
+    case mediaPrevious = "media.previous"
+    case mediaSearch = "media.search"
+    case mediaSeek = "media.seek"
+    case mediaSetRepeat = "media.setRepeat"
+    case mediaSetShuffle = "media.setShuffle"
+    case mediaSetVolume = "media.setVolume"
+    case mediaToggle = "media.toggle"
     case monitorSubscribe = "monitor.subscribe"
     case monitorUnsubscribe = "monitor.unsubscribe"
     case stateRequestSnapshot = "state.requestSnapshot"
@@ -65,8 +83,26 @@ public enum CommandCatalog {
         .audioOutputSelectDevice: CommandPolicy(type: .audioOutputSelectDevice, capability: "audio.output.select", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputSetVolume: CommandPolicy(type: .audioOutputSetVolume, capability: "audio.output.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 64, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputUnmute: CommandPolicy(type: .audioOutputUnmute, capability: "audio.output.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .browserActivateTab: CommandPolicy(type: .browserActivateTab, capability: "browser.tabs", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .browserCloseTabs: CommandPolicy(type: .browserCloseTabs, capability: "browser.tabs", risk: .moderate, confirmation: .phone, timeoutMs: 5000, maxPayloadBytes: 800, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .browserListTabs: CommandPolicy(type: .browserListTabs, capability: "browser.tabs", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .browserOpenTab: CommandPolicy(type: .browserOpenTab, capability: "browser.tabs", risk: .moderate, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 2300, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
+        .browserReloadTab: CommandPolicy(type: .browserReloadTab, capability: "browser.tabs", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
         .displayAdjustBrightness: CommandPolicy(type: .displayAdjustBrightness, capability: "display.brightness", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 48, idempotent: false, retry: .safe, audit: .none, cancellable: false),
         .displaySleep: CommandPolicy(type: .displaySleep, capability: "display.sleep", risk: .moderate, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .mediaGetQueue: CommandPolicy(type: .mediaGetQueue, capability: "media.queue", risk: .low, confirmation: .none, timeoutMs: 8000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaNext: CommandPolicy(type: .mediaNext, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
+        .mediaOpenPlayer: CommandPolicy(type: .mediaOpenPlayer, capability: "media.open", risk: .moderate, confirmation: .none, timeoutMs: 15000, maxPayloadBytes: 200, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
+        .mediaPause: CommandPolicy(type: .mediaPause, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaPlay: CommandPolicy(type: .mediaPlay, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaPlayTrack: CommandPolicy(type: .mediaPlayTrack, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 15000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
+        .mediaPrevious: CommandPolicy(type: .mediaPrevious, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
+        .mediaSearch: CommandPolicy(type: .mediaSearch, capability: "media.search", risk: .low, confirmation: .none, timeoutMs: 15000, maxPayloadBytes: 600, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaSeek: CommandPolicy(type: .mediaSeek, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaSetRepeat: CommandPolicy(type: .mediaSetRepeat, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaSetShuffle: CommandPolicy(type: .mediaSetShuffle, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaSetVolume: CommandPolicy(type: .mediaSetVolume, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaToggle: CommandPolicy(type: .mediaToggle, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
         .monitorSubscribe: CommandPolicy(type: .monitorSubscribe, capability: "monitor.live", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 48, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .monitorUnsubscribe: CommandPolicy(type: .monitorUnsubscribe, capability: "monitor.live", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .stateRequestSnapshot: CommandPolicy(type: .stateRequestSnapshot, capability: "state.sync", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
@@ -92,8 +128,26 @@ public enum CommandCatalog {
         .audioOutputSelectDevice: .object(properties: ["deviceId": .string(minLength: 1, maxLength: 256, pattern: nil, enumValues: nil)], required: ["deviceId"]),
         .audioOutputSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
         .audioOutputUnmute: .object(properties: [:], required: []),
+        .browserActivateTab: .object(properties: ["tabId": .integer(minimum: 0, maximum: 2147483647)], required: ["tabId"]),
+        .browserCloseTabs: .object(properties: ["tabIds": .array(items: .integer(minimum: 0, maximum: 2147483647), minItems: 1, maxItems: 50, uniqueItems: true)], required: ["tabIds"]),
+        .browserListTabs: .object(properties: [:], required: []),
+        .browserOpenTab: .object(properties: ["url": .string(minLength: 8, maxLength: 2048, pattern: "^https?://[^\\s]+$", enumValues: nil)], required: ["url"]),
+        .browserReloadTab: .object(properties: ["tabId": .integer(minimum: 0, maximum: 2147483647)], required: ["tabId"]),
         .displayAdjustBrightness: .object(properties: ["direction": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["up","down"])], required: ["direction"]),
         .displaySleep: .object(properties: [:], required: []),
+        .mediaGetQueue: .object(properties: [:], required: []),
+        .mediaNext: .object(properties: [:], required: []),
+        .mediaOpenPlayer: .object(properties: [:], required: []),
+        .mediaPause: .object(properties: [:], required: []),
+        .mediaPlay: .object(properties: [:], required: []),
+        .mediaPlayTrack: .object(properties: ["trackId": .string(minLength: 6, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$", enumValues: nil)], required: ["trackId"]),
+        .mediaPrevious: .object(properties: [:], required: []),
+        .mediaSearch: .object(properties: ["query": .string(minLength: 1, maxLength: 200, pattern: nil, enumValues: nil)], required: ["query"]),
+        .mediaSeek: .object(properties: ["positionSeconds": .integer(minimum: 0, maximum: 86400)], required: ["positionSeconds"]),
+        .mediaSetRepeat: .object(properties: ["mode": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["off","all","one"])], required: ["mode"]),
+        .mediaSetShuffle: .object(properties: ["enabled": .boolean], required: ["enabled"]),
+        .mediaSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
+        .mediaToggle: .object(properties: [:], required: []),
         .monitorSubscribe: .object(properties: ["intervalMs": .integer(minimum: 1000, maximum: 10000)], required: []),
         .monitorUnsubscribe: .object(properties: [:], required: []),
         .stateRequestSnapshot: .object(properties: [:], required: []),

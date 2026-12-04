@@ -12,11 +12,22 @@ BUILD="${MACPILOT_BUILD:-1}"
 OUT="build/MacPilot.app"
 
 swift build -c release --product MacPilotAgent
-BIN="$(swift build -c release --show-bin-path)/MacPilotAgent"
+swift build -c release --product MacPilotHost
+BIN_DIR="$(swift build -c release --show-bin-path)"
+BIN="$BIN_DIR/MacPilotAgent"
+# Built Chrome extension (apps/extension: pnpm build), bundled if present.
+EXT="${MACPILOT_EXTENSION_DIR:-../extension/.output/chrome-mv3}"
 
 rm -rf "$OUT"
 mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$BIN" "$OUT/Contents/MacOS/MacPilot"
+# Chrome native messaging host; the agent only accepts connections from this exact file.
+cp "$BIN_DIR/MacPilotHost" "$OUT/Contents/MacOS/MacPilotHost"
+if [ -f "$EXT/manifest.json" ]; then
+  cp -R "$EXT" "$OUT/Contents/Resources/ChromeExtension"
+else
+  echo "note: no built extension at $EXT; the app will not include it"
+fi
 cat > "$OUT/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -36,6 +47,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+codesign --force --sign - --options runtime --timestamp=none --identifier dev.macpilot.host "$OUT/Contents/MacOS/MacPilotHost"
 codesign --force --sign - --options runtime --timestamp=none "$OUT"
 codesign --verify --strict "$OUT"
 echo "Built $(pwd)/$OUT"

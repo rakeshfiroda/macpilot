@@ -1,4 +1,5 @@
 import AudioKit
+import BrowserKit
 import Foundation
 import ProtocolKit
 import SystemKit
@@ -23,12 +24,14 @@ public struct SystemServices: Sendable {
     public let keys: KeyEventSystem
     public let monitor: MonitorSystem
     public let apps: AppsSystem
+    public let browser: BrowserSystem
 
-    public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem) {
+    public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem, browser: BrowserSystem) {
         self.power = power
         self.keys = keys
         self.monitor = monitor
         self.apps = apps
+        self.browser = browser
     }
 }
 
@@ -88,7 +91,8 @@ public actor CommandRouter {
     func capabilityInputs() -> CapabilityInputs {
         CapabilityInputs(output: audio.status(.output), input: audio.status(.input),
                          accessibility: system.keys.accessibilityTrusted(),
-                         hasBuiltInDisplay: system.keys.hasBuiltInDisplay(), paused: isPaused)
+                         hasBuiltInDisplay: system.keys.hasBuiltInDisplay(), paused: isPaused,
+                         browser: system.browser.status())
     }
 
     func audioChanges() -> [String: JSONValue] {
@@ -135,6 +139,7 @@ public actor CommandRouter {
         initial.merge(powerChanges(now: now)) { a, _ in a }
         initial.merge(environmentChanges()) { a, _ in a }
         initial.merge(StateMapping.apps(system.apps.running())) { a, _ in a }
+        initial.merge(StateMapping.browser(system.browser.status())) { a, _ in a }
         initial.merge(StateMapping.monitor(nil, live: false, at: now)) { a, _ in a }
         _ = await state.update(initial, now: now)
         _ = await state.setCapabilities(StateMapping.capabilities(capabilityInputs()), now: now)
@@ -159,6 +164,12 @@ public actor CommandRouter {
     /// Re-reads running apps (NSWorkspace notifications).
     public func refreshApps() async -> [StateMessage] {
         await publish(StateMapping.apps(system.apps.running()), now: clock())
+    }
+
+    /// Re-reads Chrome and extension status and the now-playing session (extension events,
+    /// Chrome launch or quit).
+    public func refreshBrowser() async -> [StateMessage] {
+        await publish(StateMapping.browser(system.browser.status()), now: clock())
     }
 
     /// Re-reads permissions and displays (slow timer; there is no Accessibility change notification).
@@ -226,7 +237,8 @@ public actor CommandRouter {
 
     static func recordsLastAction(_ type: CommandType) -> Bool {
         switch type {
-        case .stateRequestSnapshot, .monitorSubscribe, .monitorUnsubscribe, .appsList, .appsIcon, .systemGetInfo: return false
+        case .stateRequestSnapshot, .monitorSubscribe, .monitorUnsubscribe, .appsList, .appsIcon, .systemGetInfo,
+             .mediaSearch, .mediaGetQueue, .browserListTabs: return false
         default: return true
         }
     }

@@ -1,0 +1,31 @@
+{
+  "type": "media.openPlayer",
+  "summary": "Open YouTube Music in Google Chrome on the Mac (launching Chrome if needed).",
+  "capability": "media.open",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 15000,
+  "maxPayloadBytes": 200,
+  "idempotent": true,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {},
+    "required": []
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

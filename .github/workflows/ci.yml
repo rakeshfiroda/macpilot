@@ -68,6 +68,16 @@ jobs:
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         working-directory: apps/macos
         run: swift test
+      # The Chrome extension is bundled into MacPilot.app (Settings › Chrome › Show Extension Folder).
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Build Chrome extension
+        run: |
+          pnpm install --frozen-lockfile --filter @macpilot/extension...
+          pnpm --filter @macpilot/extension build
       - name: Build app bundle (ad hoc signed)
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         run: apps/macos/scripts/build-mac-app.sh
@@ -81,6 +91,11 @@ jobs:
         with:
           name: MacPilot-app
           path: apps/macos/build/MacPilot.zip
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MacPilot-chrome-extension
+          path: apps/extension/.output/chrome-mv3
           retention-days: 14
 
   security:

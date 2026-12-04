@@ -8,6 +8,7 @@ public indirect enum SchemaNode: Sendable {
     case integer(minimum: Int64?, maximum: Int64?)
     case boolean
     case string(minLength: Int?, maxLength: Int?, pattern: String?, enumValues: [String]?)
+    case array(items: SchemaNode, minItems: Int?, maxItems: Int, uniqueItems: Bool)
 
     public func validate(_ value: JSONValue) -> Bool {
         switch self {
@@ -26,6 +27,13 @@ public indirect enum SchemaNode: Sendable {
             return true
         case .boolean:
             return value.boolValue != nil
+        case .array(let items, let minItems, let maxItems, let uniqueItems):
+            guard let a = value.arrayValue, a.count <= maxItems else { return false }
+            if let minItems, a.count < minItems { return false }
+            if uniqueItems {
+                for i in a.indices { for j in a.indices where j > i && a[i] == a[j] { return false } }
+            }
+            return a.allSatisfy(items.validate)
         case .string(let minLength, let maxLength, let pattern, let enumValues):
             guard let s = value.stringValue else { return false }
             let len = Patterns.jsLength(s)

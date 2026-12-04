@@ -59,6 +59,7 @@ const exportsMap = {
   validateDeviceState: 'https://macpilot.dev/schemas/device-state.json',
   validateCapabilityMap: 'https://macpilot.dev/schemas/capabilities.json',
   validateApiError: 'https://macpilot.dev/schemas/api-error.json',
+  validateLocalMessage: 'https://macpilot.dev/schemas/local-message.json',
 };
 const payloadExports = {};
 const resultExports = {};
@@ -194,6 +195,7 @@ function swiftSchema(node, where) {
     integer: ['type', 'minimum', 'maximum', 'description'],
     boolean: ['type', 'description'],
     string: ['type', 'maxLength', 'minLength', 'enum', 'pattern', 'description'],
+    array: ['type', 'items', 'minItems', 'maxItems', 'uniqueItems', 'description'],
   };
   const keys = allowed[node.type];
   if (!keys) throw new Error(`${where}: Swift schema generator does not support type ${node.type}`);
@@ -217,6 +219,9 @@ function swiftSchema(node, where) {
       return `.integer(minimum: ${opt(node.minimum)}, maximum: ${opt(node.maximum)})`;
     case 'boolean':
       return '.boolean';
+    case 'array':
+      if (node.maxItems === undefined) throw new Error(`${where}: arrays need maxItems`);
+      return `.array(items: ${swiftSchema(node.items, `${where}[]`)}, minItems: ${opt(node.minItems)}, maxItems: ${lit(node.maxItems)}, uniqueItems: ${node.uniqueItems === true})`;
     case 'string':
       return `.string(minLength: ${opt(node.minLength)}, maxLength: ${opt(node.maxLength)}, pattern: ${opt(node.pattern)}, enumValues: ${opt(node.enum)})`;
   }

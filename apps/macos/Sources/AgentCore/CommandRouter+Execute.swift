@@ -1,4 +1,5 @@
 import AudioKit
+import BrowserKit
 import Foundation
 import ProtocolKit
 import SystemKit
@@ -125,6 +126,22 @@ extension CommandRouter {
                 let terminated = try system.apps.forceQuit(bundleId: bundleId)
                 return await succeed(id, ["bundleId": .string(bundleId), "terminated": .bool(terminated)])
 
+            // MARK: Media and browser (through the Chrome extension)
+            case .mediaOpenPlayer:
+                if system.browser.status().extensionConnected {
+                    let r = try await system.browser.request(op: cmd.type.rawValue, params: [:], timeoutMs: Self.browserTimeout(cmd.type))
+                    return RouterOutput(results: [result(id, .succeeded, result: r)])
+                }
+                try system.browser.launchChrome(url: URL(string: "https://music.youtube.com/")!)
+                return RouterOutput(results: [result(id, .succeeded, result: ["accepted": true])])
+
+            case .mediaPlay, .mediaPause, .mediaToggle, .mediaNext, .mediaPrevious, .mediaSeek, .mediaSetVolume,
+                 .mediaSetShuffle, .mediaSetRepeat, .mediaSearch, .mediaPlayTrack, .mediaGetQueue,
+                 .browserListTabs, .browserOpenTab, .browserActivateTab, .browserReloadTab, .browserCloseTabs:
+                let r = try await system.browser.request(op: cmd.type.rawValue, params: p,
+                                                         timeoutMs: Self.browserTimeout(cmd.type))
+                return RouterOutput(results: [result(id, .succeeded, result: r)])
+
             // MARK: Monitoring
             case .monitorSubscribe:
                 let now = clock()
@@ -140,6 +157,8 @@ extension CommandRouter {
                 return output
             }
         } catch let error as AudioError {
+            return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
+        } catch let error as BrowserError {
             return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
         } catch let error as SystemControlError {
             return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
@@ -171,6 +190,35 @@ extension CommandRouter {
             return CommandError(code: "UNKNOWN_DEVICE", message: "That audio device is no longer connected.", retryable: false)
         case .coreAudio(let status):
             return CommandError(code: "AUDIO_ERROR", message: "Core Audio error \(status).", retryable: true)
+        }
+    }
+
+    /// Leaves the phone (which waits timeout + 4 s) time to receive the Mac's answer.
+    static func browserTimeout(_ type: CommandType) -> Int {
+        max(1000, (CommandCatalog.policies[type]?.timeoutMs ?? 5000) - 500)
+    }
+
+    static func status(for error: BrowserError) -> CommandStatus {
+        switch error {
+        case .chromeNotInstalled: return .unsupported
+        case .notConnected, .timeout, .invalidResponse, .remote: return .failed
+        }
+    }
+
+    static func commandError(for error: BrowserError) -> CommandError {
+        switch error {
+        case .notConnected:
+            return CommandError(code: "EXTENSION_NOT_CONNECTED",
+                                message: "The MacPilot Chrome extension is not connected. Open Chrome on the Mac and check the extension.",
+                                retryable: true)
+        case .chromeNotInstalled:
+            return CommandError(code: "CHROME_NOT_INSTALLED", message: "Google Chrome is not installed on this Mac.", retryable: false)
+        case .timeout:
+            return CommandError(code: "BROWSER_TIMEOUT", message: "Chrome did not answer in time.", retryable: true)
+        case .invalidResponse:
+            return CommandError(code: "BROWSER_ERROR", message: "Chrome sent an answer MacPilot could not read.", retryable: false)
+        case .remote(let code, let message):
+            return CommandError(code: code, message: message, retryable: false)
         }
     }
 
