@@ -187,7 +187,7 @@ private struct ChromeSettings: View {
                           b.chromeRunning ? "Not connected" : "Chrome is not running")
                 }
             } footer: {
-                Text("Controls YouTube Music and Chrome tabs from your phone. The extension runs only on music.youtube.com, reads the player and search results, and never reads other pages or your browsing history. Commands from the phone are checked by this app first.")
+                Text("Controls YouTube Music and Chrome tabs from your phone. The extension runs only on music.youtube.com, where it reads the player, search results and queue. For the phone's tab list it reads open tabs' titles and site names, never incognito tabs. It does not read other pages' content, your history or cookies. Commands from the phone are checked by this app first.")
             }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
