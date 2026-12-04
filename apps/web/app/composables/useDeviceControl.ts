@@ -64,6 +64,7 @@ export function useDeviceControl(deviceId: string) {
   });
 
   const connection = computed(() => snap.value?.connection ?? 'connecting');
+  const connectionReason = computed(() => snap.value?.connectionReason);
   const deviceOnline = computed(() => snap.value?.deviceOnline ?? null);
   const state = computed(() => snap.value?.synced.state ?? {});
   const updatedAt = computed(() => snap.value?.synced.updatedAt ?? null);
@@ -127,6 +128,7 @@ export function useDeviceControl(deviceId: string) {
     setupError,
     tokenError,
     connection,
+    connectionReason,
     deviceOnline,
     ready,
     state,

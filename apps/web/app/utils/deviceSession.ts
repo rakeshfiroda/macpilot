@@ -25,6 +25,8 @@ export interface TrackedCommand {
 
 export interface SessionSnapshot {
   connection: ConnectionStatus;
+  /** Last reason the realtime connection gave for not being connected, if any. */
+  connectionReason?: string;
   deviceOnline: boolean | null; // null = unknown yet
   synced: SyncedState;
   commands: TrackedCommand[];
@@ -82,8 +84,11 @@ export class DeviceSession {
   start() {
     const d = this.id.deviceId;
     this.unsubs.push(
-      this.transport.onConnection((c) => {
-        this.set({ connection: c });
+      this.transport.onConnection((c, reason) => {
+        this.set({
+          connection: c,
+          connectionReason: c === 'connected' ? undefined : (reason ?? this.snap.connectionReason),
+        });
         if (c === 'connected') void this.requestSnapshot();
       }),
       this.transport.onState(d, (m) => this.handleState(m)),

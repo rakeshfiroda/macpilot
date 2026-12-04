@@ -15,7 +15,7 @@ public enum TransportStatus: Equatable, Sendable {
         case .offline: return "Offline"
         case .connecting: return "Connecting…"
         case .connected: return "Connected"
-        case .disconnected: return "Reconnecting…"
+        case .disconnected(let reason): return "Reconnecting…" + (reason.map { ": \($0)" } ?? "")
         case .failed(let reason): return "Connection failed" + (reason.map { ": \($0)" } ?? "")
         }
     }

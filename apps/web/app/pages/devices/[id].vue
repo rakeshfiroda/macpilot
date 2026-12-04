@@ -58,6 +58,12 @@ const recent = computed(() =>
     <AppHeader :title="deviceName" back="/" />
     <div class="-mt-2 mb-4">
       <StatusPill :connection="c.connection.value" :device-online="c.deviceOnline.value" />
+      <p
+        v-if="c.connection.value !== 'connected' && c.connectionReason.value"
+        class="mt-2 text-[13px] text-text-3"
+      >
+        {{ c.connectionReason.value }}
+      </p>
     </div>
 
     <div v-if="c.setupError.value === 'not-paired'" class="flex flex-col gap-4">
