@@ -66,6 +66,17 @@ jobs:
       - name: Build app bundle (ad hoc signed)
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
         run: apps/macos/scripts/build-mac-app.sh
+      # Ad hoc signed app for Macs that cannot run Xcode 26 locally. Not notarized.
+      - name: Zip app bundle
+        if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
+        working-directory: apps/macos/build
+        run: ditto -c -k --keepParent MacPilot.app MacPilot.zip
+      - uses: actions/upload-artifact@v4
+        if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
+        with:
+          name: MacPilot-app
+          path: apps/macos/build/MacPilot.zip
+          retention-days: 14
 
   security:
     name: Secret and dependency scanning
