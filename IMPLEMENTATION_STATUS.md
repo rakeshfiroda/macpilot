@@ -14,7 +14,7 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | ES256 signing, receiver verification pipeline, state-sync reducer | ✅ | 43 Vitest tests, incl. 21 signed-command + 15 state fixtures |
 | Supabase schema + RLS | ✅ | `scripts/test-db.sh` on local PostgreSQL 16; the suite was confirmed to fail when RLS is disabled |
 | Docs: SECURITY, ADRs | 🟡 | first versions written |
-| CI workflow (TS, RLS tests, macOS Swift job, gitleaks, pnpm audit) | ✅ | GitHub Actions run 47168444992 green; macOS runner has Xcode 16.4 / Swift 6.1.2. The repo uses SHA-256 object IDs, so CI uses a custom git fetch instead of actions/checkout |
+| CI workflow (TS, RLS tests, macOS Swift job, gitleaks, pnpm audit) | ✅ | GitHub Actions run 47168444992 green; macOS runner has Xcode 16.4 / Swift 6.1.2. Moved on 2026-12-04 from a SHA-256 repo (which Vercel and actions/checkout cannot clone) to a standard SHA-1 repo |
 | Dependency matrix | ✅ | docs/ADR/0001 |
 
 ## Phase 1: vertical slice
