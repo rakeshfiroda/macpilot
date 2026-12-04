@@ -426,7 +426,8 @@ final class Phase2RouterTests: XCTestCase {
         let clock = Clock()
         let (router, phone) = try makeRouter(system: system, clock: clock)
         _ = await router.start()
-        XCTAssertTrue(await router.monitorTick().isEmpty, "no sampling without a lease")
+        let idle = await router.monitorTick()
+        XCTAssertTrue(idle.isEmpty, "no sampling without a lease")
         XCTAssertEqual(system.monitor.samples, 0)
 
         let out = try await run(router, phone, "monitor.subscribe", at: clock.now)
@@ -437,7 +438,8 @@ final class Phase2RouterTests: XCTestCase {
         clock.now += 31_000
         let ended = await router.monitorTick()
         XCTAssertEqual(ended.count, 1, "publishes live = false once")
-        XCTAssertTrue(await router.monitorTick().isEmpty)
+        let after = await router.monitorTick()
+        XCTAssertTrue(after.isEmpty)
         XCTAssertEqual(system.monitor.samples, 1)
     }
 }
