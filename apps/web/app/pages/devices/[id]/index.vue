@@ -46,6 +46,13 @@ const needsAX = computed(
       brightCap.value.reason === 'PERMISSION_REQUIRED'),
 );
 
+const brightnessNote = computed(() => {
+  if (!c.ready.value) return 'Available when your Mac is connected';
+  if (c.state.value.display?.hasBuiltIn === false)
+    return 'No built-in display found (lid closed or external display only)';
+  return brightCap.value.note ?? 'Built-in display, one step at a time';
+});
+
 const flash = ref<string | null>(null);
 let flashTimer: ReturnType<typeof setTimeout> | null = null;
 function done(msg: string) {
@@ -144,12 +151,12 @@ function batteryText(b: NonNullable<typeof battery.value>) {
       </Transition>
     </section>
 
-    <UiCard v-if="c.state.value.display?.hasBuiltIn !== false">
+    <UiCard>
       <div class="flex items-center justify-between gap-3">
         <div class="min-w-0">
           <h2 class="text-[17px] font-semibold">Brightness</h2>
           <p class="text-[14px] text-text-2">
-            {{ brightCap.note ?? 'Built-in display, one step at a time' }}
+            {{ brightnessNote }}
           </p>
         </div>
         <div class="flex shrink-0 gap-2">
