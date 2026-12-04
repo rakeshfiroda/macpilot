@@ -46,6 +46,7 @@ final class AgentController: ObservableObject {
     @Published private(set) var accessibilityTrusted = false
     @Published private(set) var lastAction: LastAction?
     @Published private(set) var monitorLive = false
+    @Published private(set) var builtInDisplay = false
 
     private let secrets: SecretStore = KeychainSecretStore()
     private var key: DeviceKey?
@@ -67,6 +68,7 @@ final class AgentController: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var pairingTask: Task<Void, Never>?
     private var wakeObserver: NSObjectProtocol?
+    private var screenObserver: NSObjectProtocol?
 
     private struct Registration: Codable {
         let deviceId: String
@@ -83,6 +85,12 @@ final class AgentController: ObservableObject {
         }
         battery = power.battery()
         accessibilityTrusted = keys.accessibilityTrusted()
+        builtInDisplay = keys.refreshDisplays()
+        // Lid opened or closed, monitor connected or removed: re-check the built-in display.
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor [weak self] in await self?.screensChanged() }
+        }
         power.startObserving { [weak self] in
             Task { @MainActor [weak self] in await self?.powerChanged() }
         }
@@ -288,8 +296,15 @@ final class AgentController: ObservableObject {
         }
     }
 
+    private func screensChanged() async {
+        builtInDisplay = keys.refreshDisplays()
+        guard let router else { return }
+        publish(await router.refreshEnvironment())
+    }
+
     private func slowTick() async {
         accessibilityTrusted = keys.accessibilityTrusted()
+        builtInDisplay = keys.refreshDisplays()
         await powerChanged()
         guard let router else { return }
         publish(await router.refreshEnvironment())

@@ -107,6 +107,11 @@ private struct PermissionsSettings: View {
             } footer: {
                 Text("MacPilot uses Accessibility only to send the Lock Screen shortcut and the brightness keys when you ask from your phone. It does not read the screen or other apps. After allowing it, the status updates within a minute.")
             }
+            Section {
+                LabeledContent("Built-in display", value: agent.builtInDisplay ? "Detected" : "Not detected")
+            } footer: {
+                Text("Brightness control works on the built-in display only, while the lid is open.")
+            }
             Section("No permission needed") {
                 LabeledContent("Volume, mute, audio devices", value: "Core Audio")
                 LabeledContent("Sleep, display sleep", value: "pmset")

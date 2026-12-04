@@ -10,11 +10,37 @@ public final class MacKeyEventSystem: KeyEventSystem, @unchecked Sendable {
 
     public func accessibilityTrusted() -> Bool { AXIsProcessTrusted() }
 
+    private let lock = NSLock()
+    private var cachedBuiltIn: Bool?
+
+    /// Cached result of the last main-thread check (see `refreshDisplays`). Display queries are
+    /// made on the main thread, where AppKit and CoreGraphics have a WindowServer connection.
     public func hasBuiltInDisplay() -> Bool {
+        lock.lock()
+        let cached = cachedBuiltIn
+        lock.unlock()
+        return cached ?? Self.detectBuiltIn()
+    }
+
+    /// Re-checks the displays. Call on the main thread at launch and when screens change.
+    @discardableResult
+    public func refreshDisplays() -> Bool {
+        let found = Self.detectBuiltIn()
+        lock.lock()
+        cachedBuiltIn = found
+        lock.unlock()
+        return found
+    }
+
+    static func detectBuiltIn() -> Bool {
+        let key = NSDeviceDescriptionKey("NSScreenNumber")
+        for screen in NSScreen.screens {
+            if let number = screen.deviceDescription[key] as? NSNumber,
+               CGDisplayIsBuiltin(CGDirectDisplayID(number.uint32Value)) != 0 { return true }
+        }
+        var ids = [CGDirectDisplayID](repeating: 0, count: 16)
         var count: UInt32 = 0
-        guard CGGetOnlineDisplayList(0, nil, &count) == .success, count > 0 else { return false }
-        var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
-        guard CGGetOnlineDisplayList(count, &ids, &count) == .success else { return false }
+        guard CGGetOnlineDisplayList(UInt32(ids.count), &ids, &count) == .success else { return false }
         return ids.prefix(Int(count)).contains { CGDisplayIsBuiltin($0) != 0 }
     }
 
