@@ -1,0 +1,108 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f8;
+  --card: #fff;
+  --fg: #111;
+  --muted: #6b6b73;
+  --ok: #1a7f37;
+  --bad: #c4321c;
+  font:
+    13px/1.4 -apple-system,
+    BlinkMacSystemFont,
+    'SF Pro Text',
+    system-ui,
+    sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1c1e;
+    --card: #2c2c2e;
+    --fg: #f2f2f7;
+    --muted: #98989f;
+    --ok: #30d158;
+    --bad: #ff6b5a;
+  }
+}
+body {
+  margin: 0;
+  width: 300px;
+  padding: 14px;
+  background: var(--bg);
+  color: var(--fg);
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+h1 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+  flex: 1;
+}
+.logo {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #5e5ce6, #0a84ff);
+}
+.muted {
+  color: var(--muted);
+}
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--card);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.rows li {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 12px;
+}
+.rows li + li {
+  border-top: 0.5px solid color-mix(in srgb, var(--muted) 30%, transparent);
+}
+b {
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+.ok {
+  color: var(--ok);
+}
+.bad {
+  color: var(--bad);
+}
+.wait {
+  color: var(--muted);
+}
+#now {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: var(--card);
+  border-radius: 10px;
+}
+#now p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hint {
+  margin: 10px 2px 0;
+  color: var(--muted);
+}
+details {
+  margin-top: 12px;
+  color: var(--muted);
+}
+pre {
+  font-size: 11px;
+  max-height: 160px;
+  overflow: auto;
+  white-space: pre-wrap;
+}

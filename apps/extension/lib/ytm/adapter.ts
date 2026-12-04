@@ -1,0 +1,534 @@
+import { OpError, TRACK_ID, type MediaSession, type SearchItem } from '../types';
+import { REQUIRED, S, SELECTORS_VERSION } from './selectors';
+
+/**
+ * YouTube Music adapter. It runs in the content script's isolated world and only uses the
+ * page's own controls (clicks on its buttons and search box) and the standard media element.
+ * It never reads cookies, calls YouTube endpoints, or touches page scripts.
+ */
+export interface PageEnv {
+  doc: Document;
+  win: Window;
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  /** Time the content script started; a page with no player bar after 15 s is incompatible. */
+  startedAt: number;
+}
+
+export const INCOMPATIBLE_AFTER_MS = 15_000;
+const TEXT_MAX = 300;
+
+export function browserEnv(): PageEnv {
+  return {
+    doc: document,
+    win: window,
+    now: () => Date.now(),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    startedAt: Date.now(),
+  };
+}
+
+// ---------- reading ----------
+
+/** Truncate by code points so a surrogate pair is never split. */
+export function clip(s: string | null | undefined, max = TEXT_MAX): string | null {
+  if (s == null) return null;
+  const t = s.replace(/\s+/g, ' ').trim();
+  if (!t) return null;
+  const cps = Array.from(t);
+  return cps.length > max ? cps.slice(0, max).join('') : t;
+}
+
+function text(root: ParentNode | null, sel: string): string | null {
+  return clip(root?.querySelector(sel)?.textContent ?? null);
+}
+
+export function httpsUrl(u: string | null | undefined): string | null {
+  if (!u || u.length > 1024) return null;
+  try {
+    const url = new URL(u);
+    return url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function round1(n: number): number {
+  return Math.round(n * 10) / 10;
+}
+
+export function video(env: PageEnv): HTMLVideoElement | null {
+  const all = Array.from(env.doc.querySelectorAll<HTMLVideoElement>(S.video));
+  return all.find((v) => v.currentSrc || v.src) ?? all[0] ?? null;
+}
+
+export function readRepeat(env: PageEnv): 'off' | 'all' | 'one' | null {
+  const bar = env.doc.querySelector(S.playerBar);
+  const attr = bar?.getAttribute('repeat-mode') ?? bar?.getAttribute('repeat-mode_');
+  if (attr) {
+    const a = attr.toUpperCase();
+    if (a === 'NONE' || a === 'OFF') return 'off';
+    if (a === 'ALL') return 'all';
+    if (a === 'ONE') return 'one';
+  }
+  const btn = env.doc.querySelector(S.repeat);
+  const label = (btn?.getAttribute('aria-label') ?? btn?.getAttribute('title') ?? '').toLowerCase();
+  if (!label) return null;
+  if (/\bone\b|\b1\b/.test(label)) return 'one';
+  if (/\ball\b/.test(label)) return 'all';
+  if (/\boff\b/.test(label)) return 'off';
+  return null;
+}
+
+/** Largest https artwork from Media Session, falling back to the player bar image. */
+function artwork(env: PageEnv): string | null {
+  const md = env.win.navigator.mediaSession?.metadata;
+  const list = md?.artwork ? Array.from(md.artwork) : [];
+  const size = (s?: string) => {
+    const m = /(\d+)x(\d+)/.exec(s ?? '');
+    return m ? Number(m[1]) * Number(m[2]) : 0;
+  };
+  list.sort((a, b) => size(b.sizes) - size(a.sizes));
+  for (const a of list) {
+    const u = httpsUrl(a.src);
+    if (u) return u;
+  }
+  const img = env.doc.querySelector<HTMLImageElement>(S.artwork);
+  return httpsUrl(img?.getAttribute('src'));
+}
+
+function bylineParts(env: PageEnv): { artist: string | null; album: string | null } {
+  const byline = text(env.doc, S.byline);
+  if (!byline) return { artist: null, album: null };
+  const parts = byline.split('•').map((p) => p.trim());
+  return { artist: clip(parts[0]), album: clip(parts[1]) };
+}
+
+export function compatible(env: PageEnv): boolean {
+  return REQUIRED.every((k) => env.doc.querySelector(S[k]) != null);
+}
+
+export function readSession(env: PageEnv): MediaSession {
+  if (!compatible(env)) {
+    const waiting = env.now() - env.startedAt < INCOMPATIBLE_AFTER_MS;
+    return waiting
+      ? { status: 'no_player', provider: 'youtube_music', message: 'YouTube Music is loading.' }
+      : {
+          status: 'incompatible',
+          provider: 'youtube_music',
+          message: 'This YouTube Music page is not recognised. Update MacPilot.',
+        };
+  }
+  const v = video(env);
+  const md = env.win.navigator.mediaSession?.metadata ?? null;
+  const fromBar = bylineParts(env);
+  const title = clip(md?.title) ?? text(env.doc, S.title);
+  const loaded = title != null;
+  const duration = v && Number.isFinite(v.duration) && v.duration > 0 ? round1(v.duration) : null;
+  const position =
+    v && loaded && Number.isFinite(v.currentTime) ? round1(Math.max(0, v.currentTime)) : null;
+  return {
+    status: 'ready',
+    provider: 'youtube_music',
+    tabId: null,
+    title,
+    artist: clip(md?.artist) ?? fromBar.artist,
+    album: clip(md?.album) ?? fromBar.album,
+    artworkUrl: loaded ? artwork(env) : null,
+    playing: !!(v && loaded && !v.paused && !v.ended),
+    positionSeconds: position,
+    durationSeconds: duration,
+    positionAt: position == null ? null : env.now(),
+    volume: null,
+    shuffle: null,
+    repeat: readRepeat(env),
+    supports: {
+      seek: true,
+      volume: false,
+      shuffle: false,
+      repeat: env.doc.querySelector(S.repeat) != null,
+      queue: true,
+      search: true,
+    },
+    message: null,
+  };
+}
+
+export function diagnose(env: PageEnv): Record<string, unknown> {
+  const found: Record<string, boolean> = {};
+  for (const k of Object.keys(S) as Array<keyof typeof S>)
+    found[k] = env.doc.querySelector(S[k]) != null;
+  return { selectorsVersion: SELECTORS_VERSION, compatible: compatible(env), found };
+}
+
+// ---------- search results and queue ----------
+
+const DURATION = /(?:^|\s)((?:\d{1,2}:)?\d{1,2}:\d{2})(?=\s|$)/g;
+
+export function parseDuration(s: string | null | undefined): number | null {
+  if (!s) return null;
+  const parts = s.trim().split(':').map(Number);
+  if (parts.length < 2 || parts.length > 3 || parts.some((n) => !Number.isInteger(n) || n < 0))
+    return null;
+  const secs = parts.reduce((acc, n) => acc * 60 + n, 0);
+  return secs <= 86_400 ? secs : null;
+}
+
+function lastDuration(s: string): string | null {
+  let last: string | null = null;
+  for (const m of s.matchAll(DURATION)) last = m[1] ?? null;
+  return last;
+}
+
+export function videoIdFromHref(href: string | null | undefined): string | null {
+  if (!href) return null;
+  try {
+    const id = new URL(href, 'https://music.youtube.com').searchParams.get('v');
+    return id && TRACK_ID.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Larger thumbnail from Google image URLs (`=w60-h60...`), unchanged otherwise. */
+function biggerArt(u: string | null): string | null {
+  return u ? u.replace(/=w\d+-h\d+/, '=w226-h226') : null;
+}
+
+function rowArtwork(row: Element): string | null {
+  for (const img of Array.from(row.querySelectorAll('img'))) {
+    const u = httpsUrl(img.getAttribute('src'));
+    if (u) return biggerArt(u);
+  }
+  return null;
+}
+
+export function scrapeResults(env: PageEnv, max = 20): SearchItem[] {
+  const root = env.doc.querySelector(S.searchPage) ?? env.doc;
+  const out: SearchItem[] = [];
+  const seen = new Set<string>();
+  for (const row of Array.from(root.querySelectorAll(S.resultRows))) {
+    const link = row.querySelector<HTMLAnchorElement>(S.rowLink);
+    const id = videoIdFromHref(link?.getAttribute('href'));
+    if (!id || seen.has(id)) continue;
+    const title = text(row, S.rowTitle) ?? clip(link?.textContent);
+    if (!title) continue;
+    const secondary = clip(row.querySelector(S.rowSecondary)?.textContent) ?? '';
+    const durText = lastDuration(clip(row.textContent) ?? '');
+    const subtitle =
+      clip(
+        secondary
+          .replace(durText ?? '\u0000', '')
+          .replace(/\s*•\s*$/, '')
+          .trim(),
+      ) ?? '';
+    seen.add(id);
+    out.push({
+      id,
+      title,
+      subtitle,
+      artworkUrl: rowArtwork(row),
+      durationSeconds: parseDuration(durText),
+    });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function queueItems(env: PageEnv): Element[] {
+  return Array.from(env.doc.querySelectorAll(S.queueItems)).filter(
+    (el) => !el.closest('[hidden]') && el.querySelector(S.queueTitle) != null,
+  );
+}
+
+export function scrapeQueue(env: PageEnv, max = 50) {
+  return queueItems(env)
+    .slice(0, max)
+    .map((el, i) => ({
+      id: `queue_${i}`,
+      title: text(el, S.queueTitle) ?? '',
+      subtitle: text(el, S.queueByline) ?? '',
+      artworkUrl: rowArtwork(el),
+      durationSeconds: parseDuration(text(el, S.queueDuration)),
+      current:
+        el.hasAttribute('selected') ||
+        /^(playing|paused)$/.test(el.getAttribute('play-button-state') ?? ''),
+    }));
+}
+
+// ---------- actions ----------
+
+async function waitFor(
+  env: PageEnv,
+  cond: () => boolean,
+  timeoutMs: number,
+  step = 100,
+): Promise<boolean> {
+  const end = env.now() + timeoutMs;
+  for (;;) {
+    if (cond()) return true;
+    if (env.now() >= end) return false;
+    await env.sleep(step);
+  }
+}
+
+function must<T extends Element>(env: PageEnv, sel: string): T {
+  const el = env.doc.querySelector<T>(sel);
+  if (!el)
+    throw new OpError('PAGE_INCOMPATIBLE', 'A YouTube Music control is missing. Update MacPilot.');
+  return el;
+}
+
+function isPlaying(env: PageEnv): boolean {
+  const v = video(env);
+  return !!v && !v.paused && !v.ended;
+}
+
+/** Make sure playback runs, reporting Chrome's autoplay block instead of guessing. */
+async function ensurePlaying(env: PageEnv, waitMs: number): Promise<void> {
+  if (await waitFor(env, () => isPlaying(env), waitMs)) return;
+  const v = video(env);
+  if (!v) throw new OpError('NO_TRACK', 'Nothing is loaded in YouTube Music yet.');
+  try {
+    await v.play();
+  } catch (e) {
+    if ((e as { name?: unknown } | null)?.name === 'NotAllowedError') {
+      throw new OpError(
+        'AUTOPLAY_BLOCKED',
+        'Chrome blocked playback. Press play once on the Mac, or allow sound for music.youtube.com.',
+      );
+    }
+    throw new OpError('PLAYBACK_FAILED', 'YouTube Music could not start playback.');
+  }
+  if (!(await waitFor(env, () => isPlaying(env), 1500))) {
+    throw new OpError('PLAYBACK_FAILED', 'YouTube Music did not start playing.');
+  }
+}
+
+function requireLoaded(env: PageEnv) {
+  if (!compatible(env))
+    throw new OpError('PAGE_INCOMPATIBLE', 'This YouTube Music page is not recognised.');
+}
+
+async function play(env: PageEnv) {
+  requireLoaded(env);
+  if (isPlaying(env)) return;
+  if (!readSession(env).title)
+    throw new OpError('NO_TRACK', 'Nothing is loaded. Search for a song first.');
+  must<HTMLElement>(env, S.playPause).click();
+  await ensurePlaying(env, 1500);
+}
+
+async function pause(env: PageEnv) {
+  requireLoaded(env);
+  if (!isPlaying(env)) return;
+  must<HTMLElement>(env, S.playPause).click();
+  if (!(await waitFor(env, () => !isPlaying(env), 1500))) video(env)?.pause();
+}
+
+async function skip(env: PageEnv, sel: string) {
+  requireLoaded(env);
+  const btn = must<HTMLElement>(env, sel);
+  if (btn.hasAttribute('disabled') || btn.getAttribute('aria-disabled') === 'true') {
+    throw new OpError('NOT_AVAILABLE', 'YouTube Music has nothing to skip to.');
+  }
+  btn.click();
+}
+
+function seek(env: PageEnv, pos: number) {
+  requireLoaded(env);
+  const v = video(env);
+  if (!v || !readSession(env).title) throw new OpError('NO_TRACK', 'Nothing is playing.');
+  const max = Number.isFinite(v.duration) ? Math.max(0, v.duration - 1) : pos;
+  v.currentTime = Math.min(Math.max(0, pos), max);
+}
+
+async function setRepeat(env: PageEnv, mode: 'off' | 'all' | 'one') {
+  requireLoaded(env);
+  const btn = must<HTMLElement>(env, S.repeat);
+  for (let i = 0; i < 3; i++) {
+    if (readRepeat(env) === mode) return;
+    btn.click();
+    await waitFor(env, () => readRepeat(env) === mode, 400, 50);
+  }
+  if (readRepeat(env) !== mode)
+    throw new OpError('REPEAT_UNVERIFIED', 'Could not confirm the repeat mode.');
+}
+
+function currentQuery(env: PageEnv): string | null {
+  try {
+    const u = new URL(env.win.location.href);
+    return u.pathname === '/search' ? u.searchParams.get('q') : null;
+  } catch {
+    return null;
+  }
+}
+
+async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
+  requireLoaded(env);
+  const input = must<HTMLInputElement>(env, S.searchInput);
+  const before = scrapeResults(env, 3)
+    .map((r) => r.id)
+    .join(',');
+  const sameQuery = currentQuery(env) === query;
+  input.focus();
+  input.value = query;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      keyCode: 13,
+      which: 13,
+      bubbles: true,
+    }),
+  );
+  input.blur();
+  const arrived = await waitFor(
+    env,
+    () => {
+      if (currentQuery(env) !== query) return false;
+      const ids = scrapeResults(env, 3).map((r) => r.id);
+      return ids.length > 0 && (sameQuery || ids.join(',') !== before);
+    },
+    8000,
+    150,
+  );
+  if (!arrived) {
+    if (currentQuery(env) === query) return [];
+    throw new OpError('SEARCH_FAILED', 'YouTube Music did not show search results.');
+  }
+  // Rows render in batches; wait until the count settles briefly.
+  let count = -1;
+  await waitFor(
+    env,
+    () => {
+      const n = scrapeResults(env).length;
+      const stable = n === count;
+      count = n;
+      return stable;
+    },
+    1500,
+    200,
+  );
+  return scrapeResults(env);
+}
+
+function titleMatches(env: PageEnv, expected: string | null): boolean {
+  if (!expected) return false;
+  return readSession(env).title?.toLowerCase() === expected.toLowerCase();
+}
+
+function urlVideoId(env: PageEnv): string | null {
+  try {
+    const u = new URL(env.win.location.href);
+    return u.pathname === '/watch' ? u.searchParams.get('v') : null;
+  } catch {
+    return null;
+  }
+}
+
+async function playTrack(env: PageEnv, trackId: string): Promise<'started' | 'navigating'> {
+  requireLoaded(env);
+  const q = /^queue_(\d{1,2})$/.exec(trackId);
+  if (q) {
+    const item = queueItems(env)[Number(q[1])];
+    if (!item) throw new OpError('TRACK_NOT_FOUND', 'That queue item is no longer there.');
+    const title = text(item, S.queueTitle);
+    const target = item.querySelector<HTMLElement>(S.queuePlay) ?? (item as HTMLElement);
+    target.click();
+    if (!(await waitFor(env, () => titleMatches(env, title), 5000))) {
+      throw new OpError('PLAYBACK_NOT_CONFIRMED', 'YouTube Music did not switch to that song.');
+    }
+    await ensurePlaying(env, 3000);
+    return 'started';
+  }
+  const root = env.doc.querySelector(S.searchPage) ?? env.doc;
+  const link = Array.from(root.querySelectorAll<HTMLAnchorElement>(S.rowLink)).find(
+    (a) => videoIdFromHref(a.getAttribute('href')) === trackId,
+  );
+  const row = link?.closest(S.resultRows) ?? null;
+  if (!link || !row) {
+    // Not on screen any more: open the song's page. The page reloads, so the result is reported
+    // through the next state update rather than confirmed here.
+    const url = `https://music.youtube.com/watch?v=${encodeURIComponent(trackId)}`;
+    setTimeout(() => env.win.location.assign(url), 50);
+    return 'navigating';
+  }
+  const title = text(row, S.rowTitle) ?? clip(link.textContent);
+  const button = row.querySelector<HTMLElement>(S.rowPlay) ?? link;
+  button.click();
+  if (!(await waitFor(env, () => urlVideoId(env) === trackId || titleMatches(env, title), 6000))) {
+    throw new OpError('PLAYBACK_NOT_CONFIRMED', 'YouTube Music did not switch to that song.');
+  }
+  await ensurePlaying(env, 3000);
+  return 'started';
+}
+
+// ---------- dispatch ----------
+
+function num(params: Record<string, unknown>, key: string, min: number, max: number): number {
+  const v = params[key];
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) {
+    throw new OpError('INVALID_PARAMS', `${key} is out of range.`);
+  }
+  return v;
+}
+
+export async function runOp(
+  env: PageEnv,
+  op: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  switch (op) {
+    case 'media.play':
+      await play(env);
+      return { accepted: true };
+    case 'media.pause':
+      await pause(env);
+      return { accepted: true };
+    case 'media.toggle':
+      if (isPlaying(env)) await pause(env);
+      else await play(env);
+      return { accepted: true };
+    case 'media.next':
+      await skip(env, S.next);
+      return { accepted: true };
+    case 'media.previous':
+      await skip(env, S.previous);
+      return { accepted: true };
+    case 'media.seek':
+      seek(env, num(params, 'positionSeconds', 0, 86_400));
+      return { accepted: true };
+    case 'media.setRepeat': {
+      const mode = params.mode;
+      if (mode !== 'off' && mode !== 'all' && mode !== 'one')
+        throw new OpError('INVALID_PARAMS', 'Unknown repeat mode.');
+      await setRepeat(env, mode);
+      return { accepted: true };
+    }
+    case 'media.setShuffle':
+      throw new OpError('UNSUPPORTED', 'YouTube Music shuffle cannot be controlled yet.');
+    case 'media.setVolume':
+      throw new OpError('UNSUPPORTED', 'Use the Mac volume; player volume is not supported.');
+    case 'media.search': {
+      const query = params.query;
+      if (typeof query !== 'string' || query.trim().length === 0 || query.length > 200) {
+        throw new OpError('INVALID_PARAMS', 'Search text is empty or too long.');
+      }
+      return { results: await search(env, query.trim()) };
+    }
+    case 'media.playTrack': {
+      const id = params.trackId;
+      if (typeof id !== 'string' || !TRACK_ID.test(id))
+        throw new OpError('INVALID_PARAMS', 'Invalid track.');
+      await playTrack(env, id);
+      return { accepted: true };
+    }
+    case 'media.getQueue':
+      requireLoaded(env);
+      return { items: scrapeQueue(env) };
+    default:
+      throw new OpError('UNSUPPORTED', 'This action is not supported on YouTube Music.');
+  }
+}
