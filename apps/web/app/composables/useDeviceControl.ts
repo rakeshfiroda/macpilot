@@ -15,7 +15,7 @@ import { Coalescer } from '~/utils/coalescer';
 import { ApiError } from '~/utils/api';
 import { localKey, readLocal, writeLocal } from '~/utils/localData';
 import { cacheableState, type CachedState } from '~/utils/stateCache';
-import { mergeHistory, type HistoryEntry } from '~/utils/history';
+import { mergeHistory, typicalLatency, type HistoryEntry } from '~/utils/history';
 
 type Capability = { supported: boolean; enabled: boolean; reason?: string };
 
@@ -188,6 +188,47 @@ export function useDeviceControl(deviceId: string) {
     return o;
   }
 
+  // --- Instant feedback for toggles ------------------------------------------
+  // While a toggle's command is in flight, the control shows the value the user asked for
+  // (marked pending), so a tap reacts at once. The intent is dropped when the Mac's state has
+  // caught up with the command, or on any failure, so the confirmed value always wins.
+  const intents = reactive<Record<string, unknown>>({});
+  const intentRevision = new Map<string, number>();
+  async function actIntent<T extends CommandType>(
+    key: string,
+    intended: unknown,
+    type: T,
+    payload: CommandPayloads[T],
+  ): Promise<CommandOutcome> {
+    intents[key] = intended;
+    intentRevision.delete(key);
+    const o = await act(key, type, payload);
+    if (
+      o.status === 'succeeded' &&
+      o.stateRevision !== undefined &&
+      revision.value < o.stateRevision
+    )
+      intentRevision.set(key, o.stateRevision);
+    else if (o.status !== 'succeeded' || o.stateRevision !== undefined)
+      Reflect.deleteProperty(intents, key);
+    else
+      // No revision reported: keep the intent briefly while the state message arrives.
+      setTimeout(() => !isPending(key) && Reflect.deleteProperty(intents, key), 1500);
+    return o;
+  }
+  const isPending = (key: string) => pending[key] === true;
+  watch(revision, (r) => {
+    for (const [key, want] of intentRevision)
+      if (r >= want) (intentRevision.delete(key), Reflect.deleteProperty(intents, key));
+  });
+
+  /** Typical time the Mac takes to answer, measured on this phone (null until known). */
+  const latency = computed(
+    () =>
+      typicalLatency(commands.value.flatMap((c) => (c.rttMs !== undefined ? [c.rttMs] : []))) ??
+      typicalLatency(history.value.flatMap((e) => (e.ms !== undefined ? [e.ms] : []))),
+  );
+
   /** Request without UI bookkeeping (lists, icons, leases). */
   function request<T extends CommandType>(type: T, payload: CommandPayloads[T]) {
     if (!session)
@@ -342,6 +383,9 @@ export function useDeviceControl(deviceId: string) {
     clearHistory,
     cap,
     act,
+    actIntent,
+    intents,
+    latency,
     request,
     pending,
     errors,

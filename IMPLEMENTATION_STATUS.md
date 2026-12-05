@@ -67,6 +67,17 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Command history: "This phone" (last 100, kept on the phone) and "All phones" (audited commands in `command_audit`, reported by phones with a signed request) | ✅ unit + API tests (auth, signature, other users, unknown types, stale times, idempotency, no payload stored). ⏳ device test |
 | Web Push notifications | ⏳ not in Phase 4 (spec §32) |
 
+## Speed (2026-12-05, after "commands feel delayed")
+Causes found by reading the code (not yet measured on the user's devices): macOS App Nap on the
+windowless agent, three stacked delays (250 + 150 + 250 ms) before a YouTube Music change reached the
+phone, and controls that waited for the Mac before reacting.
+| Change | Status |
+|---|---|
+| Agent holds a `userInitiatedAllowingIdleSystemSleep` activity while connected and not paused, so it is not App Napped (idle sleep still allowed) | ✅ builds in CI. ⏳ device test |
+| Extension reports page changes at once (then once more after 150 ms); coordinator and agent publish the first change at once and coalesce bursts (100 ms / 150 ms); page polling step 50 ms | ✅ extension unit tests (burst test added). ⏳ device test |
+| Play/pause and mute show the requested state at once with a pending ring (after 120 ms) until the Mac's state catches up; failures revert | ✅ typecheck, e2e. ⏳ device test |
+| Mac response time measured per command on the phone: Settings › Connection "Mac response" (median of the last 10) and per entry in Activity | ✅ unit tests. ⏳ real numbers from the user's devices |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.

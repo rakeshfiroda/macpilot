@@ -157,6 +157,10 @@ async function signOut() {
           c.deviceOnline.value ? 'success' : c.deviceOnline.value === false ? 'warning' : undefined
         "
       />
+      <MpRow
+        label="Mac response"
+        :value="c.latency.value === null ? 'Not measured yet' : `${c.latency.value} ms typical`"
+      />
       <MpRow label="Last update" :value="lastUpdate" />
       <MpRow
         label="Network"

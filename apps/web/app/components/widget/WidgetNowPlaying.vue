@@ -9,7 +9,11 @@ const setup = computed(() => mediaSetup(c.state.value));
 const control = computed(() => c.cap('media.control'));
 const hasTrack = computed(() => setup.value.kind === 'ready' && !!session.value?.title);
 const canControl = computed(() => control.value.enabled && hasTrack.value);
-const playing = computed(() => c.ready.value && session.value?.playing === true);
+const playing = computed(
+  () =>
+    c.ready.value &&
+    ((c.intents['media.toggle'] as boolean | undefined) ?? session.value?.playing === true),
+);
 const mediaPath = computed(() => `/devices/${route.params.id}/media`);
 
 const now = ref(Date.now());
@@ -51,7 +55,9 @@ const subtitle = computed(() => {
 });
 const error = computed(() => c.errors['media.toggle'] ?? c.errors['media.next'] ?? null);
 function toggle() {
-  void c.act('media.toggle', playing.value ? 'media.pause' : 'media.play', {});
+  if (c.pending['media.toggle']) return;
+  const want = !playing.value;
+  void c.actIntent('media.toggle', want, want ? 'media.play' : 'media.pause', {});
 }
 </script>
 
@@ -84,11 +90,13 @@ function toggle() {
       </NuxtLink>
       <div class="flex shrink-0 items-center">
         <button
-          class="mp-press flex size-12 items-center justify-center rounded-full disabled:opacity-30"
-          :disabled="!canControl || c.pending['media.toggle']"
+          class="mp-press relative flex size-12 items-center justify-center rounded-full disabled:opacity-30"
+          :disabled="!canControl"
           :aria-label="playing ? 'Pause' : 'Play'"
+          :aria-busy="c.pending['media.toggle'] || undefined"
           @click="toggle"
         >
+          <span v-if="c.pending['media.toggle']" class="mp-ring inset-0.5" aria-hidden="true" />
           <MpIcon :name="playing ? 'pause-solid' : 'play'" size="size-7" />
         </button>
         <button

@@ -21,9 +21,12 @@ export default defineContentScript({
       lastKey = key;
       chrome.runtime.sendMessage({ type: 'mp:state', session }).catch(() => {});
     };
+    // Report at once, then once more after the page settles (labels and artwork can update a
+    // moment after the media event). Unchanged state is never sent twice.
     const soon = (force = false) => {
+      report(force);
       clearTimeout(timer);
-      timer = setTimeout(() => report(force), 250);
+      timer = setTimeout(() => report(), 150);
     };
 
     let watched: HTMLVideoElement | null = null;

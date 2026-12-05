@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { WIDGETS, defaultPrefs, moveWidget, normalizePrefs } from '../../app/utils/prefs';
-import { HISTORY_MAX, mergeHistory } from '../../app/utils/history';
+import { HISTORY_MAX, mergeHistory, typicalLatency } from '../../app/utils/history';
 import { cacheableState } from '../../app/utils/stateCache';
 import { clearUserData, localKey, readLocal, writeLocal } from '../../app/utils/localData';
 import { favoriteAction } from '../../app/utils/favorites';
@@ -156,5 +156,26 @@ describe('time', () => {
     expect(ago(5 * 60_000)).toBe('5 min ago');
     expect(ago(3 * 3_600_000)).toBe('3 h ago');
     expect(ago(3 * 86_400_000)).toBe('3 days ago');
+  });
+});
+
+describe('response time', () => {
+  it('keeps the measured time in history', () => {
+    const c = {
+      commandId: 'a',
+      type: 'system.lock',
+      status: 'succeeded',
+      sentAt: 1,
+      rttMs: 141.6,
+    } as TrackedCommand;
+    expect(mergeHistory([], [c])[0]).toMatchObject({ id: 'a', ms: 142 });
+  });
+
+  it('reports the median of the last 10, only with at least 3 samples', () => {
+    expect(typicalLatency([100, 200])).toBeNull();
+    expect(typicalLatency([120, 900, 140])).toBe(140);
+    expect(typicalLatency([100, 120, 140, 160])).toBe(130);
+    expect(typicalLatency([...Array(10).fill(100), 5000, 5000, 5000])).toBe(100);
+    expect(typicalLatency([NaN, -1, 100, 110, 120])).toBe(110);
   });
 });

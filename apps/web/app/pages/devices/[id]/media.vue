@@ -47,9 +47,14 @@ async function seek(seconds: number) {
 }
 
 // ---- Transport -------------------------------------------------------------
-const playing = computed(() => session.value?.playing === true);
+// Shows the requested state at once while the Mac confirms (see actIntent).
+const playing = computed(
+  () => (c.intents['media.toggle'] as boolean | undefined) ?? session.value?.playing === true,
+);
 function toggle() {
-  void c.act('media.toggle', playing.value ? 'media.pause' : 'media.play', {});
+  if (togglePending.value) return;
+  const want = !playing.value;
+  void c.actIntent('media.toggle', want, want ? 'media.play' : 'media.pause', {});
 }
 const togglePending = computed(() => c.pending['media.toggle'] === true);
 const repeat = computed(() => session.value?.repeat ?? null);
@@ -276,13 +281,13 @@ const error = computed(
             <MpIcon name="previous" size="size-8" />
           </button>
           <button
-            class="mp-press flex size-16 items-center justify-center rounded-full bg-text text-bg disabled:opacity-30"
-            :class="togglePending ? 'opacity-60' : ''"
-            :disabled="!canControl || togglePending"
+            class="mp-press relative flex size-16 items-center justify-center rounded-full bg-text text-bg disabled:opacity-30"
+            :disabled="!canControl"
             :aria-label="playing ? 'Pause' : 'Play'"
             :aria-busy="togglePending || undefined"
             @click="toggle"
           >
+            <span v-if="togglePending" class="mp-ring -inset-1.5" aria-hidden="true" />
             <MpIcon
               :name="playing ? 'pause-solid' : 'play'"
               size="size-7"

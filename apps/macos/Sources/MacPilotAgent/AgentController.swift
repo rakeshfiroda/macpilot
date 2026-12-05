@@ -33,10 +33,14 @@ final class AgentController: ObservableObject {
 
     @Published private(set) var link: LinkState = .unlinked
     @Published private(set) var pairing: PairingState = .idle
-    @Published private(set) var transportStatus: TransportStatus = .offline
+    @Published private(set) var transportStatus: TransportStatus = .offline {
+        didSet { updateResponsiveness() }
+    }
     @Published private(set) var audio: AudioOutputStatus = .noDevice
     @Published private(set) var trusted: [TrustedController] = []
-    @Published private(set) var paused: Bool = UserDefaults.standard.bool(forKey: "remoteAccessPaused")
+    @Published private(set) var paused: Bool = UserDefaults.standard.bool(forKey: "remoteAccessPaused") {
+        didSet { updateResponsiveness() }
+    }
     @Published private(set) var emergencyStopped = false
     @Published var lastError: String?
     @Published var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? AgentController.defaultServer
@@ -65,6 +69,9 @@ final class AgentController: ObservableObject {
     private let bridge = BrowserBridge(expectedHost: AgentController.hostExecutable)
     private lazy var chrome = ChromeBrowser(bridge: bridge)
     private var browserRefreshPending = false
+    private var lastBrowserPublish: Date = .distantPast
+    /// Held while this Mac is reachable from a phone, so macOS does not App Nap the agent.
+    private var responsiveActivity: NSObjectProtocol?
     private var system: SystemServices {
         SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: chrome)
     }
@@ -325,17 +332,37 @@ final class AgentController: ObservableObject {
         browserStatus = chrome.status()
     }
 
-    /// Extension events can arrive several times a second; publish at most every 250 ms.
+    /// Extension events can arrive several times a second. The first change is published at
+    /// once (so the phone sees play/pause without a wait); later ones at most every 150 ms.
     private func browserChanged() {
         guard !browserRefreshPending else { return }
         browserRefreshPending = true
+        let wait = max(0, 0.15 - Date().timeIntervalSince(lastBrowserPublish))
         Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(250))
+            if wait > 0 { try? await Task.sleep(for: .milliseconds(Int(wait * 1000))) }
             guard let self else { return }
             self.browserRefreshPending = false
+            self.lastBrowserPublish = Date()
             self.browserStatus = self.chrome.status()
             guard let router = self.router else { return }
             self.publish(await router.refreshBrowser())
+        }
+    }
+
+    /// A menu bar app with no window is App Napped by macOS when idle: its timers and network
+    /// callbacks are delayed, which made the first command after a quiet spell slow. While the
+    /// Mac is connected and remote access is not paused, tell macOS the agent is doing
+    /// user-initiated work. This does not keep the Mac awake (idle sleep stays allowed).
+    private func updateResponsiveness() {
+        let wanted: Bool
+        if case .connected = transportStatus { wanted = !paused } else { wanted = false }
+        if wanted, responsiveActivity == nil {
+            responsiveActivity = ProcessInfo.processInfo.beginActivity(
+                options: [.userInitiatedAllowingIdleSystemSleep],
+                reason: "Responding to commands from paired phones")
+        } else if !wanted, let activity = responsiveActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            responsiveActivity = nil
         }
     }
 

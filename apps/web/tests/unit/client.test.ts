@@ -129,6 +129,7 @@ describe('DeviceSession', () => {
     expect(h.snap.commands[0]!.status).toBe('accepted');
     h.t.emitResult(result(c.commandId, 'succeeded', { stateRevision: 9, result: { volume: 55 } }));
     expect(h.snap.commands[0]).toMatchObject({ status: 'succeeded', stateRevision: 9 });
+    expect(h.snap.commands[0]!.rttMs).toBeGreaterThanOrEqual(0);
     // Late duplicates do not change a final status.
     h.t.emitResult(
       result(c.commandId, 'failed', { error: { code: 'X_Y', message: 'late', retryable: false } }),
@@ -146,7 +147,7 @@ describe('DeviceSession', () => {
     const id = envOf(h.t.published[1]!).commandId;
     const apps = [{ bundleId: 'com.apple.Safari', name: 'Safari' }];
     h.t.emitResult(result(id, 'succeeded', { result: { apps } }));
-    await expect(p).resolves.toEqual({ status: 'succeeded', result: { apps }, error: undefined });
+    await expect(p).resolves.toMatchObject({ status: 'succeeded', result: { apps } });
     // The payload is not kept in the snapshot.
     expect(JSON.stringify(h.snap)).not.toContain('com.apple.Safari');
 

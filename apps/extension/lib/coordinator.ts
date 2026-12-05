@@ -85,6 +85,7 @@ export class Coordinator {
   private attempt = 0;
   private retry: unknown = null;
   private publishTimer: unknown = null;
+  private lastPublishAt = -Infinity;
   private lastPublished = '';
   private readonly sessions = new Map<number, { session: MediaSession; at: number }>();
 
@@ -196,12 +197,20 @@ export class Coordinator {
     return id == null ? NO_PLAYER : this.sessions.get(id)!.session;
   }
 
+  /** Publishes at once when idle; bursts are coalesced to one publish per 100 ms. */
   private schedulePublish() {
     if (this.publishTimer) return;
+    const wait = this.lastPublishAt + 100 - this.deps.now();
+    if (wait <= 0) {
+      this.lastPublishAt = this.deps.now();
+      this.publishNow();
+      return;
+    }
     this.publishTimer = this.deps.setTimeout(() => {
       this.publishTimer = null;
+      this.lastPublishAt = this.deps.now();
       this.publishNow();
-    }, 150);
+    }, wait);
   }
 
   private publishNow() {

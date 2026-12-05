@@ -22,6 +22,8 @@ export interface TrackedCommand {
   sentAt: number;
   error?: { code: string; message: string };
   stateRevision?: number;
+  /** Phone → Mac → phone time, when the Mac answered (not for local failures or timeouts). */
+  rttMs?: number;
 }
 
 export interface SessionSnapshot {
@@ -38,6 +40,9 @@ export interface CommandOutcome {
   status: CommandStatus;
   result?: Record<string, unknown>;
   error?: { code: string; message: string };
+  /** The Mac's state revision that includes this command's effect, if it reported one. */
+  stateRevision?: number;
+  rttMs?: number;
 }
 
 export interface SessionIdentity {
@@ -197,7 +202,13 @@ export class DeviceSession {
   private outcome(c: TrackedCommand): CommandOutcome {
     const result = this.results.get(c.commandId);
     this.results.delete(c.commandId);
-    return { status: c.status, result, error: c.error };
+    return {
+      status: c.status,
+      result,
+      error: c.error,
+      stateRevision: c.stateRevision,
+      rttMs: c.rttMs,
+    };
   }
 
   private async requestSnapshot(force = false) {
@@ -237,6 +248,7 @@ export class DeviceSession {
       r.status,
       r.error ? { code: r.error.code, message: r.error.message } : undefined,
       r.stateRevision,
+      Math.max(0, this.now() - c.sentAt),
     );
   }
 
@@ -259,10 +271,11 @@ export class DeviceSession {
     status: CommandStatus,
     error?: TrackedCommand['error'],
     stateRevision?: number,
+    rttMs?: number,
   ): TrackedCommand {
     const t = this.timers.get(id);
     if (t) (clearTimeout(t), this.timers.delete(id));
-    this.update(id, { status, error, stateRevision });
+    this.update(id, { status, error, stateRevision, rttMs });
     const done = this.find(id)!;
     const waiting = this.waiters.get(id);
     if (waiting) {

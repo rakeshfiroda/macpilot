@@ -169,6 +169,21 @@ describe('media routing', () => {
     expect(states[0]!.session).toMatchObject({ tabId: 5, title: 'Song' });
   });
 
+  it('publishes the first change at once and coalesces a burst', () => {
+    clock += 1000;
+    c.onTabState(5, ready('Song', false));
+    const ready1 = () =>
+      port.of('state').filter((m) => (m.session as MediaSession).status === 'ready');
+    expect(ready1()).toHaveLength(1); // no timer needed
+    c.onTabState(5, ready('Song', true));
+    c.onTabState(5, ready('Song 2', true));
+    expect(ready1()).toHaveLength(1);
+    clock += 100;
+    flush();
+    expect(ready1()).toHaveLength(2);
+    expect(ready1()[1]!.session).toMatchObject({ title: 'Song 2', playing: true });
+  });
+
   it('prefers the playing tab, then the most recent', () => {
     c.onTabState(5, ready('A', true));
     clock += 10;

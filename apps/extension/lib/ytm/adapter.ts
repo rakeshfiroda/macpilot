@@ -390,7 +390,7 @@ async function waitFor(
   env: PageEnv,
   cond: () => boolean,
   timeoutMs: number,
-  step = 100,
+  step = 50,
 ): Promise<boolean> {
   const end = env.now() + timeoutMs;
   for (;;) {

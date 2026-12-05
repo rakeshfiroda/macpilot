@@ -76,7 +76,8 @@ const tone = (status: string) =>
           <div class="min-w-0">
             <p class="truncate text-[16px]">{{ commandLabel(e.type) }}</p>
             <p class="truncate text-[13px] text-text-3">
-              {{ when(e.at) }}<template v-if="e.error"> · {{ e.error.message }}</template>
+              {{ when(e.at) }}<template v-if="e.ms !== undefined"> · {{ e.ms }} ms</template
+              ><template v-if="e.error"> · {{ e.error.message }}</template>
             </p>
           </div>
           <span class="shrink-0 text-[14px]" :class="tone(e.status)">

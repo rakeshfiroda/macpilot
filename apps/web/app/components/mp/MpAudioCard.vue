@@ -5,7 +5,11 @@ const c = useDevice();
 const isOut = props.scope === 'output';
 const vol = isOut ? c.outputVolume : c.inputVolume;
 const audio = computed(() => c.state.value.audio?.[props.scope]);
-const muted = computed(() => audio.value?.muted ?? null);
+const muteKey = `${props.scope}.mute`;
+// The requested value shows at once while the Mac confirms (see actIntent).
+const muted = computed(
+  () => (c.intents[muteKey] as boolean | undefined) ?? audio.value?.muted ?? null,
+);
 const volumeCap = computed(() => c.cap(`audio.${props.scope}.volume`));
 const muteCap = computed(() => c.cap(`audio.${props.scope}.mute`));
 const selectCap = computed(() => c.cap(`audio.${props.scope}.select`));
@@ -13,19 +17,19 @@ const devices = computed(() => audio.value?.devices ?? []);
 const picking = ref(false);
 const choosing = ref<string | null>(null);
 
-const muteKey = `${props.scope}.mute`;
 const selectKey = `${props.scope}.select`;
 
 async function toggleMute() {
-  if (muted.value === null) return;
+  if (muted.value === null || c.pending[muteKey]) return;
+  const want = !muted.value;
   const type = isOut
-    ? muted.value
-      ? 'audio.output.unmute'
-      : 'audio.output.mute'
-    : muted.value
-      ? 'audio.input.unmute'
-      : 'audio.input.mute';
-  await c.act(muteKey, type, {});
+    ? want
+      ? 'audio.output.mute'
+      : 'audio.output.unmute'
+    : want
+      ? 'audio.input.mute'
+      : 'audio.input.unmute';
+  await c.actIntent(muteKey, want, type, {});
 }
 
 async function choose(id: string) {
@@ -78,9 +82,10 @@ const unavailable = computed(() => {
     </div>
     <div class="flex items-center gap-3">
       <button
-        class="mp-press flex size-14 shrink-0 items-center justify-center rounded-2xl disabled:opacity-40"
+        class="mp-press relative flex size-14 shrink-0 items-center justify-center rounded-2xl transition-colors disabled:opacity-40"
         :class="muted ? 'bg-text text-bg' : 'bg-surface-2 text-text'"
-        :disabled="!muteCap.enabled || muted === null || c.pending[muteKey]"
+        :disabled="!muteCap.enabled || muted === null"
+        :aria-busy="c.pending[muteKey] || undefined"
         :aria-pressed="muted ?? undefined"
         :aria-label="
           isOut
@@ -95,11 +100,10 @@ const unavailable = computed(() => {
       >
         <span
           v-if="c.pending[muteKey]"
-          class="size-5 animate-spin rounded-full border-2 border-current border-t-transparent"
+          class="mp-ring mp-ring-still rounded-[1.1rem]"
           aria-hidden="true"
         />
         <MpIcon
-          v-else
           :name="isOut ? (muted ? 'speaker-off' : 'speaker') : muted ? 'mic-off' : 'mic'"
           size="size-6"
         />

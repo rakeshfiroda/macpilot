@@ -8,6 +8,8 @@ export interface HistoryEntry {
   status: CommandStatus;
   at: number;
   error?: { code: string; message: string };
+  /** How long the Mac took to answer, as measured on this phone. */
+  ms?: number;
 }
 
 export const HISTORY_MAX = 100;
@@ -108,10 +110,20 @@ export function mergeHistory(
   for (const c of commands) {
     if (known.has(c.commandId) || !FINISHED.has(c.status) || HISTORY_HIDDEN.has(c.type)) continue;
     const e: HistoryEntry = { id: c.commandId, type: c.type, status: c.status, at: c.sentAt };
+    if (c.rttMs !== undefined) e.ms = Math.round(c.rttMs);
     if (c.error)
       e.error = { code: c.error.code.slice(0, 64), message: c.error.message.slice(0, 160) };
     fresh.push(e);
   }
   if (!fresh.length) return log;
   return [...fresh, ...log].sort((a, b) => b.at - a.at).slice(0, max);
+}
+
+/** Typical (median) response time of the Mac's recent answers, or null with fewer than 3. */
+export function typicalLatency(times: readonly number[]): number | null {
+  const xs = times.filter((t) => Number.isFinite(t) && t >= 0).slice(0, 10);
+  if (xs.length < 3) return null;
+  const sorted = [...xs].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return Math.round(sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
 }

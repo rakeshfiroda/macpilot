@@ -174,8 +174,43 @@ body {
   }
 }
 
+/* Pending ring: the control already shows the requested value; the ring says the Mac has not
+   confirmed it yet. It appears only after 120 ms, so fast answers never flash it. */
+@layer components {
+  .mp-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 9999px;
+    border: 2px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
+    border-top-color: var(--color-accent);
+    pointer-events: none;
+    opacity: 0;
+    animation:
+      mp-ring-in 160ms var(--ease-out) 120ms forwards,
+      mp-spin 700ms linear infinite;
+  }
+  /* For square controls: an outline instead of a spinning arc. */
+  .mp-ring-still {
+    border-color: var(--color-accent);
+    animation: mp-ring-in 160ms var(--ease-out) 120ms forwards;
+  }
+}
+@keyframes mp-ring-in {
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mp-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* Reduced motion: keep feedback, drop movement. */
 @media (prefers-reduced-motion: reduce) {
+  .mp-ring {
+    animation: mp-ring-in 160ms linear 120ms forwards;
+  }
   .mp-press:not(:disabled):active {
     transform: none;
     opacity: 0.7;
