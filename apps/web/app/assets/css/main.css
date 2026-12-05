@@ -29,8 +29,28 @@
     sans-serif;
 }
 
+/* Light status colors are darker for contrast on light backgrounds. */
+/* Appearance (Settings): html.dark forces dark, html.light forces light, neither follows the system. */
+html {
+  color-scheme: dark;
+}
+html.light {
+  --color-bg: #f2f2f7;
+  --color-surface: #ffffff;
+  --color-surface-2: #e9e9ef;
+  --color-border: #d8d8e0;
+  --color-text: #111114;
+  --color-text-2: #55555f;
+  --color-text-3: #8a8a95;
+  --color-scrim: rgb(0 0 0 / 0.3);
+  --color-accent: #007aff;
+  --color-success: #248a3d;
+  --color-warning: #a05a00;
+  --color-danger: #d70015;
+  color-scheme: light;
+}
 @media (prefers-color-scheme: light) {
-  html:not(.dark) {
+  html:not(.dark):not(.light) {
     --color-bg: #f2f2f7;
     --color-surface: #ffffff;
     --color-surface-2: #e9e9ef;
@@ -38,7 +58,40 @@
     --color-text: #111114;
     --color-text-2: #55555f;
     --color-text-3: #8a8a95;
+    --color-scrim: rgb(0 0 0 / 0.3);
+    --color-accent: #007aff;
+    --color-success: #248a3d;
+    --color-warning: #a05a00;
+    --color-danger: #d70015;
+    color-scheme: light;
   }
+}
+
+html {
+  /* Native feel on phones (emilkowalski/mobile-native): no tap flash, no font inflation,
+     no pull-to-refresh fighting the app's own scrolling. */
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+
+input,
+textarea,
+select {
+  font-size: max(16px, 1em); /* under 16px iOS zooms the page on focus */
+}
+
+button,
+a,
+[role='button'],
+[role='switch'] {
+  touch-action: manipulation;
+}
+
+button,
+[role='button'],
+[role='switch'] {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 html,
@@ -84,6 +137,28 @@ body {
   opacity: 0;
 }
 
+/* Top notices drop in from the edge they live on, and leave faster than they enter. */
+.mp-drop-enter-active {
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 240ms var(--ease-out);
+}
+.mp-drop-leave-active {
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+.mp-drop-enter-from,
+.mp-drop-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+}
+
+/* Reordering lists (Customize): items glide to their new place. */
+.mp-move-move {
+  transition: transform 260ms var(--ease-in-out);
+}
+
 /* Now-playing indicator: three bars, transform only. */
 .mp-eq {
   height: 100%;
@@ -105,8 +180,13 @@ body {
     transform: none;
     opacity: 0.7;
   }
-  .mp-fade-enter-from {
+  .mp-fade-enter-from,
+  .mp-drop-enter-from,
+  .mp-drop-leave-to {
     transform: none;
+  }
+  .mp-move-move {
+    transition: none;
   }
   *,
   *::before,

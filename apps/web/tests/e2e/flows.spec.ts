@@ -185,6 +185,43 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await expect(page.getByTestId('volume-label')).toHaveText('–');
   await page.screenshot({ path: 'test-results/03-controls-offline.png' });
 
+  // Dashboard: widgets can be hidden and the layout is kept after a reload.
+  await expect(page.getByRole('heading', { name: 'Favorites' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+  await page.getByRole('button', { name: 'Customize' }).click();
+  await page.getByRole('switch', { name: 'Show Sound' }).click();
+  await page.getByRole('button', { name: 'Move Mac Actions up' }).click();
+  await page.screenshot({ path: 'test-results/05-customize.png' });
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('heading', { name: 'Sound' })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Favorites' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sound' })).toHaveCount(0);
+
+  // Settings: appearance applies at once and survives a reload.
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByText('This Mac')).toBeVisible();
+  await page.getByRole('radio', { name: 'Light' }).click();
+  await expect(page.locator('html')).toHaveClass(/light/);
+  await page.screenshot({ path: 'test-results/06-settings-light.png' });
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/light/);
+  await page.getByRole('radio', { name: 'Dark' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+
+  // Command history is reachable from Settings.
+  await page.getByRole('link', { name: /Command history/ }).click();
+  await expect(page.getByRole('heading', { name: 'Command History' })).toBeVisible();
+  await expect(page.getByText('Actions you send to this Mac')).toBeVisible();
+  await page.getByRole('link', { name: 'Settings' }).first().click();
+
+  // Losing the network shows an app-wide notice.
+  await page.context().setOffline(true);
+  await expect(page.getByText('No internet connection')).toBeVisible();
+  await page.context().setOffline(false);
+  await expect(page.getByText('No internet connection')).toHaveCount(0);
+  await page.goto(`/devices/${deviceId}`);
+
   // Home shows the paired Mac.
   await page.getByRole('link', { name: 'Back' }).click();
   await expect(page.getByText('Studio MacBook Air')).toBeVisible();
@@ -198,4 +235,29 @@ test('security headers on the app shell', async ({ request }) => {
   expect(csp).toContain(process.env.TEST_SUPABASE_URL!);
   expect(csp).not.toContain('unsafe-eval');
   expect(r.headers()['x-frame-options']).toBe('DENY');
+});
+
+test('service worker: served fresh, registers, and never caches the API', async ({
+  page,
+  request,
+}) => {
+  const r = await request.get('/sw.js');
+  expect(r.status()).toBe(200);
+  expect(r.headers()['content-type']).toContain('javascript');
+  expect(r.headers()['cache-control']).toContain('no-cache');
+  const src = await r.text();
+  expect(src).toContain("url.pathname.startsWith('/api/')");
+
+  await page.goto('/login');
+  const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  expect(scope).toMatch(/\/$/);
+  const cached = await page.evaluate(async () => {
+    const urls: string[] = [];
+    for (const k of await caches.keys())
+      for (const req of await (await caches.open(k)).keys()) urls.push(new URL(req.url).pathname);
+    return urls;
+  });
+  expect(cached).toContain('/');
+  expect(cached.some((u) => u.startsWith('/_nuxt/'))).toBe(true);
+  expect(cached.some((u) => u.startsWith('/api/'))).toBe(false);
 });

@@ -56,13 +56,26 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Device test 2 (2026-12-05, extension 0.3.1) | ❌ Still not recognised. The Page check showed the real cause: YouTube Music no longer has `ytmusic-player-bar`; it uses `ytmusic-wiz-player-controls` and `ytmusic-track-info` (only 2 shadow roots). Extension 0.3.2 finds the new controls by their accessible labels (old selectors kept first), needs only the video and search box to be usable, falls back to the media element for play/pause, names any unrecognised buttons on the phone, derives search rows from song links, and the Page check outlines the player's structure (no song text). Covered by tests on a model of the new layout |
 | Device test 3 (2026-12-05, extension 0.3.2) | ✅ The user reported that it works: a song searched on the iPhone played on the Mac. Transport, seek, repeat, queue and the Chrome tab controls are built and unit-tested but were not reported individually; ⏳ not yet confirmed on device |
 
+## Phase 4: complete PWA experience
+| Item | Status |
+|---|---|
+| Home Screen app: service worker (offline shell, versioned caches, never `/api`), update bar ("A new version is ready · Reload"), install card (Install button where the browser offers one, Share › Add to Home Screen steps on iPhone), theme-color per appearance, mobile fixes (16 px inputs, no tap flash/pull-to-refresh fights, touch-action) | ✅ e2e: worker registers, caches shell + build files and no API; `sw.js` served no-cache. ⏳ install and offline launch on the user's iPhone |
+| Offline state: last known Mac state kept per user and Mac, shown with "Showing last known values from …"; app-wide "No internet connection" notice; controls stay disabled until the Mac is live | ✅ unit + e2e (offline notice). ⏳ device test |
+| Dashboard: widgets (Favorites, Now Playing, Sound, Mac Actions, Brightness, Microphone, Battery), Customize sheet (show/hide, reorder), "Hide unsupported controls" (by the Mac's capabilities), two columns on tablets/desktops | ✅ unit + e2e (hide, reorder, kept after reload). ⏳ device test |
+| Favorites: one-tap actions (lock, display off, play/pause, next, Remote Access 1 h, mute, YouTube Music) and up to 8 starred apps from the Apps tab | ✅ typecheck, unit (labels/capabilities). ⏳ device test |
+| Settings tab (replaces More): this Mac, Control tab options, command history, appearance (Dark/Light/System), connection diagnostics, this phone, install, account and sign-out | ✅ e2e (appearance kept after reload). ⏳ device test |
+| Command history: "This phone" (last 100, kept on the phone) and "All phones" (audited commands in `command_audit`, reported by phones with a signed request) | ✅ unit + API tests (auth, signature, other users, unknown types, stale times, idempotency, no payload stored). ⏳ device test |
+| Web Push notifications | ⏳ not in Phase 4 (spec §32) |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
   non-extractable controller key, so a stolen session token alone cannot control a Mac.
-- CSP still allows inline scripts for Nuxt's SPA bootstrap; hashing it is a Phase 4 hardening item.
+- CSP still allows inline scripts (Nuxt's SPA bootstrap and the appearance script that runs before first paint); hashing them is an open hardening item.
+- Dashboard layout, favorites and the phone's command list are stored on each phone, not synced between phones.
+- The account activity log is written by the phones from what they saw; the Mac does not sign these records.
 - Signing/notarization/Sparkle require an Apple Developer ID (not available yet).
 - Command authenticity is enforced with ES256 signatures; transport confidentiality relies on TLS to Ably.
   The system is **not** end-to-end encrypted.
@@ -75,3 +88,4 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 
 ## Manual verification still required
 - Phase 3 controls beyond search and play (confirmed): transport, seek, repeat, queue, Chrome tabs.
+- Phase 4 on the user's iPhone: install to Home Screen, launch without a connection, update prompt after a deploy, Customize, favorites, Settings, command history, light appearance.

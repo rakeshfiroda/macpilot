@@ -45,7 +45,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKey));
         role="dialog"
         aria-modal="true"
         :aria-label="title"
-        class="fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md rounded-t-sheet bg-surface px-5 pt-2 shadow-2xl"
+        class="fixed inset-x-0 bottom-0 z-50 mx-auto max-h-[90dvh] max-w-md overflow-y-auto overscroll-contain rounded-t-sheet bg-surface px-5 pt-2 shadow-2xl"
         :style="{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }"
       >
         <div class="mx-auto mb-3 h-1.5 w-10 rounded-full bg-border" aria-hidden="true" />

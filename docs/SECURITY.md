@@ -51,5 +51,23 @@ Trust boundaries: (1) phone browser, (2) Vercel/Nitro, (3) Supabase, (4) Ably, (
 - **Privacy:** song titles, artists, artwork links, search results and tab titles pass through Ably to
   the phone, like other state. Nothing is stored in Supabase.
 
+## Phase 4 phone app (PWA)
+- **Service worker** (`apps/web/server/routes/sw.js.ts`, versioned per build): caches only the app
+  shell (`/`), the hashed `/_nuxt/` build files, icons and the manifest. It never handles `/api/*`,
+  non-GET requests or other origins (Supabase, Ably), so sessions, tokens, commands and device data
+  are never cached by it. Nothing is queued for later: when offline, commands are not sent.
+- **Data kept on the phone** (localStorage, per user and Mac): the last known state for offline
+  display (device, power, audio, display, what was playing, capabilities; playback is stored as
+  paused), dashboard layout and favorites, and a log of the last 100 commands sent from this phone
+  (type, status, time, error code and message; never payloads or results). Sign-out removes all of
+  it. Appearance and the dismissed install tip are not tied to a user and stay.
+- **Account activity log** (`command_audit`): for commands whose policy has `audit: "metadata"`
+  (sleep, lock, display off, Remote Access Mode, app launch/quit/force quit, open/close tabs, open
+  YouTube Music), the phone reports the outcome to `POST /api/v1/devices/:id/activity`. It needs the
+  Supabase session **and** a signature by a controller key paired with that Mac. The server takes the
+  risk level from the protocol catalog, stores type, status, times and an error code (no payload),
+  ignores repeats of the same command id, and rate-limits each phone. These records are what the
+  phones reported, not a record signed by the Mac.
+
 **Not end-to-end encrypted.** Command integrity is end to end (signatures); confidentiality relies on TLS.
 See ADR 0002 for details and the open items.

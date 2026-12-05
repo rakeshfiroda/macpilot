@@ -1,0 +1,119 @@
+/**
+ * Dashboard preferences for one Mac on this phone: which widgets show, in what order, and the
+ * user's favorites. Stored locally (utils/localData), so each phone keeps its own layout.
+ */
+export const WIDGETS = [
+  'favorites',
+  'nowPlaying',
+  'output',
+  'actions',
+  'brightness',
+  'input',
+  'battery',
+] as const;
+export type WidgetId = (typeof WIDGETS)[number];
+
+export const WIDGET_INFO: Record<WidgetId, { title: string; icon: string }> = {
+  favorites: { title: 'Favorites', icon: 'star' },
+  nowPlaying: { title: 'Now Playing', icon: 'music' },
+  output: { title: 'Sound', icon: 'speaker' },
+  actions: { title: 'Mac Actions', icon: 'grid' },
+  brightness: { title: 'Brightness', icon: 'sun' },
+  input: { title: 'Microphone', icon: 'mic' },
+  battery: { title: 'Battery', icon: 'battery' },
+};
+
+export const FAVORITE_ACTION_IDS = [
+  'lock',
+  'displayOff',
+  'playPause',
+  'next',
+  'awake1h',
+  'mute',
+  'youtube',
+] as const;
+export type FavoriteActionId = (typeof FAVORITE_ACTION_IDS)[number];
+
+export interface FavoriteApp {
+  bundleId: string;
+  name: string;
+}
+
+export interface DashboardPrefs {
+  widgets: Array<{ id: WidgetId; visible: boolean }>;
+  /** Hide controls this Mac can't support at all (e.g. no battery, no built-in display). */
+  hideUnsupported: boolean;
+  favoriteActions: FavoriteActionId[];
+  favoriteApps: FavoriteApp[];
+}
+
+export const MAX_FAVORITE_APPS = 8;
+const BUNDLE_ID = /^[A-Za-z0-9.-]{1,255}$/;
+
+export function defaultPrefs(): DashboardPrefs {
+  return {
+    widgets: WIDGETS.map((id) => ({ id, visible: true })),
+    hideUnsupported: true,
+    favoriteActions: ['lock', 'displayOff', 'playPause', 'awake1h'],
+    favoriteApps: [],
+  };
+}
+
+/** Reads stored preferences defensively: unknown entries dropped, new widgets added at the end. */
+export function normalizePrefs(raw: unknown): DashboardPrefs {
+  const d = defaultPrefs();
+  if (!raw || typeof raw !== 'object') return d;
+  const r = raw as Record<string, unknown>;
+  const widgets: DashboardPrefs['widgets'] = [];
+  const seen = new Set<string>();
+  if (Array.isArray(r.widgets)) {
+    for (const w of r.widgets as Array<{ id?: unknown; visible?: unknown }>) {
+      const id = w?.id;
+      if (typeof id !== 'string' || seen.has(id) || !(WIDGETS as readonly string[]).includes(id))
+        continue;
+      seen.add(id);
+      widgets.push({ id: id as WidgetId, visible: w.visible !== false });
+    }
+  }
+  for (const id of WIDGETS) if (!seen.has(id)) widgets.push({ id, visible: true });
+
+  const actions = Array.isArray(r.favoriteActions)
+    ? [...new Set(r.favoriteActions)].filter((a): a is FavoriteActionId =>
+        (FAVORITE_ACTION_IDS as readonly unknown[]).includes(a),
+      )
+    : d.favoriteActions;
+
+  const apps: FavoriteApp[] = [];
+  if (Array.isArray(r.favoriteApps)) {
+    for (const a of r.favoriteApps as Array<Partial<FavoriteApp>>) {
+      if (
+        typeof a?.bundleId === 'string' &&
+        BUNDLE_ID.test(a.bundleId) &&
+        typeof a.name === 'string' &&
+        !apps.some((x) => x.bundleId === a.bundleId)
+      )
+        apps.push({ bundleId: a.bundleId, name: a.name.slice(0, 80) });
+      if (apps.length >= MAX_FAVORITE_APPS) break;
+    }
+  }
+  return {
+    widgets,
+    hideUnsupported: typeof r.hideUnsupported === 'boolean' ? r.hideUnsupported : true,
+    favoriteActions: actions,
+    favoriteApps: apps,
+  };
+}
+
+/** Moves a widget one place up (-1) or down (+1). Returns a new array. */
+export function moveWidget(
+  list: DashboardPrefs['widgets'],
+  id: WidgetId,
+  by: -1 | 1,
+): DashboardPrefs['widgets'] {
+  const i = list.findIndex((w) => w.id === id);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= list.length) return list;
+  const next = list.slice();
+  [next[i], next[j]] = [next[j]!, next[i]!];
+  return next;
+}

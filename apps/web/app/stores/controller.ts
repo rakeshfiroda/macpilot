@@ -14,6 +14,17 @@ export interface DeviceSummary {
   createdAt: string;
 }
 
+export interface ActivityItem {
+  commandId: string;
+  type: string;
+  status: string;
+  risk: string;
+  createdAt: string;
+  completedAt: string | null;
+  errorCode: string | null;
+  controllerName: string | null;
+}
+
 /** The user's Macs and this browser's controller identities (one per paired Mac). */
 export const useControllerStore = defineStore('controller', () => {
   const auth = useAuth();
@@ -88,5 +99,48 @@ export const useControllerStore = defineStore('controller', () => {
     return r.tokenRequest;
   }
 
-  return { identities, devices, loaded, load, pendingKey, savePaired, forget, realtimeToken };
+  /** Report a finished command for the account's activity log (server keeps audited types only). */
+  async function reportActivity(
+    deviceId: string,
+    e: { id: string; type: string; status: string; at: number; error?: { code: string } },
+  ) {
+    const token = await auth.accessToken();
+    const id = identities.value[deviceId];
+    if (!token || !id) return;
+    const code = e.error?.code;
+    await api(`/api/v1/devices/${deviceId}/activity`, {
+      accessToken: token,
+      body: {
+        controllerId: id.controllerId,
+        keyId: id.keyId,
+        commandId: e.id,
+        type: e.type,
+        status: e.status,
+        sentAt: Math.round(e.at),
+        errorCode: code && /^[A-Z0-9_]{1,64}$/.test(code) ? code : null,
+      },
+      signWith: id.privateKey,
+    });
+  }
+
+  async function activity(deviceId: string) {
+    const token = await auth.accessToken();
+    if (!token) throw new Error('Your session has expired. Sign in again.');
+    return api<{ items: ActivityItem[] }>(`/api/v1/devices/${deviceId}/activity?limit=50`, {
+      accessToken: token,
+    });
+  }
+
+  return {
+    identities,
+    devices,
+    loaded,
+    load,
+    pendingKey,
+    savePaired,
+    forget,
+    realtimeToken,
+    reportActivity,
+    activity,
+  };
 });

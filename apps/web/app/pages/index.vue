@@ -40,6 +40,7 @@ async function signOut() {
     </AppHeader>
 
     <UiNotice v-if="error" tone="danger" class="mb-4">{{ error }}</UiNotice>
+    <MpInstallCard class="mb-4" />
 
     <div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
       <div v-for="i in 2" :key="i" class="h-20 animate-pulse rounded-tile bg-surface" />

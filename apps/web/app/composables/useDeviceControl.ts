@@ -1,4 +1,9 @@
-import type { CommandPayloads, CommandType, DeviceState } from '@macpilot/protocol';
+import {
+  COMMAND_CATALOG,
+  type CommandPayloads,
+  type CommandType,
+  type DeviceState,
+} from '@macpilot/protocol';
 import type { InjectionKey } from 'vue';
 import {
   isTerminal,
@@ -8,6 +13,9 @@ import {
 } from '~/utils/deviceSession';
 import { Coalescer } from '~/utils/coalescer';
 import { ApiError } from '~/utils/api';
+import { localKey, readLocal, writeLocal } from '~/utils/localData';
+import { cacheableState, type CachedState } from '~/utils/stateCache';
+import { mergeHistory, type HistoryEntry } from '~/utils/history';
 
 type Capability = { supported: boolean; enabled: boolean; reason?: string };
 
@@ -30,15 +38,41 @@ export function failureMessage(o: CommandOutcome): string {
 /** Connects the device screens to one Mac. Realtime code is loaded only on these routes. */
 export function useDeviceControl(deviceId: string) {
   const store = useControllerStore();
+  const userId = useAuth().session.value?.userId ?? null;
+  const key = (kind: 'state' | 'history') => (userId ? localKey(userId, deviceId, kind) : null);
+  // Last known state and this phone's command log, kept on the phone between visits.
+  const stateKey = key('state');
+  const historyKey = key('history');
+  const cached = shallowRef<CachedState | null>(stateKey ? readLocal<CachedState>(stateKey) : null);
+  const history = shallowRef<readonly HistoryEntry[]>(
+    (historyKey ? readLocal<HistoryEntry[]>(historyKey) : null) ?? [],
+  );
   const snap = shallowRef<SessionSnapshot | null>(null);
   const setupError = ref<string | null>(null);
   const tokenError = ref<string | null>(null);
   const visible = ref(typeof document === 'undefined' || document.visibilityState === 'visible');
   let session: DeviceSession | null = null;
 
+  const saveState = () => {
+    const s = snap.value?.synced;
+    if (!stateKey || !s || s.revision === 0 || !s.updatedAt) return;
+    const entry = { savedAt: s.updatedAt, state: cacheableState(s.state) };
+    cached.value = entry;
+    writeLocal(stateKey, entry);
+  };
+  let saveTimer: ReturnType<typeof setTimeout> | null = null;
+  const scheduleSave = () => {
+    if (saveTimer) return;
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      saveState();
+    }, 3000);
+  };
+
   const onVisible = () => {
     visible.value = document.visibilityState === 'visible';
     if (visible.value) session?.resume();
+    else saveState();
   };
 
   onMounted(async () => {
@@ -84,6 +118,8 @@ export function useDeviceControl(deviceId: string) {
 
   onBeforeUnmount(() => {
     document.removeEventListener('visibilitychange', onVisible);
+    if (saveTimer) clearTimeout(saveTimer);
+    saveState();
     outputVolume.dispose();
     inputVolume.dispose();
     session?.stop();
@@ -93,10 +129,33 @@ export function useDeviceControl(deviceId: string) {
   const connection = computed(() => snap.value?.connection ?? 'connecting');
   const connectionReason = computed(() => snap.value?.connectionReason);
   const deviceOnline = computed(() => snap.value?.deviceOnline ?? null);
-  const state = computed<DeviceState>(() => snap.value?.synced.state ?? {});
   const revision = computed(() => snap.value?.synced.revision ?? 0);
-  const updatedAt = computed(() => snap.value?.synced.updatedAt ?? null);
+  /** Live state once the Mac has sent any; until then the last state saved on this phone. */
+  const live = computed(() => revision.value > 0);
+  const state = computed<DeviceState>(() =>
+    live.value ? (snap.value?.synced.state ?? {}) : (cached.value?.state ?? {}),
+  );
+  const updatedAt = computed(() =>
+    live.value ? (snap.value?.synced.updatedAt ?? null) : (cached.value?.savedAt ?? null),
+  );
   const commands = computed(() => snap.value?.commands ?? []);
+  watch(revision, (r) => r > 0 && scheduleSave());
+  watch(commands, (list) => {
+    const next = mergeHistory(history.value, list);
+    if (next === history.value) return;
+    const known = new Set(history.value.map((e) => e.id));
+    history.value = next;
+    if (historyKey) writeLocal(historyKey, next);
+    // Commands whose policy asks for an audit trail also go to the account's activity log.
+    for (const e of next) {
+      if (known.has(e.id) || COMMAND_CATALOG[e.type]?.audit !== 'metadata') continue;
+      void store.reportActivity(deviceId, e).catch(() => {});
+    }
+  });
+  function clearHistory() {
+    history.value = [];
+    if (historyKey) writeLocal(historyKey, []);
+  }
   const ready = computed(() => connection.value === 'connected' && deviceOnline.value === true);
   const paused = computed(() => state.value.connection?.remoteAccessPaused === true);
 
@@ -187,7 +246,7 @@ export function useDeviceControl(deviceId: string) {
   // --- Monitoring lease: only while a monitor view is open and visible -------
   let monitorUsers = 0;
   let leaseTimer: ReturnType<typeof setInterval> | null = null;
-  const history = ref<Array<{ t: number; cpu: number; mem: number }>>([]);
+  const samples = ref<Array<{ t: number; cpu: number; mem: number }>>([]);
   watch(
     () => state.value.monitor?.sampledAt,
     (t) => {
@@ -196,8 +255,8 @@ export function useDeviceControl(deviceId: string) {
       const mem = m.memory?.totalBytes
         ? ((m.memory.usedBytes ?? 0) / m.memory.totalBytes) * 100
         : 0;
-      const next = [...history.value, { t, cpu: m.cpuPercent, mem }];
-      history.value = next.slice(-60); // bounded: two minutes at 2 s
+      const next = [...samples.value, { t, cpu: m.cpuPercent, mem }];
+      samples.value = next.slice(-60); // bounded: two minutes at 2 s
     },
   );
   const renewLease = () => {
@@ -278,6 +337,9 @@ export function useDeviceControl(deviceId: string) {
     state,
     updatedAt,
     commands,
+    live,
+    history,
+    clearHistory,
     cap,
     act,
     request,
@@ -285,7 +347,7 @@ export function useDeviceControl(deviceId: string) {
     errors,
     outputVolume,
     inputVolume,
-    history,
+    samples,
     useMonitor,
     installed,
     installedError,

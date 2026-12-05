@@ -17,8 +17,7 @@ onMounted(() => (tick = setInterval(() => (now.value = Date.now()), 5000)));
 onBeforeUnmount(() => tick && clearInterval(tick));
 const staleNote = computed(() => {
   if (c.ready.value || !c.updatedAt.value) return null;
-  const s = Math.round((now.value - c.updatedAt.value) / 1000);
-  return `Showing last known values from ${s < 60 ? `${s} s` : `${Math.round(s / 60)} min`} ago.`;
+  return `Showing last known values from ${ago(now.value - c.updatedAt.value)}.`;
 });
 
 const tabs = [
@@ -26,10 +25,12 @@ const tabs = [
   { to: '/media', label: 'Media', icon: 'music' },
   { to: '/apps', label: 'Apps', icon: 'grid' },
   { to: '/monitor', label: 'Monitor', icon: 'activity' },
-  { to: '/more', label: 'More', icon: 'more' },
+  { to: '/settings', label: 'Settings', icon: 'gear' },
 ];
 const base = `/devices/${deviceId}`;
 function isActive(to: string) {
+  // Command history lives under Settings.
+  if (to === '/settings' && route.path.startsWith(`${base}/activity`)) return true;
   return to === ''
     ? route.path === base || route.path === `${base}/`
     : route.path.startsWith(base + to);

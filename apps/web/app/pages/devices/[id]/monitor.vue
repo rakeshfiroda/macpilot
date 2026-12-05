@@ -3,8 +3,8 @@ const c = useDevice();
 c.useMonitor();
 const m = computed(() => c.state.value.monitor);
 const live = computed(() => c.ready.value && m.value?.live === true);
-const cpu = computed(() => c.history.value.map((h) => h.cpu));
-const mem = computed(() => c.history.value.map((h) => h.mem));
+const cpu = computed(() => c.samples.value.map((h) => h.cpu));
+const mem = computed(() => c.samples.value.map((h) => h.mem));
 const cap = computed(() => c.cap('monitor.live'));
 
 function bytes(n?: number) {

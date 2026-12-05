@@ -1,4 +1,5 @@
 // Ports implemented by infrastructure adapters. Use cases depend only on these.
+import type { ActivityItem } from './activity';
 
 export type Architecture = 'arm64' | 'x86_64';
 
@@ -80,6 +81,18 @@ export interface DeviceSummary {
   createdAt: string;
 }
 
+export interface CommandAuditRow {
+  commandId: string;
+  deviceId: string;
+  controllerId: string;
+  type: string;
+  risk: 'low' | 'moderate' | 'high' | 'sensitive';
+  status: string;
+  createdAt: Date;
+  completedAt: Date | null;
+  errorCode: string | null;
+}
+
 export interface SecurityEvent {
   userId: string | null;
   deviceId: string | null;
@@ -133,6 +146,10 @@ export interface Store {
   /** Fixed-window counter. Returns false when the limit for `key` is exceeded. */
   consumeRateLimit(key: string, limit: number, windowMs: number, now: Date): Promise<boolean>;
   recordSecurityEvent(e: SecurityEvent): Promise<void>;
+
+  /** Idempotent on commandId: a repeated report of the same command is ignored. */
+  recordCommandAudit(row: CommandAuditRow): Promise<void>;
+  listCommandAudit(deviceId: string, limit: number): Promise<ActivityItem[]>;
 }
 
 export interface RealtimeTokenIssuer {

@@ -1,4 +1,5 @@
 import { AuthClient, type Session } from '~/utils/authClient';
+import { clearUserData } from '~/utils/localData';
 
 let client: AuthClient | null = null;
 const session = ref<Session | null>(null);
@@ -27,6 +28,7 @@ export function useAuth() {
     async signOut() {
       await c.signOut();
       session.value = null;
+      clearUserData();
     },
   };
 }

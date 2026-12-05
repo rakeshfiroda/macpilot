@@ -1,5 +1,28 @@
 <script setup lang="ts">
+import { MAX_FAVORITE_APPS } from '~/utils/prefs';
+
 const c = useDevice();
+const { prefs, update } = usePrefs(String(useRoute().params.id));
+const favIds = computed(() => new Set(prefs.value.favoriteApps.map((a) => a.bundleId)));
+const favNote = ref<string | null>(null);
+function toggleFavorite(app: { bundleId: string; name: string }) {
+  favNote.value = null;
+  if (favIds.value.has(app.bundleId)) {
+    update((p) => ({
+      ...p,
+      favoriteApps: p.favoriteApps.filter((a) => a.bundleId !== app.bundleId),
+    }));
+    return;
+  }
+  if (prefs.value.favoriteApps.length >= MAX_FAVORITE_APPS) {
+    favNote.value = `You can pin up to ${MAX_FAVORITE_APPS} apps. Remove one first.`;
+    return;
+  }
+  update((p) => ({
+    ...p,
+    favoriteApps: [...p.favoriteApps, { bundleId: app.bundleId, name: app.name }],
+  }));
+}
 const query = ref('');
 const running = computed(() => c.state.value.apps?.running ?? []);
 const runningIds = computed(() => new Set(running.value.map((a) => a.bundleId)));
@@ -73,6 +96,7 @@ watch(lastError, (e) => e && (message.value = null));
 
     <Transition name="mp-fade">
       <UiNotice v-if="lastError" tone="danger">{{ lastError }}</UiNotice>
+      <UiNotice v-else-if="favNote" tone="info">{{ favNote }}</UiNotice>
       <UiNotice v-else-if="message" tone="success">{{ message }}</UiNotice>
     </Transition>
 
@@ -104,6 +128,19 @@ watch(lastError, (e) => e && (message.value = null));
                   a.active ? 'In front' : 'Running'
                 }}</span>
               </span>
+            </button>
+            <button
+              class="mp-press flex size-11 shrink-0 items-center justify-center rounded-full"
+              :class="favIds.has(a.bundleId) ? 'text-warning' : 'text-text-3'"
+              :aria-pressed="favIds.has(a.bundleId)"
+              :aria-label="
+                favIds.has(a.bundleId)
+                  ? `Remove ${a.name} from favorites`
+                  : `Add ${a.name} to favorites`
+              "
+              @click="toggleFavorite(a)"
+            >
+              <MpIcon :name="favIds.has(a.bundleId) ? 'star-solid' : 'star'" size="size-5" />
             </button>
             <span
               v-if="c.pending[`app.${a.bundleId}`]"
@@ -151,20 +188,35 @@ watch(lastError, (e) => e && (message.value = null));
           :key="a.bundleId"
           class="border-b border-border/60 last:border-0"
         >
-          <button
-            class="mp-press flex w-full items-center gap-3 px-3 py-2 text-left disabled:opacity-50"
-            :disabled="!launchCap.enabled || c.pending[`app.${a.bundleId}`]"
-            :aria-label="`Open ${a.name}`"
-            @click="open(a)"
-          >
-            <MpAppIcon :bundle-id="a.bundleId" :name="a.name" />
-            <span class="min-w-0 flex-1 truncate text-[16px]">{{ a.name }}</span>
-            <span
-              v-if="c.pending[`app.${a.bundleId}`]"
-              class="size-4 animate-spin rounded-full border-2 border-text-2 border-t-transparent"
-            />
-            <span v-else class="text-[14px] text-accent">Open</span>
-          </button>
+          <div class="flex items-center gap-1 pr-1">
+            <button
+              class="mp-press flex min-w-0 flex-1 items-center gap-3 px-3 py-2 text-left disabled:opacity-50"
+              :disabled="!launchCap.enabled || c.pending[`app.${a.bundleId}`]"
+              :aria-label="`Open ${a.name}`"
+              @click="open(a)"
+            >
+              <MpAppIcon :bundle-id="a.bundleId" :name="a.name" />
+              <span class="min-w-0 flex-1 truncate text-[16px]">{{ a.name }}</span>
+              <span
+                v-if="c.pending[`app.${a.bundleId}`]"
+                class="size-4 animate-spin rounded-full border-2 border-text-2 border-t-transparent"
+              />
+              <span v-else class="text-[14px] text-accent">Open</span>
+            </button>
+            <button
+              class="mp-press flex size-11 shrink-0 items-center justify-center rounded-full"
+              :class="favIds.has(a.bundleId) ? 'text-warning' : 'text-text-3'"
+              :aria-pressed="favIds.has(a.bundleId)"
+              :aria-label="
+                favIds.has(a.bundleId)
+                  ? `Remove ${a.name} from favorites`
+                  : `Add ${a.name} to favorites`
+              "
+              @click="toggleFavorite(a)"
+            >
+              <MpIcon :name="favIds.has(a.bundleId) ? 'star-solid' : 'star'" size="size-5" />
+            </button>
+          </div>
         </li>
       </ul>
       <p v-else-if="c.installed.value" class="px-1 text-[14px] text-text-3">No matching apps.</p>

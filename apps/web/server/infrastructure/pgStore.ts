@@ -2,6 +2,7 @@ import postgres from 'postgres';
 import type {
   ClaimInput,
   ClaimOutcome,
+  CommandAuditRow,
   ControllerAuth,
   DeviceAuth,
   DeviceSummary,
@@ -11,6 +12,7 @@ import type {
   SecurityEvent,
   Store,
 } from '../application/ports';
+import type { ActivityItem } from '../application/activity';
 
 type Sql = postgres.Sql;
 
@@ -300,6 +302,48 @@ export class PgStore implements Store {
     await this.sql`
       insert into public.security_events (user_id, device_id, event_type, severity, sanitized_metadata)
       values (${e.userId}, ${e.deviceId}, ${e.eventType}, ${e.severity}, ${this.sql.json(e.metadata ?? {})})`;
+  }
+
+  async recordCommandAudit(r: CommandAuditRow) {
+    const meta = r.errorCode ? { errorCode: r.errorCode.slice(0, 64) } : {};
+    await this.sql`
+      insert into public.command_audit
+        (command_id, device_id, controller_id, command_type, risk_level, status, created_at, completed_at, sanitized_metadata)
+      values (${r.commandId}, ${r.deviceId}, ${r.controllerId}, ${r.type}, ${r.risk}, ${r.status},
+              ${r.createdAt}, ${r.completedAt}, ${this.sql.json(meta)})
+      on conflict (command_id) do nothing`;
+  }
+
+  async listCommandAudit(deviceId: string, limit: number): Promise<ActivityItem[]> {
+    const rows = await this.sql<
+      {
+        command_id: string;
+        command_type: string;
+        status: string;
+        risk_level: string;
+        created_at: Date;
+        completed_at: Date | null;
+        sanitized_metadata: { errorCode?: string };
+        controller_name: string | null;
+      }[]
+    >`
+      select a.command_id, a.command_type, a.status, a.risk_level, a.created_at, a.completed_at,
+             a.sanitized_metadata, c.name as controller_name
+        from public.command_audit a
+        left join public.controllers c on c.id = a.controller_id
+       where a.device_id = ${deviceId}
+       order by a.created_at desc
+       limit ${limit}`;
+    return rows.map((r) => ({
+      commandId: r.command_id,
+      type: r.command_type,
+      status: r.status,
+      risk: r.risk_level,
+      createdAt: r.created_at.toISOString(),
+      completedAt: r.completed_at?.toISOString() ?? null,
+      errorCode: r.sanitized_metadata?.errorCode ?? null,
+      controllerName: r.controller_name,
+    }));
   }
 
   async end() {

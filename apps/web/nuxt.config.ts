@@ -1,5 +1,8 @@
 import tailwindcss from '@tailwindcss/vite';
 
+// Applies the saved appearance before first paint (see app/composables/useAppearance.ts).
+const APPEARANCE_BOOT = `try{var a=localStorage.getItem('mp:appearance');if(a!=='light'&&a!=='system')a='dark';var d=document.documentElement;d.classList.toggle('dark',a==='dark');d.classList.toggle('light',a==='light');if(a!=='system'){var c=a==='dark'?'#0b0b0f':'#f2f2f7';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=c})}}catch(e){document.documentElement.classList.add('dark')}`;
+
 // Security headers (incl. CSP) are set by server/middleware/security-headers.ts.
 
 export default defineNuxtConfig({
@@ -24,16 +27,19 @@ export default defineNuxtConfig({
   },
   app: {
     head: {
-      htmlAttrs: { lang: 'en', class: 'dark' },
+      htmlAttrs: { lang: 'en' },
       title: 'MacPilot',
       meta: [
         { name: 'viewport', content: 'width=device-width, initial-scale=1, viewport-fit=cover' },
-        { name: 'theme-color', content: '#0b0b0f' },
+        { name: 'theme-color', content: '#0b0b0f', media: '(prefers-color-scheme: dark)' },
+        { name: 'theme-color', content: '#f2f2f7', media: '(prefers-color-scheme: light)' },
+        { name: 'color-scheme', content: 'dark light' },
         { name: 'apple-mobile-web-app-capable', content: 'yes' },
         { name: 'mobile-web-app-capable', content: 'yes' },
         { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
         { name: 'apple-mobile-web-app-title', content: 'MacPilot' },
       ],
+      script: [{ innerHTML: APPEARANCE_BOOT, tagPosition: 'bodyClose' }],
       link: [
         { rel: 'manifest', href: '/manifest.webmanifest' },
         { rel: 'icon', href: '/icon.svg', type: 'image/svg+xml' },

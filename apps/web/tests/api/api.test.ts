@@ -245,8 +245,78 @@ describe('HTTP API (built server)', () => {
       'subscribe',
     ]);
 
+    // Activity log: audited command types are stored as metadata; others are acknowledged only.
+    const activityPath = `/api/v1/devices/${deviceId}/activity`;
+    const report = (r: Record<string, unknown>, signed = true) =>
+      call('POST', activityPath, {
+        token,
+        body: { ...tokenBody, sentAt: Date.now() - 1000, status: 'succeeded', ...r },
+        signer: signed ? { key: phone.privateKey } : undefined,
+      });
+    const lockId = crypto.randomUUID();
+    expect((await report({ commandId: lockId, type: 'system.lock' })).json).toEqual({
+      recorded: true,
+    });
+    expect((await report({ commandId: lockId, type: 'system.lock' })).json).toEqual({
+      recorded: true,
+    }); // idempotent
+    expect(
+      (await report({ commandId: crypto.randomUUID(), type: 'audio.output.setVolume' })).json,
+    ).toEqual({ recorded: false });
+    const quitId = crypto.randomUUID();
+    await report({
+      commandId: quitId,
+      type: 'apps.quit',
+      status: 'failed',
+      errorCode: 'APP_NOT_RUNNING',
+      sentAt: Date.now(),
+    });
+    expect(
+      (await report({ commandId: crypto.randomUUID(), type: 'system.format' })).json.error.code,
+    ).toBe('INVALID_REQUEST');
+    expect(
+      (
+        await report({
+          commandId: crypto.randomUUID(),
+          type: 'system.lock',
+          sentAt: Date.now() - 2 * 86_400_000,
+        })
+      ).json.error.code,
+    ).toBe('INVALID_REQUEST');
+    expect(
+      (await report({ commandId: crypto.randomUUID(), type: 'system.lock' }, false)).json.error
+        .code,
+    ).toBe('BAD_SIGNATURE');
+    const acts = await call('GET', activityPath, { token });
+    expect(acts.status).toBe(200);
+    expect(acts.json.items.map((i: any) => [i.type, i.status, i.errorCode])).toEqual([
+      ['apps.quit', 'failed', 'APP_NOT_RUNNING'],
+      ['system.lock', 'succeeded', null],
+    ]);
+    expect(acts.json.items[0]).toMatchObject({ risk: 'moderate', controllerName: 'Test iPhone' });
+    const rows =
+      await sql`select sanitized_metadata from public.command_audit where command_id = ${lockId}`;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.sanitized_metadata).toEqual({});
+
     // Another user cannot use this controller even with its key.
     const mallory = await jwtFor(await newUser(sql));
+    expect((await call('GET', activityPath, { token: mallory })).json.error.code).toBe('NOT_FOUND');
+    expect(
+      (
+        await call('POST', activityPath, {
+          token: mallory,
+          body: {
+            ...tokenBody,
+            commandId: crypto.randomUUID(),
+            type: 'system.lock',
+            status: 'succeeded',
+            sentAt: Date.now(),
+          },
+          signer: { key: phone.privateKey },
+        })
+      ).json.error.code,
+    ).toBe('FORBIDDEN');
     expect(
       (
         await call('POST', '/api/v1/realtime/token', {
