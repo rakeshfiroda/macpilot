@@ -99,6 +99,17 @@ phone, and controls that waited for the Mac before reacting.
 | Tabs cross-fade without the old wait; sub-pages push/pop; tab icon pop; segmented thumb slides; switches stretch; tile icons/labels cross-fade; numbers glide; live charts scroll; notices slide open/closed; sheet swipe hands its speed to a spring; artwork flies between mini player and player; theme change cross-fades | ✅ typecheck, e2e (every tab renders, no overflow). ⏳ device feel |
 | Mic mute: Mic tile in the Control tab's Mac section and a "Mute Mic" favorite (added once to existing layouts), sharing state with the Microphone card | ✅ unit (favorite, prefs), e2e (disabled while offline). ⏳ device test |
 
+## Phase 5 part 1: scenes, schedules, clipboard (2026-12-05; ADR 0004)
+| Feature | Status |
+|---|---|
+| Contracts: `automation.*`, `clipboard.write/read`, `system.openURL`, state `automation` | ✅ generated, protocol tests |
+| Scenes on the Mac: store, step allowlist, sleep last, confirmation for high risk, runner with wait/continue-on-error/cancel, at most 2 runs | ✅ Swift unit tests in CI (see CI run). ⏳ device |
+| Schedules: time of day (days or one date, DST-safe), battery below, charger, app opened/quit, wake; conditions; missed → skip or run on wake; cooldown; loop guard; Mac approval for sleep schedules | ✅ Swift unit tests in CI. ⏳ device |
+| Mac Settings: Automations tab (approve, on/off, recent runs) and Clipboard tab; menu shows schedules waiting for approval | ✅ builds in CI. ⏳ device |
+| Clipboard: send text / open a link on the Mac; read the Mac's clipboard (off by default, refuses password-manager items, reply sealed to the phone) | ✅ unit tests (TS and Swift, shared fixture). ⏳ device |
+| Phone: Scenes and Clipboard widgets, Automations page, scene editor (templates, drag reorder, step settings), schedule editor | ✅ unit, e2e (renders offline, no overflow). ⏳ device |
+| Not in part 1: notifications (web push), developer actions | ⏳ part 2 |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.
@@ -113,11 +124,13 @@ phone, and controls that waited for the Mac before reacting.
   The system is **not** end-to-end encrypted.
 
 - Lock Screen and Brightness post the same key events as the keyboard (no public API on Apple Silicon); they need the Accessibility permission, which the user grants on the Mac.
+- Scenes and schedules are stored on the Mac, not in Supabase (ADR 0004). Editing needs the Mac online; a sleeping Mac runs nothing until it wakes.
 - MacPilot cannot wake a sleeping Mac. Remote Access Mode only prevents idle sleep; closing the lid still sleeps the Mac.
 
 - YouTube Music is driven through its own page (clicks and the search box), not an API. If YouTube changes the page, the extension reports `incompatible` and the selectors in `apps/extension/lib/ytm/selectors.ts` need an update.
 - Chrome may block playback that does not follow a click on the Mac (autoplay policy). MacPilot reports `AUTOPLAY_BLOCKED` instead of claiming playback started.
 
 ## Manual verification still required
+- Phase 5 part 1 on the user's Mac and iPhone: run a scene, a time schedule, a battery or app trigger, Mac approval of a sleep schedule, clipboard send and read.
 - Phase 3 controls beyond search and play (confirmed): transport, seek, repeat, queue, Chrome tabs.
 - Phase 4 on the user's iPhone: install to Home Screen, launch without a connection, update prompt after a deploy, Customize, favorites, Settings, command history, light appearance.
