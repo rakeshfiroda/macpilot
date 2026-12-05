@@ -70,3 +70,39 @@ export function mediaSetup(state: DeviceState): MediaSetup {
 }
 
 export const REPEAT_NEXT = { off: 'all', all: 'one', one: 'off' } as const;
+
+export interface SetupStep {
+  label: string;
+  done: boolean;
+}
+
+/** The Music setup checklist: what is working on the Mac and the one step that is missing. */
+export function setupSteps(setup: MediaSetup): SetupStep[] {
+  const order = ['update', 'chrome', 'extension', 'player'] as const;
+  const at =
+    setup.kind === 'ready'
+      ? order.length
+      : setup.kind === 'signed_out' || setup.kind === 'incompatible'
+        ? 3
+        : order.indexOf(setup.kind as (typeof order)[number]);
+  const labels = [
+    at === 0 ? 'Update MacPilot on the Mac' : 'MacPilot is up to date',
+    at <= 1 ? 'Open Chrome' : 'Chrome is open',
+    at <= 2 ? 'Turn on the Chrome extension' : 'Extension connected',
+    setup.kind === 'signed_out'
+      ? 'Sign in to YouTube Music'
+      : setup.kind === 'incompatible'
+        ? 'Update MacPilot for this YouTube Music'
+        : at <= 3
+          ? 'Open YouTube Music'
+          : 'YouTube Music is open',
+  ];
+  return labels.map((label, i) => ({ label, done: i < at }));
+}
+
+/** Recent searches kept on this phone: newest first, no duplicates, at most 10. */
+export function addRecent(list: readonly string[], q: string, max = 10): string[] {
+  const t = q.trim().slice(0, 200);
+  if (!t) return [...list];
+  return [t, ...list.filter((x) => x.toLowerCase() !== t.toLowerCase())].slice(0, max);
+}

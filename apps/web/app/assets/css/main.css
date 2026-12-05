@@ -9,7 +9,8 @@
   --color-border: #2a2a33;
   --color-text: #f4f4f6;
   --color-text-2: #a1a1ad;
-  --color-text-3: #6e6e7a;
+  --color-text-3: #8e8e99;
+  --color-music-tint: #1a1420;
   --color-accent: #0a84ff;
   --color-success: #30d158;
   --color-warning: #ffd60a;
@@ -41,7 +42,8 @@ html.light {
   --color-border: #d8d8e0;
   --color-text: #111114;
   --color-text-2: #55555f;
-  --color-text-3: #8a8a95;
+  --color-text-3: #6c6c76;
+  --color-music-tint: #ece6f2;
   --color-scrim: rgb(0 0 0 / 0.3);
   --color-accent: #007aff;
   --color-success: #248a3d;
@@ -57,7 +59,8 @@ html.light {
     --color-border: #d8d8e0;
     --color-text: #111114;
     --color-text-2: #55555f;
-    --color-text-3: #8a8a95;
+    --color-text-3: #6c6c76;
+    --color-music-tint: #ece6f2;
     --color-scrim: rgb(0 0 0 / 0.3);
     --color-accent: #007aff;
     --color-success: #248a3d;
@@ -172,6 +175,15 @@ body {
   to {
     transform: scaleY(1);
   }
+}
+
+/* Tappable list rows: a quick highlight on press (no movement inside lists). */
+.mp-press-row {
+  transition: background-color 120ms var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.mp-press-row:active {
+  background-color: var(--color-surface-2);
 }
 
 /* Pending ring: the control already shows the requested value; the ring says the Mac has not

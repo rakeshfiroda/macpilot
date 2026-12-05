@@ -4,6 +4,7 @@ import { FAVORITE_ACTION_IDS, type FavoriteActionId } from '~/utils/prefs';
 import { FAVORITE_ACTION_NAMES, favoriteAction } from '~/utils/favorites';
 
 const c = useDevice();
+const m = useMusic();
 const route = useRoute();
 const deviceId = String(route.params.id);
 const { prefs, update } = usePrefs(deviceId);
@@ -11,6 +12,18 @@ const { prefs, update } = usePrefs(deviceId);
 const actions = computed(() =>
   prefs.value.favoriteActions.map((id) => {
     const info = favoriteAction(id, c.state.value);
+    if (id === 'playPause')
+      Object.assign(info, {
+        label: m.playing.value ? 'Pause' : 'Play',
+        icon: m.playing.value ? 'pause-solid' : 'play',
+      });
+    if (id === 'mute' && c.intents['output.mute'] !== undefined) {
+      const muted = c.intents['output.mute'] === true;
+      Object.assign(info, {
+        label: muted ? 'Unmute' : 'Mute',
+        icon: muted ? 'speaker' : 'speaker-off',
+      });
+    }
     return { id, ...info, cap: c.cap(info.capability) };
   }),
 );
@@ -41,18 +54,41 @@ async function run(id: FavoriteActionId) {
       case 'displayOff':
         return c.act(k, 'display.sleep', {});
       case 'playPause':
-        return c.act(k, s.media?.session?.playing ? 'media.pause' : 'media.play', {});
+        // Same key as the player, so every play button shows the same requested state.
+        return m.toggle();
       case 'next':
         return c.act(k, 'media.next', {});
       case 'awake1h':
         return c.act(k, 'system.keepAwake', { enabled: true, durationMinutes: 60 });
-      case 'mute':
-        return c.act(k, s.audio?.output?.muted ? 'audio.output.unmute' : 'audio.output.mute', {});
+      case 'mute': {
+        const muted = (c.intents['output.mute'] as boolean | undefined) ?? s.audio?.output?.muted;
+        return c.actIntent(
+          'output.mute',
+          !muted,
+          muted ? 'audio.output.unmute' : 'audio.output.mute',
+          {},
+        );
+      }
       case 'youtube':
         return c.act(k, 'media.openPlayer', {});
     }
   })();
-  if (o.status === 'succeeded') flash(k);
+  if (o?.status === 'succeeded') flash(k);
+}
+/** Pending/on for a tile, read from the shared keys where a favorite shares one. */
+function tileState(id: FavoriteActionId) {
+  if (id === 'playPause') return { pending: m.togglePending.value, on: m.playing.value === true };
+  if (id === 'mute') {
+    const muted =
+      (c.intents['output.mute'] as boolean | undefined) ?? c.state.value.audio?.output?.muted;
+    return { pending: c.pending['output.mute'] === true, on: muted === true };
+  }
+  if (id === 'awake1h')
+    return {
+      pending: c.pending[`fav.${id}`] === true,
+      on: c.state.value.power?.keepAwake?.enabled === true,
+    };
+  return { pending: c.pending[`fav.${id}`] === true, on: false };
 }
 async function openApp(app: { bundleId: string; name: string }) {
   const k = `fav.app.${app.bundleId}`;
@@ -62,7 +98,10 @@ async function openApp(app: { bundleId: string; name: string }) {
 }
 
 const error = computed(
-  () => Object.entries(c.errors).find(([k, v]) => k.startsWith('fav.') && v)?.[1] ?? null,
+  () =>
+    Object.entries(c.errors).find(
+      ([k, v]) => (k.startsWith('fav.') || k === 'output.mute') && v,
+    )?.[1] ?? null,
 );
 
 const editing = ref(false);
@@ -80,9 +119,9 @@ function removeApp(bundleId: string) {
 </script>
 
 <template>
-  <UiCard>
-    <div class="mb-3 flex items-center justify-between">
-      <h2 class="text-[17px] font-semibold">Favorites</h2>
+  <section aria-label="Favorites">
+    <div class="mb-2 flex items-center justify-between px-1">
+      <h2 class="text-[13px] font-semibold tracking-[0.05em] text-text-2 uppercase">Favorites</h2>
       <button
         class="mp-press -mr-2 min-h-11 rounded-full px-3 text-[15px] text-accent"
         @click="editing = true"
@@ -91,42 +130,44 @@ function removeApp(bundleId: string) {
       </button>
     </div>
 
-    <p v-if="!actions.length && !prefs.favoriteApps.length" class="text-[14px] text-text-2">
+    <p
+      v-if="!actions.length && !prefs.favoriteApps.length"
+      class="rounded-[18px] bg-surface p-4 text-[14px] text-text-2"
+    >
       Pin the actions you use most. Tap Edit, or star apps in the Apps tab.
     </p>
 
-    <ul v-if="actions.length" class="grid grid-cols-4 gap-2">
+    <ul v-if="actions.length" class="grid grid-cols-2 gap-3">
       <li v-for="a in actions" :key="a.id">
-        <button
-          class="mp-press flex min-h-[4.75rem] w-full flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface-2 px-1 text-[12px] leading-tight font-medium disabled:opacity-40"
-          :disabled="!a.cap.enabled || c.pending[`fav.${a.id}`]"
-          :aria-label="a.cap.note ? `${a.label} (${a.cap.note})` : a.label"
-          @click="run(a.id)"
+        <MpTile
+          :title="a.label"
+          :subtitle="done[`fav.${a.id}`] ? 'Done' : null"
+          :on="tileState(a.id).on"
+          :pending="tileState(a.id).pending"
+          :disabled="!a.cap.enabled"
+          :note="a.cap.note"
+          :label="a.cap.note ? `${a.label} (${a.cap.note})` : a.label"
+          @press="run(a.id)"
         >
-          <span class="relative flex size-6 items-center justify-center">
+          <template #icon>
             <Transition name="mp-fade" mode="out-in">
-              <span
-                v-if="c.pending[`fav.${a.id}`]"
-                key="p"
-                class="size-5 animate-spin rounded-full border-2 border-text-3 border-t-transparent"
-                aria-hidden="true"
-              />
               <MpIcon
-                v-else-if="done[`fav.${a.id}`]"
+                v-if="done[`fav.${a.id}`]"
                 key="d"
                 name="check"
-                class="text-success"
-                size="size-6"
+                :class="tileState(a.id).on ? '' : 'text-success'"
               />
-              <MpIcon v-else key="i" :name="a.icon" size="size-6" />
+              <MpIcon v-else :key="a.icon" :name="a.icon" />
             </Transition>
-          </span>
-          <span class="line-clamp-2 text-center">{{ a.label }}</span>
-        </button>
+          </template>
+        </MpTile>
       </li>
     </ul>
 
-    <ul v-if="prefs.favoriteApps.length" class="mt-3 grid grid-cols-4 gap-2">
+    <ul
+      v-if="prefs.favoriteApps.length"
+      class="mt-3 grid grid-cols-4 gap-2 rounded-[18px] bg-surface p-2"
+    >
       <li v-for="app in prefs.favoriteApps" :key="app.bundleId">
         <button
           class="mp-press flex w-full flex-col items-center gap-1 rounded-2xl p-1 text-[12px] leading-tight disabled:opacity-40"
@@ -198,5 +239,5 @@ function removeApp(bundleId: string) {
       <p class="mt-4 text-[14px] text-text-3">Add apps with the star in the Apps tab.</p>
       <UiButton class="mt-4" variant="secondary" @click="editing = false">Done</UiButton>
     </MpSheet>
-  </UiCard>
+  </section>
 </template>

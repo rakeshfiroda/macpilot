@@ -65,6 +65,9 @@ const tileError = computed(
       Your Mac is asleep. Wake it on the Mac itself; MacPilot can't wake a sleeping Mac.
     </UiNotice>
     <section aria-label="Mac actions">
+      <h2 class="mb-2 px-1 text-[13px] font-semibold tracking-[0.05em] text-text-2 uppercase">
+        Mac
+      </h2>
       <div class="grid grid-cols-2 gap-3">
         <MpTile
           title="Remote Access"
@@ -120,19 +123,17 @@ const tileError = computed(
       Lock Screen needs permission. On the Mac, open the MacPilot menu and choose “Allow…”, or go to
       System Settings › Privacy &amp; Security › Accessibility.
     </UiNotice>
-    <MpSheet
+    <MpConfirmSheet
       :open="confirmSleep"
       title="Put your Mac to sleep?"
-      description="Your Mac goes offline and stops responding to this phone. You'll need to wake it on the Mac itself."
+      message="Your Mac goes offline and stops responding to this phone. You'll need to wake it on the Mac itself."
+      confirm-label="Sleep now"
+      icon="moon"
+      destructive
+      :busy="c.pending.sleep"
+      @confirm="sleep"
       @close="confirmSleep = false"
-    >
-      <div class="flex flex-col gap-2">
-        <UiButton variant="danger" :loading="c.pending.sleep" data-autofocus @click="sleep"
-          >Sleep Mac</UiButton
-        >
-        <UiButton variant="secondary" @click="confirmSleep = false">Cancel</UiButton>
-      </div>
-    </MpSheet>
+    />
 
     <MpSheet
       :open="awakeSheet"

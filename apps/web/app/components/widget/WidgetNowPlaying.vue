@@ -1,46 +1,12 @@
 <script setup lang="ts">
-/** Compact player: what's playing on the Mac, play/pause and next. Opens the Media tab. */
-import { livePosition, mediaSetup } from '~/utils/media';
-
+/** Control card for the Mac's music: what's playing, progress and transport. Opens the player. */
 const c = useDevice();
-const route = useRoute();
-const session = computed(() => c.state.value.media?.session);
-const setup = computed(() => mediaSetup(c.state.value));
-const control = computed(() => c.cap('media.control'));
-const hasTrack = computed(() => setup.value.kind === 'ready' && !!session.value?.title);
-const canControl = computed(() => control.value.enabled && hasTrack.value);
-const playing = computed(
-  () =>
-    c.ready.value &&
-    ((c.intents['media.toggle'] as boolean | undefined) ?? session.value?.playing === true),
-);
-const mediaPath = computed(() => `/devices/${route.params.id}/media`);
-
-const now = ref(Date.now());
-let tick: ReturnType<typeof setInterval> | null = null;
-watch(
-  playing,
-  (p) => {
-    if (p && !tick) tick = setInterval(() => (now.value = Date.now()), 1000);
-    else if (!p && tick) {
-      clearInterval(tick);
-      tick = null;
-    }
-  },
-  { immediate: true },
-);
-onBeforeUnmount(() => tick && clearInterval(tick));
-const progress = computed(() => {
-  const d = session.value?.durationSeconds;
-  const p = livePosition(session.value, now.value);
-  return d && p != null ? Math.min(1, p / d) : 0;
-});
-
+const m = useMusic();
 const subtitle = computed(() => {
-  if (hasTrack.value)
-    return [session.value?.artist, session.value?.album].filter(Boolean).join(' · ');
-  if (!c.ready.value) return 'Available when your Mac is connected';
-  switch (setup.value.kind) {
+  if (m.starting.value) return 'Waiting for your Mac';
+  if (m.hasTrack.value) return m.session.value?.artist ?? '';
+  if (!c.ready.value) return 'Your Mac is not connected';
+  switch (m.setup.value.kind) {
     case 'chrome':
       return 'Open Chrome on the Mac to use YouTube Music';
     case 'extension':
@@ -50,75 +16,94 @@ const subtitle = computed(() => {
     case 'incompatible':
       return 'YouTube Music needs a MacPilot update';
     default:
-      return 'Search for a song in Media';
+      return 'Search for a song on the Music tab';
   }
 });
 const error = computed(() => c.errors['media.toggle'] ?? c.errors['media.next'] ?? null);
-function toggle() {
-  if (c.pending['media.toggle']) return;
-  const want = !playing.value;
-  void c.actIntent('media.toggle', want, want ? 'media.play' : 'media.pause', {});
-}
 </script>
 
 <template>
-  <UiCard class="relative overflow-hidden">
-    <div class="flex items-center gap-3">
-      <NuxtLink :to="mediaPath" class="mp-press flex min-w-0 flex-1 items-center gap-3">
-        <MpArtwork
-          :src="hasTrack ? session?.artworkUrl : null"
-          size="size-14"
-          rounded="rounded-xl"
+  <section
+    class="flex flex-col gap-3 rounded-[20px] bg-music-tint p-3.5 shadow-[inset_0_0_0_1px_rgb(255_255_255/0.06)]"
+    aria-label="Now playing"
+  >
+    <button
+      class="mp-press flex min-w-0 items-center gap-3 text-left"
+      :aria-label="
+        m.hasTrack.value ? `Now playing: ${m.session.value?.title}. Open player` : 'Open player'
+      "
+      @click="
+        m.isReady.value
+          ? (m.playerOpen.value = true)
+          : navigateTo(`/devices/${$route.params.id}/media`)
+      "
+    >
+      <MpArtwork
+        :src="m.hasTrack.value ? m.session.value?.artworkUrl : null"
+        size="size-14"
+        rounded="rounded-[10px]"
+      />
+      <span class="min-w-0 flex-1">
+        <span class="flex items-center gap-1.5 text-[12px] tracking-[0.05em] text-text-2 uppercase">
+          <span v-if="m.playing.value" class="flex h-3 items-end gap-px" aria-hidden="true">
+            <span
+              v-for="i in 3"
+              :key="i"
+              class="mp-eq w-[3px] rounded-full bg-accent"
+              :style="{ animationDelay: `${i * -0.3}s` }"
+            />
+          </span>
+          {{ m.starting.value ? 'Starting…' : 'Now playing' }}
+        </span>
+        <span class="block truncate text-[17px] font-semibold">
+          {{
+            m.starting.value?.title ??
+            (m.hasTrack.value ? m.session.value?.title : 'Nothing playing')
+          }}
+        </span>
+        <span class="block truncate text-[14px] text-text-2">{{ subtitle }}</span>
+      </span>
+    </button>
+    <template v-if="m.hasTrack.value">
+      <span class="block h-1 overflow-hidden rounded-full bg-text/15" aria-hidden="true">
+        <span
+          class="block h-full origin-left bg-text transition-transform duration-300 ease-linear"
+          :style="{ transform: `scaleX(${m.progress.value})` }"
         />
-        <div class="min-w-0">
-          <p class="flex items-center gap-1.5 text-[13px] font-medium text-text-3">
-            <span v-if="playing" class="flex h-3 w-3 items-end gap-px" aria-hidden="true">
-              <span
-                v-for="i in 3"
-                :key="i"
-                class="mp-eq w-[3px] rounded-full bg-accent"
-                :style="{ animationDelay: `${i * -0.3}s` }"
-              />
-            </span>
-            Now Playing
-          </p>
-          <p class="truncate text-[16px] font-semibold">
-            {{ hasTrack ? session?.title : 'Nothing playing' }}
-          </p>
-          <p class="truncate text-[14px] text-text-2">{{ subtitle }}</p>
-        </div>
-      </NuxtLink>
-      <div class="flex shrink-0 items-center">
+      </span>
+      <div class="flex items-center justify-around">
         <button
-          class="mp-press relative flex size-12 items-center justify-center rounded-full disabled:opacity-30"
-          :disabled="!canControl"
-          :aria-label="playing ? 'Pause' : 'Play'"
-          :aria-busy="c.pending['media.toggle'] || undefined"
-          @click="toggle"
+          class="mp-press flex size-12 items-center justify-center rounded-full disabled:opacity-30"
+          :disabled="!m.canControl.value"
+          aria-label="Previous song"
+          @click="m.previous"
         >
-          <span v-if="c.pending['media.toggle']" class="mp-ring inset-0.5" aria-hidden="true" />
-          <MpIcon :name="playing ? 'pause-solid' : 'play'" size="size-7" />
+          <MpIcon name="previous" size="size-7" />
         </button>
         <button
-          class="mp-press flex size-11 items-center justify-center rounded-full disabled:opacity-30"
-          :disabled="!canControl || c.pending['media.next']"
-          aria-label="Next song"
-          @click="c.act('media.next', 'media.next', {})"
+          class="mp-press relative flex size-[52px] items-center justify-center rounded-full bg-text text-music-tint disabled:opacity-30"
+          :disabled="!m.canControl.value"
+          :aria-label="m.playing.value ? 'Pause' : 'Play'"
+          :aria-busy="m.togglePending.value || undefined"
+          @click="m.toggle"
         >
-          <MpIcon name="next" size="size-6" />
+          <span v-if="m.togglePending.value" class="mp-ring -inset-1" aria-hidden="true" />
+          <MpIcon
+            :name="m.playing.value ? 'pause-solid' : 'play'"
+            size="size-6"
+            :class="m.playing.value ? '' : 'translate-x-px'"
+          />
+        </button>
+        <button
+          class="mp-press flex size-12 items-center justify-center rounded-full disabled:opacity-30"
+          :disabled="!m.canControl.value"
+          aria-label="Next song"
+          @click="m.next"
+        >
+          <MpIcon name="next" size="size-7" />
         </button>
       </div>
-    </div>
-    <p v-if="error" class="mt-2 text-[14px] text-danger" role="alert">{{ error }}</p>
-    <div
-      v-if="hasTrack"
-      class="absolute inset-x-0 bottom-0 h-[3px] bg-surface-2"
-      aria-hidden="true"
-    >
-      <div
-        class="h-full origin-left bg-text/70 transition-transform duration-1000 ease-linear"
-        :style="{ transform: `scaleX(${progress})` }"
-      />
-    </div>
-  </UiCard>
+    </template>
+    <p v-if="error" class="text-[13px] text-danger" role="alert">{{ error }}</p>
+  </section>
 </template>

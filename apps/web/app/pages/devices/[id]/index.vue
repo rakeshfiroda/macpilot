@@ -42,15 +42,25 @@ const shown = computed(() =>
       !(prefs.value.hideUnsupported && unsupported.value.has(w.id)),
   ),
 );
+const status = computed(() => statusLine(c));
+const deviceName = computed(() => c.state.value.device?.name ?? 'Mac');
 const wide = new Set<WidgetId>(['favorites', 'actions']);
 </script>
 
 <template>
-  <div>
+  <div class="flex flex-col gap-4">
+    <MpLargeTitle :title="deviceName" :subtitle="status.text" :tone="status.tone">
+      <button
+        class="mp-press inline-flex h-8 items-center rounded-full bg-surface-2 px-3 text-[14px] font-medium"
+        @click="customizing = true"
+      >
+        Customize
+      </button>
+    </MpLargeTitle>
     <TransitionGroup
       tag="div"
       name="mp-move"
-      class="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-start"
+      class="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:items-start"
     >
       <div v-for="w in shown" :key="w.id" :class="wide.has(w.id) ? 'md:col-span-2' : ''">
         <WidgetFavorites v-if="w.id === 'favorites'" />
@@ -65,14 +75,6 @@ const wide = new Set<WidgetId>(['favorites', 'actions']);
     <p v-if="!shown.length" class="py-10 text-center text-[15px] text-text-2">
       Every widget is hidden.
     </p>
-    <div class="mt-6 flex justify-center">
-      <button
-        class="mp-press inline-flex min-h-11 items-center gap-2 rounded-full bg-surface px-5 text-[15px] font-medium"
-        @click="customizing = true"
-      >
-        <MpIcon name="edit" size="size-4" /> Customize
-      </button>
-    </div>
     <MpCustomizeSheet
       :open="customizing"
       :device-id="deviceId"

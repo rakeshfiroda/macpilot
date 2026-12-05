@@ -22,32 +22,31 @@ defineEmits<{ press: [] }>();
 <template>
   <button
     type="button"
-    class="mp-press relative flex min-h-[5.5rem] w-full flex-col items-start justify-between gap-2 rounded-tile p-3.5 text-left disabled:cursor-not-allowed"
-    :class="[on ? 'bg-text text-bg' : 'bg-surface text-text', disabled ? 'opacity-45' : '']"
+    class="mp-press relative flex min-h-[78px] w-full flex-col items-start justify-between gap-2 rounded-[18px] px-3.5 py-3 text-left transition-colors duration-200 disabled:cursor-not-allowed"
+    :class="[
+      on
+        ? 'bg-accent text-on-accent'
+        : tone === 'danger'
+          ? 'bg-surface text-danger'
+          : 'bg-surface text-text',
+      disabled ? 'opacity-45' : '',
+    ]"
     :disabled="disabled || pending"
     :aria-pressed="on"
     :aria-busy="pending || undefined"
     :aria-label="label"
     @click="$emit('press')"
   >
-    <span
-      class="flex size-9 items-center justify-center rounded-full"
-      :class="on ? 'bg-bg/10' : tone === 'danger' ? 'bg-danger/15 text-danger' : 'bg-surface-2'"
-      aria-hidden="true"
-    >
-      <span
-        v-if="pending"
-        class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-      />
-      <slot v-else name="icon" />
+    <span class="flex size-6 items-center justify-center" aria-hidden="true">
+      <slot name="icon" />
     </span>
-    <span class="min-w-0 w-full">
-      <span class="block truncate text-[15px] font-semibold leading-tight">{{ title }}</span>
+    <span class="flex w-full min-w-0 items-baseline justify-between gap-2">
+      <span class="truncate text-[15px] leading-tight font-semibold">{{ title }}</span>
       <span
-        v-if="note || subtitle"
-        class="block truncate text-[13px] leading-tight"
-        :class="on ? 'opacity-70' : 'text-text-2'"
-        >{{ note ?? subtitle }}</span
+        v-if="pending || note || subtitle"
+        class="shrink truncate text-[12px] leading-tight"
+        :class="on ? 'opacity-80' : 'text-text-2'"
+        >{{ pending ? 'Sending…' : (note ?? subtitle) }}</span
       >
     </span>
   </button>

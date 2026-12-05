@@ -1,10 +1,10 @@
 /**
  * Small per-user, per-Mac records kept on this phone (last-known state, dashboard preferences,
- * command history). Never secrets, tokens or command payloads. All of it is removed on sign-out.
+ * command history, recent music searches). Never secrets, tokens or command payloads. All of it is removed on sign-out.
  */
 const PREFIX = 'mp:u:';
 
-export type LocalKind = 'state' | 'prefs' | 'history';
+export type LocalKind = 'state' | 'prefs' | 'history' | 'searches';
 
 export function localKey(userId: string, deviceId: string, kind: LocalKind): string {
   return `${PREFIX}${userId}:${deviceId}:${kind}`;

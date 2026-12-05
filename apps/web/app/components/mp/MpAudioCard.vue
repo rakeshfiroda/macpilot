@@ -15,7 +15,6 @@ const muteCap = computed(() => c.cap(`audio.${props.scope}.mute`));
 const selectCap = computed(() => c.cap(`audio.${props.scope}.select`));
 const devices = computed(() => audio.value?.devices ?? []);
 const picking = ref(false);
-const choosing = ref<string | null>(null);
 
 const selectKey = `${props.scope}.select`;
 
@@ -30,18 +29,6 @@ async function toggleMute() {
       ? 'audio.input.mute'
       : 'audio.input.unmute';
   await c.actIntent(muteKey, want, type, {});
-}
-
-async function choose(id: string) {
-  if (id === audio.value?.deviceId) return (picking.value = false);
-  choosing.value = id;
-  const o = await c.act(
-    selectKey,
-    isOut ? 'audio.output.selectDevice' : 'audio.input.selectDevice',
-    { deviceId: id },
-  );
-  choosing.value = null;
-  if (o.status === 'succeeded') picking.value = false;
 }
 
 const title = isOut ? 'Sound' : 'Microphone';
@@ -123,33 +110,6 @@ const unavailable = computed(() => {
       <p v-else-if="unavailable" class="mt-3 text-[14px] text-text-3">{{ unavailable }}</p>
     </Transition>
 
-    <MpSheet
-      :open="picking"
-      :title="isOut ? 'Sound output' : 'Microphone'"
-      description="Changes the Mac's default device."
-      @close="picking = false"
-    >
-      <ul class="-mx-1 flex max-h-[50dvh] flex-col gap-1 overflow-y-auto">
-        <li v-for="d in devices" :key="d.id">
-          <button
-            class="mp-press flex min-h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[16px] active:bg-surface-2"
-            :disabled="choosing !== null"
-            @click="choose(d.id)"
-          >
-            <span class="flex-1 truncate">{{ d.name }}</span>
-            <span
-              v-if="choosing === d.id"
-              class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-              aria-label="Switching"
-            />
-            <MpIcon v-else-if="d.id === audio?.deviceId" name="check" size="size-5 text-accent" />
-          </button>
-        </li>
-      </ul>
-      <p v-if="c.errors[selectKey]" class="mt-2 text-[14px] text-danger" role="alert">
-        {{ c.errors[selectKey] }}
-      </p>
-      <UiButton variant="secondary" class="mt-3" @click="picking = false">Done</UiButton>
-    </MpSheet>
+    <MpOutputPicker :open="picking" :scope="scope" @close="picking = false" />
   </UiCard>
 </template>

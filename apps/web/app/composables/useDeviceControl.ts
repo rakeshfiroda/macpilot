@@ -386,6 +386,8 @@ export function useDeviceControl(deviceId: string) {
     actIntent,
     intents,
     latency,
+    /** Ask the Mac for a fresh snapshot now (the "Try again" button). */
+    resume: () => session?.resume(),
     request,
     pending,
     errors,
