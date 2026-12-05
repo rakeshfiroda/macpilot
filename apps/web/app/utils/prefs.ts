@@ -30,8 +30,13 @@ export const FAVORITE_ACTION_IDS = [
   'next',
   'awake1h',
   'mute',
+  'micMute',
   'youtube',
 ] as const;
+/** Actions that existed before `knownActions` was stored (older saved layouts). */
+const LEGACY_ACTIONS = ['lock', 'displayOff', 'playPause', 'next', 'awake1h', 'mute', 'youtube'];
+/** New actions added once to layouts saved before they existed (the person can remove them). */
+const AUTO_ADD: readonly FavoriteActionId[] = ['micMute'];
 export type FavoriteActionId = (typeof FAVORITE_ACTION_IDS)[number];
 
 export interface FavoriteApp {
@@ -45,6 +50,8 @@ export interface DashboardPrefs {
   hideUnsupported: boolean;
   favoriteActions: FavoriteActionId[];
   favoriteApps: FavoriteApp[];
+  /** Action ids this layout has already been offered; lets new ones be added exactly once. */
+  knownActions?: string[];
 }
 
 export const MAX_FAVORITE_APPS = 8;
@@ -54,8 +61,9 @@ export function defaultPrefs(): DashboardPrefs {
   return {
     widgets: WIDGETS.map((id) => ({ id, visible: true })),
     hideUnsupported: true,
-    favoriteActions: ['lock', 'displayOff', 'playPause', 'awake1h'],
+    favoriteActions: ['lock', 'displayOff', 'playPause', 'micMute'],
     favoriteApps: [],
+    knownActions: [...FAVORITE_ACTION_IDS],
   };
 }
 
@@ -82,6 +90,10 @@ export function normalizePrefs(raw: unknown): DashboardPrefs {
         (FAVORITE_ACTION_IDS as readonly unknown[]).includes(a),
       )
     : d.favoriteActions;
+  const known = Array.isArray(r.knownActions)
+    ? (r.knownActions as unknown[]).filter((a): a is string => typeof a === 'string')
+    : LEGACY_ACTIONS;
+  for (const id of AUTO_ADD) if (!known.includes(id) && !actions.includes(id)) actions.push(id);
 
   const apps: FavoriteApp[] = [];
   if (Array.isArray(r.favoriteApps)) {
@@ -101,6 +113,7 @@ export function normalizePrefs(raw: unknown): DashboardPrefs {
     hideUnsupported: typeof r.hideUnsupported === 'boolean' ? r.hideUnsupported : true,
     favoriteActions: actions,
     favoriteApps: apps,
+    knownActions: [...FAVORITE_ACTION_IDS],
   };
 }
 

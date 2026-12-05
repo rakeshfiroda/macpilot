@@ -250,7 +250,7 @@ watch(lastError, (e) => e && (message.value = null));
         </ul>
         <p v-else-if="c.installed.value" class="px-1 text-[14px] text-text-3">No matching apps.</p>
         <button
-          class="mt-3 w-full text-center text-[14px] text-accent disabled:opacity-40"
+          class="mp-press-text mt-3 w-full text-center text-[14px] text-accent disabled:opacity-40"
           :disabled="c.loadingApps.value"
           @click="c.loadInstalled(true)"
         >

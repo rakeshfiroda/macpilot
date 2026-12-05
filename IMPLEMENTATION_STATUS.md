@@ -90,6 +90,15 @@ phone, and controls that waited for the Mac before reacting.
 | Start | Login: six code boxes over one real one-time-code input (paste/autofill, auto-submit), resend timer; My Macs: online state and last known battery / volume / Remote Access from this phone's cache; Pairing: real fingerprint in groups | ✅ e2e (code fill signs in, wrong code, resend disabled), unit (fingerprint groups) |
 | All tabs | No horizontal scrolling at the iPhone 15 width | ✅ e2e check on every tab |
 
+## Motion pass and volume fix (2026-12-05, after "slider jumps back")
+| Change | Status |
+|---|---|
+| Volume slider no longer jumps back: the value you set is held until the Mac confirms it (earlier commands finishing mid-drag can no longer release it; 3 s safety net; failures glide back with the error) | ✅ unit tests (HeldValue). ⏳ device test |
+| Slider on an interruptible spring (follows the finger 1:1, glides from where it is for taps, keys and the Mac's own volume keys), grows while held, rubber-bands past 0/100, level icon | ✅ unit tests (spring). ⏳ device feel |
+| Press feedback now shows on iPhone (iOS needs a touchstart listener for :active); text buttons dim, rows highlight | ✅ build. ⏳ device |
+| Tabs cross-fade without the old wait; sub-pages push/pop; tab icon pop; segmented thumb slides; switches stretch; tile icons/labels cross-fade; numbers glide; live charts scroll; notices slide open/closed; sheet swipe hands its speed to a spring; artwork flies between mini player and player; theme change cross-fades | ✅ typecheck, e2e (every tab renders, no overflow). ⏳ device feel |
+| Mic mute: Mic tile in the Control tab's Mac section and a "Mute Mic" favorite (added once to existing layouts), sharing state with the Microphone card | ✅ unit (favorite, prefs), e2e (disabled while offline). ⏳ device test |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.

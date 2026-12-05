@@ -168,7 +168,7 @@ async function verify() {
       <UiButton type="submit" :loading="busy" :disabled="code.length < CODE_LEN">Sign in</UiButton>
       <button
         type="button"
-        class="min-h-11 text-[15px] text-accent disabled:text-text-2"
+        class="mp-press-text min-h-11 text-[15px] text-accent disabled:text-text-2"
         :disabled="resendIn > 0 || busy"
         @click="sendCode"
       >

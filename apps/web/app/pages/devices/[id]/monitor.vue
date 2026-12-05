@@ -7,6 +7,7 @@ const m = computed(() => c.state.value.monitor);
 const live = computed(() => c.ready.value && m.value?.live === true);
 const cpu = computed(() => c.samples.value.map((h) => h.cpu));
 const mem = computed(() => c.samples.value.map((h) => h.mem));
+const stamp = computed(() => c.samples.value.at(-1)?.t);
 const cap = computed(() => c.cap('monitor.live'));
 const battery = computed(() => c.state.value.power?.battery ?? null);
 const thermal = computed(() => c.state.value.power?.thermalState ?? null);
@@ -38,17 +39,18 @@ const statusText = computed(() =>
     <NuxtLink :to="`${base}/cpu`" class="mp-press block" aria-label="CPU details">
       <MpStat
         label="CPU"
-        :value="live && m?.cpuPercent != null ? String(Math.round(m.cpuPercent)) : '–'"
+        :value="live && m?.cpuPercent != null ? m.cpuPercent : null"
         unit="%"
         note="last 2 min ›"
         :values="cpu"
+        :stamp="stamp"
         color="text-accent"
         spark-label="CPU usage, last two minutes"
       />
     </NuxtLink>
     <MpStat
       label="Memory"
-      :value="live && memPct != null ? String(memPct) : '–'"
+      :value="live ? memPct : null"
       unit="%"
       :note="
         m?.memory?.totalBytes
@@ -58,6 +60,7 @@ const statusText = computed(() =>
           : undefined
       "
       :values="mem"
+      :stamp="stamp"
       color="text-success"
       spark-label="Memory usage, last two minutes"
     />
@@ -70,9 +73,11 @@ const statusText = computed(() =>
       >
         <MpIcon name="battery" size="size-5" class="text-success" />
         <span>
-          <span class="block text-[20px] font-bold tabular-nums">{{
-            battery ? `${battery.percent}%` : '–'
-          }}</span>
+          <span class="block text-[20px] font-bold"
+            ><MpNumber :value="battery?.percent ?? null" /><template v-if="battery"
+              >%</template
+            ></span
+          >
           <span class="block truncate text-[12px] text-text-2">{{
             battery ? (battery.charging ? 'Charging' : 'Battery') : 'Power'
           }}</span>

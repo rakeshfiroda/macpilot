@@ -12,6 +12,7 @@ import {
   type SessionSnapshot,
 } from '~/utils/deviceSession';
 import { Coalescer } from '~/utils/coalescer';
+import { HeldValue } from '~/utils/heldValue';
 import { ApiError } from '~/utils/api';
 import { localKey, readLocal, writeLocal } from '~/utils/localData';
 import { cacheableState, type CachedState } from '~/utils/stateCache';
@@ -242,43 +243,52 @@ export function useDeviceControl(deviceId: string) {
   // --- Continuous volume controls (output and input) -------------------------
   function volumeControl(scope: 'output' | 'input') {
     const type = scope === 'output' ? 'audio.output.setVolume' : 'audio.input.setVolume';
-    const local = ref<number | null>(null);
-    const pendingId = ref<string | null>(null);
-    const error = ref<string | null>(null);
-    const coalescer = new Coalescer<number>((v) => {
-      void session?.send(type, { volume: v }).then((c) => (pendingId.value = c.commandId));
-    });
-    watch([commands, revision], () => {
-      const id = pendingId.value;
-      if (!id) return;
-      const c = commands.value.find((x) => x.commandId === id);
-      if (!c || !isTerminal(c.status)) return;
-      const caughtUp =
-        c.status === 'succeeded' &&
-        (c.stateRevision === undefined || revision.value >= c.stateRevision);
-      if (c.status !== 'succeeded')
-        error.value = c.error?.message ?? `Command ${c.status.replace('_', ' ')}.`;
-      if (caughtUp || c.status !== 'succeeded') {
-        pendingId.value = null;
-        local.value = null;
+    // HeldValue keeps what the person set on screen until the Mac confirms it (no snap-back).
+    const version = ref(0);
+    const held = new HeldValue(() => version.value++);
+    const sentIds = new Map<string, number>(); // commandId -> send sequence
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    function check() {
+      for (const [id, seq] of sentIds) {
+        const c = commands.value.find((x) => x.commandId === id);
+        if (!c || !isTerminal(c.status)) continue;
+        sentIds.delete(id);
+        held.result(seq, {
+          ok: c.status === 'succeeded',
+          stateRevision: c.stateRevision,
+          error: c.error?.message ?? `Command ${c.status.replace('_', ' ')}.`,
+        });
+        if (timeout) clearTimeout(timeout);
+        timeout = setTimeout(() => held.tick(), 3050);
       }
+    }
+    const coalescer = new Coalescer<number>((v) => {
+      const seq = held.sent();
+      if (!session) return held.result(seq, { ok: false, error: 'Not connected yet.' });
+      session.send(type, { volume: v }).then(
+        (c) => (sentIds.set(c.commandId, seq), check()),
+        () => held.result(seq, { ok: false, error: 'Could not send to the Mac.' }),
+      );
     });
+    watch(commands, check);
     const confirmed = computed(() => state.value.audio?.[scope]?.volume ?? null);
+    watch([revision, confirmed], ([r, v]) => held.state(r, v), { immediate: true });
     return {
-      value: computed(() => local.value ?? confirmed.value),
+      value: computed(() => (version.value, held.local ?? confirmed.value)),
       confirmed,
-      error,
+      error: computed(() => (version.value, held.error)),
       drag(v: number) {
-        error.value = null;
-        local.value = v;
+        held.update(v);
         coalescer.update(v);
       },
       commit(v: number) {
-        error.value = null;
-        local.value = v;
         coalescer.commit(v);
+        held.commit(v);
       },
-      dispose: () => coalescer.dispose(),
+      dispose: () => {
+        coalescer.dispose();
+        if (timeout) clearTimeout(timeout);
+      },
     };
   }
   const outputVolume = volumeControl('output');

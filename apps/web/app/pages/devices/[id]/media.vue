@@ -164,7 +164,7 @@ const error = computed(
         <button
           v-if="active"
           type="button"
-          class="min-h-11 text-[17px] text-accent"
+          class="mp-press-text min-h-11 text-[17px] text-accent"
           @mousedown.prevent
           @click="clearSearch"
         >
@@ -318,7 +318,10 @@ const error = computed(
         <section v-if="m.upNext.value.length" aria-label="Up next">
           <div class="mb-1.5 flex items-center justify-between px-1">
             <p class="text-[13px] text-text-2">Up next</p>
-            <button class="min-h-9 text-[15px] text-accent" @click="m.queueOpen.value = true">
+            <button
+              class="mp-press-text min-h-9 text-[15px] text-accent"
+              @click="m.queueOpen.value = true"
+            >
               See all
             </button>
           </div>

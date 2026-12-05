@@ -16,6 +16,16 @@ const deviceName = computed(
 const music = createMusic(c, deviceId);
 provide(MUSIC_KEY, music);
 onBeforeUnmount(() => music.dispose());
+
+// Page transition direction: tabs cross-fade; sub-pages push in from the right and pop back.
+const SUB_PAGES = ['/cpu', '/power', '/connection', '/activity'];
+const depth = (path: string) => (SUB_PAGES.some((p) => path.endsWith(p)) ? 1 : 0);
+const pageTransition = ref('mp-page');
+const stopGuard = useRouter().beforeEach((to, from) => {
+  const d = depth(to.path) - depth(from.path);
+  pageTransition.value = d > 0 ? 'mp-push' : d < 0 ? 'mp-pop' : 'mp-page';
+});
+onBeforeUnmount(stopGuard);
 const onControl = computed(() => route.path === base || route.path === `${base}/`);
 const showMini = computed(
   () => music.hasTrack.value && !onControl.value && !route.path.startsWith(`${base}/media`),
@@ -72,46 +82,55 @@ function isActive(to: string) {
     </template>
 
     <template v-else>
-      <div class="mb-4 flex flex-col gap-3 empty:hidden">
-        <UiNotice v-if="c.tokenError.value" tone="danger">{{ c.tokenError.value }}</UiNotice>
-        <UiNotice
-          v-else-if="c.connection.value === 'connected' && c.deviceOnline.value === false"
-          tone="info"
+      <div class="mb-1">
+        <MpCollapse :show="!!c.tokenError.value">
+          <UiNotice tone="danger">{{ c.tokenError.value }}</UiNotice>
+        </MpCollapse>
+        <MpCollapse
+          :show="
+            !c.tokenError.value &&
+            c.connection.value === 'connected' &&
+            c.deviceOnline.value === false
+          "
         >
-          Your Mac is not reachable. It may be asleep, shut down, offline, or MacPilot is not
-          running.
-        </UiNotice>
-        <UiNotice v-if="c.paused.value && c.ready.value" tone="warning">
-          Remote access is paused on the Mac. Turn it back on from the MacPilot menu on the Mac.
-        </UiNotice>
-        <div
-          v-if="staleNote"
-          class="flex items-start gap-3 rounded-tile bg-surface p-4 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-warning)_25%,transparent)]"
-          role="status"
-        >
-          <MpIcon name="clock" size="size-[22px] shrink-0 text-warning" />
-          <div class="min-w-0 flex-1">
-            <p class="text-[16px] font-semibold">Showing last known values</p>
-            <p class="mt-0.5 text-[14px] leading-snug text-text-2">
-              {{ staleNote }}. Controls come back when your phone and Mac are both online. Nothing
-              is queued.
-            </p>
-            <button
-              class="mp-press mt-2 -ml-1 min-h-11 px-1 text-[15px] font-semibold text-accent"
-              @click="c.resume()"
-            >
-              Try again
-            </button>
+          <UiNotice tone="info">
+            Your Mac is not reachable. It may be asleep, shut down, offline, or MacPilot is not
+            running.
+          </UiNotice>
+        </MpCollapse>
+        <MpCollapse :show="c.paused.value && c.ready.value">
+          <UiNotice tone="warning">
+            Remote access is paused on the Mac. Turn it back on from the MacPilot menu on the Mac.
+          </UiNotice>
+        </MpCollapse>
+        <MpCollapse :show="!!staleNote">
+          <div
+            class="flex items-start gap-3 rounded-tile bg-surface p-4 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-warning)_25%,transparent)]"
+            role="status"
+          >
+            <MpIcon name="clock" size="size-[22px] shrink-0 text-warning" />
+            <div class="min-w-0 flex-1">
+              <p class="text-[16px] font-semibold">Showing last known values</p>
+              <p class="mt-0.5 text-[14px] leading-snug text-text-2">
+                {{ staleNote }}. Controls come back when your phone and Mac are both online. Nothing
+                is queued.
+              </p>
+              <button
+                class="mp-press mt-2 -ml-1 min-h-11 px-1 text-[15px] font-semibold text-accent"
+                @click="c.resume()"
+              >
+                Try again
+              </button>
+            </div>
           </div>
-        </div>
-        <p
-          v-if="c.connection.value !== 'connected' && c.connectionReason.value"
-          class="px-1 text-[13px] text-text-3"
-        >
-          {{ c.connectionReason.value }}
-        </p>
+        </MpCollapse>
+        <MpCollapse :show="c.connection.value !== 'connected' && !!c.connectionReason.value">
+          <p class="px-1 text-[13px] text-text-3">{{ c.connectionReason.value }}</p>
+        </MpCollapse>
       </div>
-      <NuxtPage :transition="{ name: 'mp-fade', mode: 'out-in' }" />
+      <div class="relative">
+        <NuxtPage :transition="{ name: pageTransition }" />
+      </div>
       <Transition name="mp-drop">
         <MpMiniPlayer v-if="showMini" />
       </Transition>
@@ -129,11 +148,17 @@ function isActive(to: string) {
           <NuxtLink
             :to="base + t.to"
             replace
-            class="mp-press flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium"
+            class="mp-press flex min-h-14 flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-colors duration-200"
             :class="isActive(t.to) ? 'text-accent' : 'text-text-3'"
             :aria-current="isActive(t.to) ? 'page' : undefined"
           >
-            <MpIcon :name="t.icon" size="size-[26px]" />
+            <span
+              :key="isActive(t.to) ? 'on' : 'off'"
+              :class="isActive(t.to) ? 'mp-pop-icon' : ''"
+              aria-hidden="true"
+            >
+              <MpIcon :name="t.icon" size="size-[26px]" />
+            </span>
             {{ t.label }}
           </NuxtLink>
         </li>

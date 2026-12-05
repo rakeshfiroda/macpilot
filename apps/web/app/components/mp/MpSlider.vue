@@ -1,8 +1,13 @@
 <script setup lang="ts">
 /**
- * Large Control Centre style slider. Tracks the finger 1:1 with pointer capture and only
- * animates transform. Emits `input` while dragging and `commit` on release; the value shown
- * comes from the parent (local while dragging, then the Mac's confirmed value).
+ * Large Control Centre style slider.
+ * - The fill is driven by an interruptible spring: 1:1 with the finger while dragging, and any
+ *   other change (a tap, the arrow keys, the Mac's own volume keys) glides from where the fill is
+ *   now, so it never restarts or jumps.
+ * - The track grows a little while held and rubber-bands past 0 and 100, then settles back.
+ * - With `level` it draws a speaker/mic icon that follows the level.
+ * Emits `input` while dragging and `commit` on release; the value shown comes from the parent
+ * (held locally until the Mac confirms, see HeldValue).
  */
 const props = withDefaults(
   defineProps<{
@@ -11,49 +16,111 @@ const props = withDefaults(
     disabled?: boolean;
     dimmed?: boolean;
     step?: number;
+    level?: 'speaker' | 'mic';
   }>(),
-  { disabled: false, dimmed: false, step: 5 },
+  { disabled: false, dimmed: false, step: 5, level: undefined },
 );
 const emit = defineEmits<{ input: [number]; commit: [number] }>();
 
 const track = ref<HTMLElement | null>(null);
+const fill = ref<HTMLElement | null>(null);
 const dragging = ref(false);
+const shownRounded = ref(Math.round(props.value ?? 0));
 let rect: DOMRect | null = null;
 let startX = 0;
 let startValue = 0;
 let moved = false;
+let atEdge = false;
 
-const shown = computed(() => Math.min(100, Math.max(0, props.value ?? 0)));
+const clamp = (v: number) => Math.min(100, Math.max(0, v));
+const target = () => clamp(props.value ?? 0);
 
-function valueAt(clientX: number) {
-  if (!rect) return shown.value;
-  // Relative drag (like iOS): a tap does not jump, a drag moves from where you are.
-  const delta = ((clientX - startX) / rect.width) * 100;
-  return Math.round(Math.min(100, Math.max(0, startValue + delta)));
+// ---- Springs: fill level, press growth, edge stretch ------------------------------
+const fillSpring = createSpring(target(), {
+  response: 0.38,
+  damping: 1,
+  onUpdate(v) {
+    if (fill.value) fill.value.style.transform = `scaleX(${clamp(v) / 100})`;
+    const r = Math.round(clamp(v));
+    if (r !== shownRounded.value) shownRounded.value = r;
+  },
+});
+let grow = 0;
+let stretch = 0; // px past an edge, after rubber band (signed: + past 100, - past 0)
+function paintTrack() {
+  const el = track.value;
+  if (!el) return;
+  const w = el.offsetWidth || 1;
+  const sx = 1 + grow * 0.04 + Math.abs(stretch) / w;
+  const sy = 1 + grow * 0.1 - Math.abs(stretch) / w / 3; // thins a touch as it stretches
+  el.style.transformOrigin = stretch > 0 ? 'left center' : stretch < 0 ? 'right center' : 'center';
+  el.style.transform = grow || stretch ? `scale(${sx}, ${sy})` : '';
 }
+const growSpring = createSpring(0, {
+  response: 0.3,
+  damping: 0.75,
+  onUpdate: (g) => ((grow = g), paintTrack()),
+});
+const stretchSpring = createSpring(0, {
+  response: 0.35,
+  damping: 0.8,
+  onUpdate: (s) => ((stretch = s), paintTrack()),
+});
+onMounted(() => fillSpring.jump(target()));
+onBeforeUnmount(() => (fillSpring.stop(), growSpring.stop(), stretchSpring.stop()));
 
+// The Mac's value (or the held one) glides in unless the finger is on the slider.
+watch(
+  () => props.value,
+  () => !dragging.value && fillSpring.to(target()),
+);
+
+// ---- Pointer -------------------------------------------------------------------
+function rawAt(clientX: number) {
+  if (!rect) return target();
+  // Relative drag (like iOS): a tap does not jump, a drag moves from where you are.
+  return startValue + ((clientX - startX) / rect.width) * 100;
+}
 function down(e: PointerEvent) {
   if (props.disabled || !track.value) return;
   track.value.setPointerCapture(e.pointerId);
   rect = track.value.getBoundingClientRect();
   startX = e.clientX;
-  startValue = shown.value;
+  startValue = clamp(fillSpring.value); // grab from what is on screen, even mid-glide
   moved = false;
+  atEdge = false;
   dragging.value = true;
+  if (!prefersReducedMotion()) growSpring.to(1);
 }
 function move(e: PointerEvent) {
-  if (!dragging.value) return;
-  if (Math.abs(e.clientX - startX) > 2) moved = true;
-  if (moved) emit('input', valueAt(e.clientX));
+  if (!dragging.value || !rect) return;
+  if (!moved && Math.abs(e.clientX - startX) > 2) moved = true;
+  if (!moved) return;
+  const raw = rawAt(e.clientX);
+  const v = clamp(raw);
+  fillSpring.jump(v);
+  // Past an edge: stretch with progressive resistance instead of a hard stop.
+  if (!prefersReducedMotion()) {
+    const overPx = ((raw - v) / 100) * rect.width;
+    stretchSpring.jump(rubberband(overPx, rect.width));
+  }
+  const edge = v === 0 || v === 100;
+  if (edge && !atEdge) navigator.vibrate?.(8);
+  atEdge = edge;
+  emit('input', Math.round(v));
 }
 function up(e: PointerEvent) {
   if (!dragging.value) return;
   dragging.value = false;
-  if (moved) emit('commit', valueAt(e.clientX));
-  else if (rect) {
-    // A tap sets the value at the tapped position.
-    const v = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-    emit('commit', Math.min(100, Math.max(0, v)));
+  growSpring.to(0);
+  stretchSpring.to(0);
+  if (moved) {
+    emit('commit', Math.round(clamp(rawAt(e.clientX))));
+  } else if (rect) {
+    // A tap sets the value at the tapped position; the fill glides there.
+    const v = Math.round(clamp(((e.clientX - rect.left) / rect.width) * 100));
+    fillSpring.to(v);
+    emit('commit', v);
   }
   rect = null;
 }
@@ -68,13 +135,23 @@ function key(e: KeyboardEvent) {
     PageDown: -10,
   };
   let next: number | null = null;
-  if (e.key in map) next = shown.value + map[e.key]!;
+  if (e.key in map) next = target() + map[e.key]!;
   else if (e.key === 'Home') next = 0;
   else if (e.key === 'End') next = 100;
   if (next === null) return;
   e.preventDefault();
-  emit('commit', Math.min(100, Math.max(0, next)));
+  const v = clamp(next);
+  fillSpring.to(v);
+  emit('commit', v);
 }
+
+const levelIcon = computed(() => {
+  if (props.level === 'mic') return props.dimmed ? 'mic-off' : 'mic';
+  if (props.level !== 'speaker') return null;
+  const v = shownRounded.value;
+  if (props.dimmed) return 'speaker-off';
+  return v === 0 ? 'speaker-zero' : v < 34 ? 'speaker-low' : 'speaker';
+});
 </script>
 
 <template>
@@ -88,10 +165,10 @@ function key(e: KeyboardEvent) {
     :aria-valuenow="value ?? undefined"
     :aria-valuetext="value === null ? 'Unknown' : `${value}%`"
     :aria-disabled="disabled || undefined"
-    class="relative h-14 w-full touch-none select-none overflow-hidden rounded-2xl bg-surface-2 outline-none transition-[opacity,transform] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+    class="relative h-14 w-full touch-none overflow-hidden rounded-2xl bg-surface-2 outline-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
     :class="[
       disabled ? 'cursor-not-allowed opacity-40' : 'cursor-pointer',
-      dragging ? 'scale-[1.015]' : '',
+      'transition-opacity duration-200',
     ]"
     @pointerdown="down"
     @pointermove="move"
@@ -100,19 +177,26 @@ function key(e: KeyboardEvent) {
     @keydown="key"
   >
     <div
-      class="absolute inset-0 origin-left will-change-transform"
-      :class="[
-        dimmed ? 'bg-text-3' : 'bg-text',
-        dragging ? '' : 'transition-transform duration-200 ease-out',
-      ]"
-      :style="{ transform: `scaleX(${shown / 100})` }"
+      ref="fill"
+      class="absolute inset-0 origin-left transition-colors duration-200"
+      :class="dimmed ? 'bg-text-3' : 'bg-text'"
       aria-hidden="true"
     />
     <div
       class="pointer-events-none absolute inset-y-0 left-4 flex items-center text-bg mix-blend-difference"
       aria-hidden="true"
     >
-      <slot name="icon" />
+      <span v-if="levelIcon" class="relative grid size-6 place-items-center">
+        <Transition name="mp-icon">
+          <MpIcon
+            :key="levelIcon"
+            :name="levelIcon"
+            size="size-6"
+            class="col-start-1 row-start-1"
+          />
+        </Transition>
+      </span>
+      <slot v-else name="icon" />
     </div>
   </div>
 </template>

@@ -31,6 +31,12 @@ async function toggleMute() {
   await c.actIntent(muteKey, want, type, {});
 }
 
+const iconName = computed(() => {
+  if (!isOut) return muted.value ? 'mic-off' : 'mic';
+  if (muted.value) return 'speaker-off';
+  const v = vol.value.value ?? 0;
+  return v === 0 ? 'speaker-zero' : v < 34 ? 'speaker-low' : 'speaker';
+});
 const title = isOut ? 'Sound' : 'Microphone';
 const error = computed(() => vol.error.value ?? c.errors[muteKey] ?? c.errors[selectKey] ?? null);
 const unavailable = computed(() => {
@@ -90,10 +96,11 @@ const unavailable = computed(() => {
           class="mp-ring mp-ring-still rounded-[1.1rem]"
           aria-hidden="true"
         />
-        <MpIcon
-          :name="isOut ? (muted ? 'speaker-off' : 'speaker') : muted ? 'mic-off' : 'mic'"
-          size="size-6"
-        />
+        <span class="grid place-items-center *:col-start-1 *:row-start-1">
+          <Transition name="mp-icon">
+            <MpIcon :key="iconName" :name="iconName" size="size-6" />
+          </Transition>
+        </span>
       </button>
       <MpSlider
         :value="vol.value.value"

@@ -18,7 +18,7 @@ withDefaults(
     :type="type"
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
-    class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-[17px] font-semibold transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
+    class="mp-press inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-[17px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-40"
     :class="{
       'bg-accent text-white': variant === 'primary',
       'bg-surface-2 text-text': variant === 'secondary',

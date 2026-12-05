@@ -23,6 +23,11 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Springs as easing curves (sampled from Apple's model: damping 1 and 0.75). Use with
+     --spring-duration (~response 0.33 s). Gesture-driven motion uses utils/spring.ts instead. */
+  --spring: var(--ease-out);
+  --spring-bounce: var(--ease-out);
+  --spring-duration: 450ms;
   --default-transition-duration: 160ms;
   --default-transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
   --font-sans:
@@ -111,19 +116,81 @@ body {
     env(safe-area-inset-left);
 }
 
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(
+      0,
+      0.0493,
+      0.1576,
+      0.2855,
+      0.4118,
+      0.5261,
+      0.6244,
+      0.7062,
+      0.7725,
+      0.8253,
+      0.8669,
+      0.8992,
+      0.924,
+      0.943,
+      0.9574,
+      0.9683,
+      0.9765,
+      0.9826,
+      0.9871,
+      0.9905,
+      0.993,
+      0.9949,
+      0.9963,
+      0.9973,
+      1
+    );
+    --spring-bounce: linear(
+      0,
+      0.044,
+      0.1492,
+      0.2834,
+      0.4246,
+      0.5587,
+      0.6773,
+      0.7768,
+      0.8564,
+      0.9172,
+      0.9615,
+      0.9919,
+      1.0114,
+      1.0224,
+      1.0274,
+      1.0283,
+      1.0265,
+      1.0232,
+      1.0193,
+      1.0153,
+      1.0116,
+      1.0084,
+      1.0057,
+      1.0036,
+      1
+    );
+  }
+}
+
 /* Press feedback: scale on touch, interruptible (transition, not keyframes). */
 .mp-press {
+  -webkit-tap-highlight-color: transparent;
   transition:
-    transform 140ms var(--ease-out),
+    transform 320ms var(--spring-bounce),
     opacity 140ms var(--ease-out),
     background-color 200ms var(--ease-out),
     color 200ms var(--ease-out);
 }
 .mp-press:not(:disabled):not([aria-disabled='true']):active {
-  transform: scale(0.97);
+  transform: scale(0.96);
+  transition-duration: 90ms;
+  transition-timing-function: var(--ease-out);
 }
 
-/* Route and tab changes: short cross-fade with a 4px lift. */
+/* In-component cross-fades (notices, icons): short fade with a 4px lift. */
 .mp-fade-enter-active {
   transition:
     opacity 200ms var(--ease-out),
@@ -138,6 +205,164 @@ body {
 }
 .mp-fade-leave-to {
   opacity: 0;
+}
+
+/* Tab changes: the new tab rises in while the old one fades out on top of it (no dead time). */
+.mp-page-enter-active {
+  transition:
+    opacity 220ms var(--ease-out),
+    transform var(--spring-duration) var(--spring);
+}
+.mp-page-leave-active,
+.mp-push-leave-active,
+.mp-pop-leave-active {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: none;
+}
+.mp-page-leave-active {
+  transition: opacity 120ms var(--ease-out);
+}
+.mp-page-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.mp-page-leave-to {
+  opacity: 0;
+}
+/* Sub-pages (CPU, Power, Connection, Activity): pushed in from the right and popped back to the
+   right, the same path both ways. */
+.mp-push-enter-active,
+.mp-pop-leave-active {
+  transition:
+    transform 420ms var(--ease-drawer),
+    opacity 420ms var(--ease-drawer);
+}
+.mp-push-leave-active,
+.mp-pop-enter-active {
+  transition:
+    transform 420ms var(--ease-drawer),
+    opacity 300ms var(--ease-out);
+}
+.mp-push-enter-from,
+.mp-pop-leave-to {
+  transform: translateX(30%);
+  opacity: 0;
+}
+.mp-push-leave-to,
+.mp-pop-enter-from {
+  transform: translateX(-12%);
+  opacity: 0;
+}
+
+/* Icon swaps (state changes): blur cross-fade in place. Put both in one grid cell. */
+.mp-icon-enter-active,
+.mp-icon-leave-active {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 260ms var(--spring),
+    filter 180ms var(--ease-out);
+}
+.mp-icon-enter-from,
+.mp-icon-leave-to {
+  opacity: 0;
+  transform: scale(0.6);
+  filter: blur(2px);
+}
+
+/* Height changes (notices, errors): content below slides instead of jumping. */
+.mp-collapse-enter-active,
+.mp-collapse-leave-active {
+  display: grid;
+  transition:
+    grid-template-rows 280ms var(--ease-out),
+    opacity 200ms var(--ease-out);
+}
+.mp-collapse-enter-from,
+.mp-collapse-leave-to {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.mp-collapse-enter-to,
+.mp-collapse-leave-from {
+  grid-template-rows: 1fr;
+}
+.mp-collapse-enter-active > *,
+.mp-collapse-leave-active > * {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Switch: track colour cross-fades, knob slides on a spring and stretches while pressed. */
+.mp-toggle {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 51px;
+  height: 31px;
+  border-radius: 9999px;
+  background: var(--color-border);
+  transition: background-color 220ms var(--ease-out);
+}
+.mp-toggle.is-on {
+  background: var(--color-success);
+}
+.mp-knob {
+  --x: 0px;
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow:
+    0 3px 8px rgb(0 0 0 / 0.15),
+    0 1px 1px rgb(0 0 0 / 0.16);
+  transform-origin: left center;
+  transform: translateX(var(--x));
+  transition: transform var(--spring-duration) var(--spring-bounce);
+}
+.is-on > .mp-knob {
+  --x: 20px;
+  transform-origin: right center;
+}
+[role='switch']:not(:disabled):active .mp-knob {
+  transform: translateX(var(--x)) scaleX(1.22);
+  transition-duration: 160ms;
+}
+
+/* Segmented control: one thumb slides between options. */
+.mp-seg-thumb {
+  transition: transform var(--spring-duration) var(--spring);
+}
+
+/* List arrival when a sheet first shows its content (short stagger, once). */
+.mp-rise {
+  animation: mp-rise 320ms var(--ease-out) backwards;
+}
+@keyframes mp-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Theme change: a short whole-page cross-fade (View Transitions). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease-out);
+}
+
+/* Selected tab icon: a small pop. */
+.mp-pop-icon {
+  animation: mp-pop-icon 420ms var(--spring-bounce);
+}
+@keyframes mp-pop-icon {
+  from {
+    transform: scale(0.82);
+  }
 }
 
 /* Top notices drop in from the edge they live on, and leave faster than they enter. */
@@ -175,6 +400,16 @@ body {
   to {
     transform: scaleY(1);
   }
+}
+
+/* Text buttons (Edit, Cancel, See all): dim on press, like iOS. */
+.mp-press-text {
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 200ms var(--ease-out);
+}
+.mp-press-text:not(:disabled):active {
+  opacity: 0.45;
+  transition-duration: 60ms;
 }
 
 /* Tappable list rows: a quick highlight on press (no movement inside lists). */
@@ -229,11 +464,24 @@ body {
   }
   .mp-fade-enter-from,
   .mp-drop-enter-from,
-  .mp-drop-leave-to {
+  .mp-drop-leave-to,
+  .mp-page-enter-from,
+  .mp-push-enter-from,
+  .mp-push-leave-to,
+  .mp-pop-enter-from,
+  .mp-pop-leave-to,
+  .mp-icon-enter-from,
+  .mp-icon-leave-to {
     transform: none;
+    filter: none;
   }
-  .mp-move-move {
+  .mp-move-move,
+  .mp-knob,
+  .mp-seg-thumb {
     transition: none;
+  }
+  .mp-pop-icon {
+    animation: none;
   }
   *,
   *::before,

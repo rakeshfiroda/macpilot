@@ -28,6 +28,18 @@ const awakeSubtitle = computed(() => {
   return 'Until turned off';
 });
 
+// Microphone: same intent key as the Microphone card and the favorite, so all agree at once.
+const micCap = computed(() => c.cap('audio.input.mute'));
+const micMuted = computed(
+  () =>
+    (c.intents['input.mute'] as boolean | undefined) ?? c.state.value.audio?.input?.muted ?? null,
+);
+const micName = computed(() => c.state.value.audio?.input?.deviceName ?? null);
+function toggleMic() {
+  if (micMuted.value === null || c.pending['input.mute']) return;
+  const want = !micMuted.value;
+  void c.actIntent('input.mute', want, want ? 'audio.input.mute' : 'audio.input.unmute', {});
+}
 const lockCap = computed(() => c.cap('system.lock'));
 const displayCap = computed(() => c.cap('display.sleep'));
 const sleepCap = computed(() => c.cap('system.sleep'));
@@ -49,7 +61,13 @@ async function displayOff() {
     done('Display going to sleep');
 }
 const tileError = computed(
-  () => c.errors.lock ?? c.errors.display ?? c.errors.keepAwake ?? c.errors.sleep ?? null,
+  () =>
+    c.errors['input.mute'] ??
+    c.errors.lock ??
+    c.errors.display ??
+    c.errors.keepAwake ??
+    c.errors.sleep ??
+    null,
 );
 </script>
 
@@ -76,6 +94,22 @@ const tileError = computed(
           <template #icon><MpIcon name="cup" /></template>
         </MpTile>
         <MpTile
+          :title="micMuted ? 'Mic Off' : 'Mic On'"
+          :subtitle="micMuted === null ? 'Microphone' : (micName ?? 'Microphone')"
+          :on="micMuted === true"
+          :pending="c.pending['input.mute']"
+          :disabled="!micCap.enabled || micMuted === null"
+          :note="micCap.note"
+          :label="micMuted ? 'Unmute microphone' : 'Mute microphone'"
+          @press="toggleMic"
+        >
+          <template #icon>
+            <Transition name="mp-icon">
+              <MpIcon :key="micMuted ? 'off' : 'on'" :name="micMuted ? 'mic-off' : 'mic'" />
+            </Transition>
+          </template>
+        </MpTile>
+        <MpTile
           title="Lock Screen"
           subtitle="Requires password"
           :pending="c.pending.lock"
@@ -96,6 +130,7 @@ const tileError = computed(
           <template #icon><MpIcon name="display-off" /></template>
         </MpTile>
         <MpTile
+          class="col-span-2"
           title="Sleep"
           subtitle="Goes offline"
           tone="danger"

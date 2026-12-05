@@ -1,8 +1,17 @@
 <script setup lang="ts">
-/** Bounded sparkline: one SVG path, 0–100 scale, no animation per point. */
-const props = defineProps<{ values: number[]; capacity?: number; label: string }>();
+/**
+ * Bounded sparkline: one SVG path, 0–100 scale. With `stamp` (the newest sample's time) the line
+ * scrolls one step per sample instead of jumping.
+ */
+const props = defineProps<{ values: number[]; capacity?: number; label: string; stamp?: number }>();
 const W = 120;
 const H = 32;
+const g = ref<SVGGElement | null>(null);
+useChartScroll(
+  g,
+  () => W / ((props.capacity ?? 60) - 1),
+  () => props.stamp,
+);
 const d = computed(() => {
   const cap = props.capacity ?? 60;
   const v = props.values.slice(-cap);
@@ -26,13 +35,15 @@ const d = computed(() => {
     role="img"
     :aria-label="label"
   >
-    <path
-      :d="d"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.5"
-      vector-effect="non-scaling-stroke"
-      stroke-linejoin="round"
-    />
+    <g ref="g">
+      <path
+        :d="d"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.5"
+        vector-effect="non-scaling-stroke"
+        stroke-linejoin="round"
+      />
+    </g>
   </svg>
 </template>

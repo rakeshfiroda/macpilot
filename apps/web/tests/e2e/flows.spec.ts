@@ -184,6 +184,10 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
       .first(),
   ).toBeVisible();
   await expect(page.getByTestId('volume-label')).toHaveText('–');
+  // Mic mute: a tile in the Mac section (and the card's button), disabled until the Mac answers.
+  const micButtons = page.getByRole('button', { name: 'Mute microphone' });
+  await expect(micButtons).toHaveCount(2);
+  for (const b of await micButtons.all()) await expect(b).toBeDisabled();
   await page.screenshot({ path: 'test-results/03-controls-offline.png' });
 
   // Dashboard: widgets can be hidden and the layout is kept after a reload.

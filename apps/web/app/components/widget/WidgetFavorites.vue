@@ -17,6 +17,13 @@ const actions = computed(() =>
         label: m.playing.value ? 'Pause' : 'Play',
         icon: m.playing.value ? 'pause-solid' : 'play',
       });
+    if (id === 'micMute' && c.intents['input.mute'] !== undefined) {
+      const muted = c.intents['input.mute'] === true;
+      Object.assign(info, {
+        label: muted ? 'Unmute Mic' : 'Mute Mic',
+        icon: muted ? 'mic-off' : 'mic',
+      });
+    }
     if (id === 'mute' && c.intents['output.mute'] !== undefined) {
       const muted = c.intents['output.mute'] === true;
       Object.assign(info, {
@@ -69,6 +76,15 @@ async function run(id: FavoriteActionId) {
           {},
         );
       }
+      case 'micMute': {
+        const muted = (c.intents['input.mute'] as boolean | undefined) ?? s.audio?.input?.muted;
+        return c.actIntent(
+          'input.mute',
+          !muted,
+          muted ? 'audio.input.unmute' : 'audio.input.mute',
+          {},
+        );
+      }
       case 'youtube':
         return c.act(k, 'media.openPlayer', {});
     }
@@ -82,6 +98,11 @@ function tileState(id: FavoriteActionId) {
     const muted =
       (c.intents['output.mute'] as boolean | undefined) ?? c.state.value.audio?.output?.muted;
     return { pending: c.pending['output.mute'] === true, on: muted === true };
+  }
+  if (id === 'micMute') {
+    const muted =
+      (c.intents['input.mute'] as boolean | undefined) ?? c.state.value.audio?.input?.muted;
+    return { pending: c.pending['input.mute'] === true, on: muted === true };
   }
   if (id === 'awake1h')
     return {
@@ -100,7 +121,7 @@ async function openApp(app: { bundleId: string; name: string }) {
 const error = computed(
   () =>
     Object.entries(c.errors).find(
-      ([k, v]) => (k.startsWith('fav.') || k === 'output.mute') && v,
+      ([k, v]) => (k.startsWith('fav.') || k === 'output.mute' || k === 'input.mute') && v,
     )?.[1] ?? null,
 );
 
@@ -150,7 +171,7 @@ function removeApp(bundleId: string) {
           @press="run(a.id)"
         >
           <template #icon>
-            <Transition name="mp-fade" mode="out-in">
+            <Transition name="mp-icon">
               <MpIcon
                 v-if="done[`fav.${a.id}`]"
                 key="d"
@@ -198,7 +219,7 @@ function removeApp(bundleId: string) {
           <button
             role="switch"
             :aria-checked="prefs.favoriteActions.includes(id)"
-            class="flex min-h-12 w-full items-center justify-between gap-3 text-left text-[16px]"
+            class="mp-press-row -mx-2 flex min-h-12 w-[calc(100%+1rem)] items-center justify-between gap-3 rounded-lg px-2 text-left text-[16px]"
             @click="toggleAction(id)"
           >
             {{ FAVORITE_ACTION_NAMES[id] }}

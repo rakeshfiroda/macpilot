@@ -14,6 +14,8 @@ const canPickOutput = computed(
 );
 const picking = ref(false);
 const openCap = computed(() => c.cap('media.open'));
+const art = ref<HTMLElement | null>(null);
+useArtworkMorph(m.playerOpen, art, () => (m.hasTrack.value ? s.value?.artworkUrl : null));
 
 const error = computed(
   () =>
@@ -77,6 +79,7 @@ const status = computed(() => {
 
       <div class="flex justify-center pt-6">
         <div
+          ref="art"
           class="w-full max-w-[20rem] transition-transform duration-[420ms] [transition-timing-function:var(--ease-drawer)]"
           :class="m.playing.value || !m.hasTrack.value ? 'scale-100' : 'scale-[0.86]'"
         >
@@ -156,9 +159,8 @@ const status = computed(() => {
         :dimmed="c.state.value.audio?.output?.muted === true"
         @input="c.outputVolume.drag"
         @commit="c.outputVolume.commit"
-      >
-        <template #icon><MpIcon name="speaker" size="size-5" /></template>
-      </MpSlider>
+        level="speaker"
+      />
 
       <div class="mt-5 flex items-center justify-between gap-2">
         <button

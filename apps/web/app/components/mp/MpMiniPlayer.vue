@@ -18,11 +18,16 @@ const subtitle = computed(() =>
       class="relative flex h-16 items-center gap-3 overflow-hidden rounded-2xl bg-surface-2 pr-1 pl-2.5 shadow-[0_10px_30px_rgb(0_0_0/0.45),0_0_0_1px_rgb(255_255_255/0.06)]"
     >
       <button
-        class="flex min-w-0 flex-1 items-center gap-3 text-left"
+        class="mp-press flex min-w-0 flex-1 items-center gap-3 text-left"
         aria-label="Open Now Playing"
         @click="m.playerOpen.value = true"
       >
-        <MpArtwork :src="m.session.value?.artworkUrl" size="size-11" rounded="rounded-lg" />
+        <MpArtwork
+          data-mini-art
+          :src="m.session.value?.artworkUrl"
+          size="size-11"
+          rounded="rounded-lg"
+        />
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[15px] font-semibold">{{ title }}</span>
           <span class="block truncate text-[13px] text-text-2">{{ subtitle }}</span>

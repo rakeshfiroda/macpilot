@@ -113,14 +113,14 @@ watch(error, (e) => e && (message.value = null));
       <div v-if="cap.enabled && tabs?.length" class="flex gap-4">
         <button
           v-if="!selecting"
-          class="text-[14px] text-accent disabled:opacity-40"
+          class="mp-press-text text-[14px] text-accent disabled:opacity-40"
           :disabled="loading"
           @click="load"
         >
           Refresh
         </button>
         <button
-          class="text-[14px] text-accent"
+          class="mp-press-text text-[14px] text-accent"
           @click="selecting ? endSelect() : (selecting = true)"
         >
           {{ selecting ? 'Done' : 'Select' }}

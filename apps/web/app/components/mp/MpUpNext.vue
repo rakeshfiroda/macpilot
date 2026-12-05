@@ -13,7 +13,7 @@ watch(
     <div class="flex items-center justify-between">
       <h2 class="text-[22px] font-bold tracking-[-0.02em]">Up Next</h2>
       <button
-        class="min-h-11 px-1 text-[17px] font-semibold text-accent"
+        class="mp-press-text min-h-11 px-1 text-[17px] font-semibold text-accent"
         data-autofocus
         @click="m.queueOpen.value = false"
       >
@@ -72,7 +72,8 @@ watch(
       <li
         v-for="(t, i) in m.upNext.value"
         :key="`${t.id}:${t.title}`"
-        class="flex items-center border-b border-border/50 last:border-0"
+        class="mp-rise flex items-center border-b border-border/50 last:border-0"
+        :style="{ animationDelay: `${Math.min(i, 8) * 30}ms` }"
       >
         <span class="w-6 shrink-0 text-right text-[13px] text-text-3 tabular-nums">{{
           i + 1

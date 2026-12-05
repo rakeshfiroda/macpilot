@@ -34,7 +34,11 @@ export function useAppearance() {
     set(a: Appearance) {
       current.value = a;
       localStorage.setItem(KEY, a);
-      applyAppearance(a);
+      // Cross-fade the whole page instead of an abrupt brightness jump, where supported.
+      const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
+      if (doc.startViewTransition && !prefersReducedMotion())
+        doc.startViewTransition(() => applyAppearance(a));
+      else applyAppearance(a);
     },
   };
 }

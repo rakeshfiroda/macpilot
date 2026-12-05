@@ -6,6 +6,8 @@ const STAR = 'm12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9
 const paths: Record<string, string[]> = {
   speaker: ['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14'],
   'speaker-off': ['M11 5 6 9H2v6h4l5 4V5z', 'm23 9-6 6M17 9l6 6'],
+  'speaker-low': ['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7'],
+  'speaker-zero': ['M11 5 6 9H2v6h4l5 4V5z'],
   mic: [
     'M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z',
     'M19 10v2a7 7 0 0 1-14 0v-2M12 19v3',

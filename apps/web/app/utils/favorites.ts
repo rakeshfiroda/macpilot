@@ -12,6 +12,7 @@ export interface FavoriteActionInfo {
 export function favoriteAction(id: FavoriteActionId, state: DeviceState): FavoriteActionInfo {
   const playing = state.media?.session?.playing === true;
   const muted = state.audio?.output?.muted === true;
+  const micMuted = state.audio?.input?.muted === true;
   switch (id) {
     case 'lock':
       return { label: 'Lock', icon: 'lock', capability: 'system.lock' };
@@ -33,6 +34,12 @@ export function favoriteAction(id: FavoriteActionId, state: DeviceState): Favori
         icon: muted ? 'speaker' : 'speaker-off',
         capability: 'audio.output.mute',
       };
+    case 'micMute':
+      return {
+        label: micMuted ? 'Unmute Mic' : 'Mute Mic',
+        icon: micMuted ? 'mic-off' : 'mic',
+        capability: 'audio.input.mute',
+      };
     case 'youtube':
       return { label: 'YouTube Music', icon: 'music', capability: 'media.open' };
   }
@@ -46,5 +53,6 @@ export const FAVORITE_ACTION_NAMES: Record<FavoriteActionId, string> = {
   next: 'Next song',
   awake1h: 'Remote Access for 1 hour',
   mute: 'Mute/Unmute',
+  micMute: 'Mute/Unmute microphone',
   youtube: 'Show YouTube Music',
 };

@@ -98,12 +98,14 @@ const limits = [10, 20, 50] as const;
           stroke-width="10"
           stroke-linecap="round"
           :stroke-dasharray="dash"
-          class="transition-[stroke-dasharray] duration-500"
+          class="transition-[stroke-dasharray] duration-[600ms] [transition-timing-function:var(--spring)]"
           :class="ringColor"
         />
       </svg>
       <div class="min-w-0">
-        <p class="text-[34px] leading-none font-bold tabular-nums">{{ battery.percent }}%</p>
+        <p class="text-[34px] leading-none font-bold">
+          <MpNumber :value="battery.percent ?? null" />%
+        </p>
         <p class="mt-1 flex items-center gap-1 text-[15px] text-text-2">
           <MpIcon v-if="battery.charging" name="bolt" size="size-4 text-success" />
           {{ battery.charging ? 'Charging' : battery.pluggedIn ? 'Plugged in' : 'On battery' }}
@@ -166,7 +168,7 @@ const limits = [10, 20, 50] as const;
         <button
           role="switch"
           :aria-checked="onlyWhileCharging"
-          class="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-[16px] disabled:opacity-40"
+          class="mp-press-row flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-[16px] disabled:opacity-40"
           :disabled="!awakeCap.enabled || c.pending.keepAwake"
           @click="setOption({ onlyWhileCharging: !onlyWhileCharging })"
         >

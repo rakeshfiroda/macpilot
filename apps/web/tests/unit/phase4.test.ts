@@ -56,7 +56,7 @@ describe('dashboard prefs', () => {
     ]);
     expect(p.widgets.map((w) => w.id).sort()).toEqual([...WIDGETS].sort());
     expect(p.hideUnsupported).toBe(false);
-    expect(p.favoriteActions).toEqual(['lock', 'next']);
+    expect(p.favoriteActions).toEqual(['lock', 'next', 'micMute']); // new action offered once
     expect(p.favoriteApps).toEqual([{ bundleId: 'com.apple.Safari', name: 'Safari' }]);
   });
 

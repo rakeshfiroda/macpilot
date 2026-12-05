@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { Spring } from '~/utils/spring';
 /**
  * Bottom sheet. Slides up from the bottom and leaves the same way (iOS drawer curve). It can be
  * swiped down to dismiss: while the finger is down the sheet follows it 1:1 (no transition) and
@@ -46,6 +47,7 @@ let startY = 0;
 let dy = 0;
 let dragging = false;
 let samples: Array<{ y: number; t: number }> = [];
+let snapBack: Spring | null = null;
 
 function setDrag(y: number) {
   const el = panel.value;
@@ -66,6 +68,15 @@ function onTouchStart(e: TouchEvent) {
   dy = 0;
   dragging = false;
   samples = [{ y: startY, t: e.timeStamp }];
+  if (snapBack?.moving) {
+    // Caught mid-snap: keep following from where the sheet is now (interruptible).
+    const at = snapBack.value;
+    snapBack.stop();
+    dragging = true;
+    dy = at;
+    startY -= at;
+    el.style.transition = 'none';
+  }
 }
 function onTouchMove(e: TouchEvent) {
   const el = panel.value;
@@ -92,23 +103,40 @@ function onTouchEnd() {
   dragging = false;
   const first = samples[0]!;
   const last = samples[samples.length - 1]!;
-  const velocity = (last.y - first.y) / Math.max(1, last.t - first.t); // px per ms
+  const velocity = ((last.y - first.y) / Math.max(1, last.t - first.t)) * 1000; // px per s
   samples = [];
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  el.style.transition = reduce ? 'none' : '';
   if (scrim.value) scrim.value.style.transition = '';
-  if (dy > el.offsetHeight * 0.3 || velocity > 0.5) {
-    // Leave from where the finger let go; the leave transition finishes the slide.
+  // Decide from where the flick would carry the sheet, not just where the finger let go.
+  const h = el.offsetHeight;
+  if (dy + project(velocity, 0.99) > h * 0.4 || velocity > 900) {
+    // Leave from here at the finger's speed: the remaining distance at that velocity, clamped.
+    const ms = Math.round(Math.min(320, Math.max(140, ((h - dy) / Math.max(velocity, 1)) * 1000)));
+    el.style.setProperty('--sheet-leave', `${ms}ms`);
+    el.style.transition = '';
     emit('close');
   } else {
-    el.style.transition = 'transform 260ms var(--ease-drawer)';
-    el.style.transform = '';
-    if (scrim.value) scrim.value.style.opacity = '';
-    setTimeout(() => el && (el.style.transition = ''), 280);
+    // Snap back with the finger's velocity handed to a spring (no seam between drag and motion).
+    el.style.transition = 'none';
+    snapBack?.stop();
+    snapBack = createSpring(dy, {
+      response: 0.3,
+      damping: 0.85,
+      onUpdate: (y) => setDrag(y),
+      onRest: () => {
+        el.style.transform = '';
+        el.style.transition = '';
+        if (scrim.value) scrim.value.style.opacity = '';
+      },
+    });
+    snapBack.to(0, velocity);
   }
 }
 function afterLeave() {
-  if (panel.value) panel.value.style.transform = '';
+  snapBack?.stop();
+  if (panel.value) {
+    panel.value.style.transform = '';
+    panel.value.style.removeProperty('--sheet-leave');
+  }
   if (scrim.value) scrim.value.style.opacity = '';
 }
 </script>
@@ -176,7 +204,7 @@ function afterLeave() {
   transition: transform 460ms var(--ease-drawer);
 }
 .mp-sheet-leave-active {
-  transition: transform 280ms var(--ease-drawer) !important;
+  transition: transform var(--sheet-leave, 280ms) var(--ease-drawer) !important;
 }
 .mp-sheet-enter-from,
 .mp-sheet-leave-to {

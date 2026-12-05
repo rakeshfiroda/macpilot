@@ -68,7 +68,9 @@ const offlineText = computed(
       <h2 id="speed-title" class="text-[15px] font-semibold">How fast your Mac answers</h2>
       <p class="mt-1 text-[34px] leading-none font-bold tabular-nums">
         <template v-if="typical !== null"
-          >{{ typical }}<span class="text-[17px] font-semibold text-text-2"> ms</span></template
+          ><MpNumber :value="typical" /><span class="text-[17px] font-semibold text-text-2">
+            ms</span
+          ></template
         >
         <template v-else>–</template>
       </p>

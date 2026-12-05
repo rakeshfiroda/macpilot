@@ -29,6 +29,14 @@ const cpuArea = computed(() =>
 // Inspect: the nearest sample to the finger.
 const svg = ref<SVGSVGElement | null>(null);
 const inspect = ref<number | null>(null);
+// The lines scroll one step per new sample (paused while inspecting a point).
+const lines = ref<SVGGElement | null>(null);
+useChartScroll(
+  lines,
+  () => W / (CAP - 1),
+  () => (inspect.value === null ? samples.value.at(-1)?.t : undefined),
+);
+
 function pick(e: PointerEvent) {
   const el = svg.value;
   const n = samples.value.length;
@@ -114,25 +122,27 @@ const point = computed(() => {
             vector-effect="non-scaling-stroke"
           />
         </g>
-        <path :d="cpuArea" class="text-accent" fill="currentColor" opacity="0.12" />
-        <path
-          :d="memPath"
-          class="text-success"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          vector-effect="non-scaling-stroke"
-          stroke-linejoin="round"
-        />
-        <path
-          :d="cpuPath"
-          class="text-accent"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          vector-effect="non-scaling-stroke"
-          stroke-linejoin="round"
-        />
+        <g ref="lines">
+          <path :d="cpuArea" class="text-accent" fill="currentColor" opacity="0.12" />
+          <path
+            :d="memPath"
+            class="text-success"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            vector-effect="non-scaling-stroke"
+            stroke-linejoin="round"
+          />
+          <path
+            :d="cpuPath"
+            class="text-accent"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            vector-effect="non-scaling-stroke"
+            stroke-linejoin="round"
+          />
+        </g>
         <line
           v-if="point"
           :x1="point.x"

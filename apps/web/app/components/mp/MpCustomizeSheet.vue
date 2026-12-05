@@ -174,7 +174,7 @@ function setHide(v: boolean) {
     <button
       role="switch"
       :aria-checked="prefs.hideUnsupported"
-      class="mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 text-left"
+      class="mp-press mt-3 flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl bg-surface-2 px-4 text-left"
       @click="setHide(!prefs.hideUnsupported)"
     >
       <span>
