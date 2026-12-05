@@ -14,13 +14,7 @@ async function sleep() {
 }
 watch(c.deviceOnline, (on) => on && (sleepSent.value = false));
 
-const awakeSheet = ref(false);
-async function setKeepAwake(enabled: boolean, durationMinutes?: number) {
-  const payload: { enabled: boolean; durationMinutes?: number } = { enabled };
-  if (durationMinutes) payload.durationMinutes = durationMinutes;
-  const o = await c.act('keepAwake', 'system.keepAwake', payload);
-  if (o.status === 'succeeded') awakeSheet.value = false;
-}
+const route = useRoute();
 const awakeSubtitle = computed(() => {
   const k = keepAwake.value;
   if (!k?.enabled) return 'Off';
@@ -77,7 +71,7 @@ const tileError = computed(
           :disabled="!awakeCap.enabled"
           :note="awakeCap.note"
           label="Remote Access Mode"
-          @press="awakeSheet = true"
+          @press="navigateTo(`/devices/${route.params.id}/power`)"
         >
           <template #icon><MpIcon name="cup" /></template>
         </MpTile>
@@ -134,43 +128,5 @@ const tileError = computed(
       @confirm="sleep"
       @close="confirmSleep = false"
     />
-
-    <MpSheet
-      :open="awakeSheet"
-      title="Remote Access Mode"
-      description="Keeps your Mac from sleeping when idle so this phone can reach it. The display can still turn off. It pauses on battery below the limit set on the Mac."
-      @close="awakeSheet = false"
-    >
-      <div class="flex flex-col gap-2">
-        <div class="grid grid-cols-3 gap-2">
-          <UiButton
-            variant="secondary"
-            :disabled="c.pending.keepAwake"
-            @click="setKeepAwake(true, 60)"
-            >1 hour</UiButton
-          >
-          <UiButton
-            variant="secondary"
-            :disabled="c.pending.keepAwake"
-            @click="setKeepAwake(true, 240)"
-            >4 hours</UiButton
-          >
-          <UiButton variant="secondary" :disabled="c.pending.keepAwake" @click="setKeepAwake(true)"
-            >Until off</UiButton
-          >
-        </div>
-        <UiButton
-          v-if="keepAwake?.enabled"
-          variant="danger"
-          :loading="c.pending.keepAwake"
-          @click="setKeepAwake(false)"
-          >Turn off</UiButton
-        >
-        <p v-if="c.errors.keepAwake" class="text-[14px] text-danger" role="alert">
-          {{ c.errors.keepAwake }}
-        </p>
-        <UiButton variant="ghost" @click="awakeSheet = false">Cancel</UiButton>
-      </div>
-    </MpSheet>
   </div>
 </template>
