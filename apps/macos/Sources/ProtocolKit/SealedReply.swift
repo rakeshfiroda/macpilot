@@ -3,7 +3,7 @@ import Foundation
 
 /// One-off encryption for sensitive results (clipboard.read), matching packages/protocol
 /// src/sealedBox.ts: ECDH P-256 with the phone's one-off key from the signed command, then
-/// HKDF-SHA256 (salt = command id, info below) and AES-256-GCM with the command id as additional
+/// HKDF-SHA256 (salt = context, info below) and AES-256-GCM with the context as additional
 /// data. Box = base64url(nonce[12] || ciphertext || tag[16]). Keeps the text unreadable to the
 /// relay; it is not a claim that MacPilot is end-to-end encrypted.
 public enum SealedReply {

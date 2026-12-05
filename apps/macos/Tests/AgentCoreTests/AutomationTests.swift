@@ -394,7 +394,8 @@ final class Phase5RouterTests: XCTestCase {
         XCTAssertEqual(read.status, .succeeded)
         XCTAssertNil(read.result?["text"])
         let text = try SealedReply.open(try XCTUnwrap(read.result?["box"]?.stringValue),
-                                        from: try XCTUnwrap(read.result?["publicKey"]?.stringValue), with: phoneKey, context: id)
+                                        from: try XCTUnwrap(read.result?["publicKey"]?.stringValue), with: phoneKey,
+                                        context: try XCTUnwrap(pub.stringValue))
         XCTAssertEqual(text, "copied on the Mac")
 
         clipboard.content = .privateItem

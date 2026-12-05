@@ -47,7 +47,7 @@ const store = useControllerStore();
 const deviceName = computed(
   () => c.state.value.device?.name ?? store.devices.find((d) => d.id === deviceId)?.name ?? 'Mac',
 );
-const wide = new Set<WidgetId>(['favorites', 'actions']);
+const wide = new Set<WidgetId>(['favorites', 'scenes', 'actions']);
 </script>
 
 <template>
@@ -67,6 +67,8 @@ const wide = new Set<WidgetId>(['favorites', 'actions']);
     >
       <div v-for="w in shown" :key="w.id" :class="wide.has(w.id) ? 'md:col-span-2' : ''">
         <WidgetFavorites v-if="w.id === 'favorites'" />
+        <WidgetScenes v-else-if="w.id === 'scenes'" />
+        <WidgetClipboard v-else-if="w.id === 'clipboard'" />
         <WidgetNowPlaying v-else-if="w.id === 'nowPlaying'" />
         <MpAudioCard v-else-if="w.id === 'output'" scope="output" />
         <WidgetActions v-else-if="w.id === 'actions'" />

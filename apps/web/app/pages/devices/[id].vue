@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { DEVICE_KEY } from '~/composables/useDeviceControl';
 import { MUSIC_KEY, createMusic } from '~/composables/useMusic';
+import { AUTOMATION_KEY, createAutomation } from '~/composables/useAutomation';
 
 const route = useRoute();
 const deviceId = String(route.params.id);
@@ -15,11 +16,14 @@ const deviceName = computed(
 
 const music = createMusic(c, deviceId);
 provide(MUSIC_KEY, music);
+provide(AUTOMATION_KEY, createAutomation(c, deviceId));
 onBeforeUnmount(() => music.dispose());
 
 // Page transition direction: tabs cross-fade; sub-pages push in from the right and pop back.
-const SUB_PAGES = ['/cpu', '/power', '/connection', '/activity'];
-const depth = (path: string) => (SUB_PAGES.some((p) => path.endsWith(p)) ? 1 : 0);
+const SUB_PAGES = ['/cpu', '/power', '/connection', '/activity', '/automations'];
+const EDITORS = ['/scene', '/schedule'];
+const depth = (path: string) =>
+  EDITORS.some((p) => path.endsWith(p)) ? 2 : SUB_PAGES.some((p) => path.endsWith(p)) ? 1 : 0;
 const pageTransition = ref('mp-page');
 const stopGuard = useRouter().beforeEach((to, from) => {
   const d = depth(to.path) - depth(from.path);
@@ -54,6 +58,12 @@ function isActive(to: string) {
     '/monitor': ['/cpu', '/power'],
   };
   if (sub[to]?.some((p) => route.path.startsWith(base + p))) return true;
+  // Automations and its editors belong to Control.
+  if (
+    to === '' &&
+    ['/automations', '/scene', '/schedule'].some((p) => route.path.startsWith(base + p))
+  )
+    return true;
   return to === ''
     ? route.path === base || route.path === `${base}/`
     : route.path.startsWith(base + to);

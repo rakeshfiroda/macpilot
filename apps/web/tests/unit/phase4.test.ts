@@ -50,7 +50,8 @@ describe('dashboard prefs', () => {
         { bundleId: 'com.apple.Safari', name: 'dupe' },
       ],
     });
-    expect(p.widgets.slice(0, 2)).toEqual([
+    const stored = p.widgets.filter((w) => w.id === 'battery' || w.id === 'output');
+    expect(stored).toEqual([
       { id: 'battery', visible: false },
       { id: 'output', visible: true },
     ]);
@@ -67,9 +68,9 @@ describe('dashboard prefs', () => {
 
   it('moves widgets within bounds', () => {
     const w = defaultPrefs().widgets;
-    expect(moveWidget(w, 'nowPlaying', -1).map((x) => x.id)[0]).toBe('nowPlaying');
+    expect(moveWidget(w, 'scenes', -1).map((x) => x.id)[0]).toBe('scenes');
     expect(moveWidget(w, 'favorites', -1)).toBe(w);
-    expect(moveWidget(w, 'battery', 1)).toBe(w);
+    expect(moveWidget(w, 'clipboard', 1)).toBe(w);
   });
 });
 

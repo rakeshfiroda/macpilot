@@ -244,6 +244,26 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await page.getByRole('link', { name: 'Battery and power' }).click();
   await expect(page.getByRole('heading', { name: 'Remote Access Mode' })).toBeVisible();
 
+  // Scenes and clipboard widgets render (disabled while the Mac is offline), and the
+  // automation pages open: scene editor with the step picker, schedule editor.
+  await page.goto(`/devices/${deviceId}`);
+  await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Clipboard' })).toBeVisible();
+  await page.goto(`/devices/${deviceId}/settings`);
+  await page.getByRole('link', { name: /Scenes and schedules/ }).click();
+  await expect(page.getByRole('heading', { name: 'Automations' })).toBeVisible();
+  await page.getByRole('radio', { name: 'Schedules' }).click();
+  await expect(page.getByText('No schedules yet')).toBeVisible();
+  await page.goto(`/devices/${deviceId}/scene`);
+  await page.getByRole('button', { name: 'Good Night' }).click();
+  await expect(page.getByText('Pause music')).toBeVisible();
+  await expect(page.getByText(/puts the Mac to sleep/)).toBeVisible();
+  await page.getByRole('button', { name: /Add step/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Add step' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.goto(`/devices/${deviceId}/schedule`);
+  await expect(page.getByRole('heading', { name: 'New Schedule' })).toBeVisible();
+
   // No screen scrolls sideways on a phone.
   for (const tab of [
     '',
@@ -255,6 +275,9 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
     '/settings',
     '/connection',
     '/activity',
+    '/automations',
+    '/scene',
+    '/schedule',
   ]) {
     await page.goto(`/devices/${deviceId}${tab}`);
     await page.waitForLoadState('networkidle');

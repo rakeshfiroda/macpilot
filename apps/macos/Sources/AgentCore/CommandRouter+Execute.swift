@@ -176,7 +176,8 @@ extension CommandRouter {
                     throw ClipboardRefusal.privateItem
                 case .text(let full):
                     let text = String(full.prefix(Self.clipboardMaxCharacters))
-                    let sealed = try SealedReply.seal(text, to: key, context: id)
+                    // Bound to the phone's one-off key, which is inside this signed command.
+                    let sealed = try SealedReply.seal(text, to: key, context: key)
                     return RouterOutput(results: [result(id, .succeeded, result: [
                         "empty": false, "publicKey": .string(sealed.publicKey), "box": .string(sealed.box),
                         "characters": .number(Double(text.count)), "truncated": .bool(text.count < full.count),

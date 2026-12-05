@@ -106,6 +106,12 @@ async function signOut() {
         </MpRow>
       </button>
       <MpRow
+        label="Scenes and schedules"
+        :to="`${base}/automations`"
+        icon="sparkles"
+        icon-bg="#bf5af2"
+      />
+      <MpRow
         label="Activity"
         :value="todayCount ? `${todayCount} today` : ''"
         :to="`${base}/activity`"

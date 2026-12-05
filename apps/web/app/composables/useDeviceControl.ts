@@ -30,6 +30,7 @@ const REASONS: Record<string, string> = {
   VERSION_INCOMPATIBLE: 'Update MacPilot on the Mac',
   BROWSER_REQUIRED: 'Open Chrome on the Mac',
   EXTENSION_REQUIRED: 'Turn on the MacPilot Chrome extension',
+  OFF_IN_MAC_SETTINGS: 'Turn on in MacPilot Settings on the Mac',
 };
 
 export function failureMessage(o: CommandOutcome): string {

@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { sceneProblems } from '@macpilot/protocol';
+import {
+  SCENE_TEMPLATES,
+  STEP_KINDS,
+  cleanSchedule,
+  daysText,
+  newStep,
+  sceneSummary,
+  stepText,
+  triggerText,
+  type Schedule,
+} from '../../app/utils/automation';
+import { WIDGETS, defaultPrefs, normalizePrefs } from '../../app/utils/prefs';
+import { COMMAND_ICONS, COMMAND_LABELS } from '../../app/utils/history';
+import { moveItem } from '../../app/composables/useDragReorder';
+
+const ID = '11111111-1111-4111-8111-111111111111';
+
+describe('scene steps', () => {
+  it('every step kind starts from valid defaults (except ones the person must fill in)', () => {
+    for (const k of STEP_KINDS) {
+      const step = newStep(k.type);
+      const problems = sceneProblems({ id: ID, name: 'x', icon: 'star', steps: [step] });
+      const mustFill = ['app', 'outputDevice', 'inputDevice', 'url'].includes(k.editor);
+      if (!mustFill) expect(problems, k.type).toEqual([]);
+    }
+  });
+  it('describes steps in plain words', () => {
+    expect(stepText({ type: 'audio.output.setVolume', payload: { volume: 20 } })).toBe(
+      'Set volume to 20%',
+    );
+    expect(stepText({ type: 'automation.wait', payload: { seconds: 3 } })).toBe('Wait 3 s');
+    expect(
+      stepText({ type: 'system.keepAwake', payload: { enabled: true, durationMinutes: 240 } }),
+    ).toBe('Remote Access Mode for 4 hours');
+    expect(
+      stepText({ type: 'apps.launch', payload: { bundleId: 'com.apple.Safari' } }, () => 'Safari'),
+    ).toBe('Open Safari');
+    expect(stepText({ type: 'apps.quit', payload: { bundleId: 'com.apple.Notes' } })).toBe(
+      'Quit Notes',
+    );
+    expect(stepText({ type: 'system.openURL', payload: { url: 'https://example.com/a' } })).toBe(
+      'Open example.com',
+    );
+  });
+  it('summarises a scene without waits and counts the rest', () => {
+    const s = {
+      steps: [
+        { type: 'media.pause', payload: {} },
+        { type: 'automation.wait', payload: { seconds: 2 } },
+        { type: 'audio.output.mute', payload: {} },
+        { type: 'system.lock', payload: {} },
+      ],
+    } as Parameters<typeof sceneSummary>[0];
+    expect(sceneSummary(s)).toBe('Pause music · Mute sound · +1');
+  });
+  it('templates are valid scenes', () => {
+    for (const t of SCENE_TEMPLATES)
+      expect(sceneProblems({ id: ID, name: t.name, icon: t.icon, steps: t.steps })).toEqual([]);
+  });
+  it('moves an item', () => {
+    expect(moveItem(['a', 'b', 'c'], 0, 2)).toEqual(['b', 'c', 'a']);
+    expect(moveItem(['a', 'b', 'c'], 2, 0)).toEqual(['c', 'a', 'b']);
+  });
+});
+
+describe('schedules', () => {
+  const base: Schedule = {
+    id: ID,
+    sceneId: ID,
+    enabled: true,
+    trigger: { kind: 'time', at: '07:30', days: [5, 1, 2, 3, 4], timeZone: 'Europe/London' },
+    missed: 'runOnWake',
+    cooldownMinutes: 5,
+  };
+  it('describes triggers', () => {
+    expect(triggerText(base.trigger, undefined, 'en-US')).toBe('Weekdays at 7:30 AM');
+    expect(triggerText({ kind: 'battery', batteryBelow: 20 })).toBe('When battery drops below 20%');
+    expect(triggerText({ kind: 'charging', charging: false })).toBe('When unplugged');
+    expect(triggerText({ kind: 'appLaunched', bundleId: 'us.zoom.xos' }, () => 'Zoom')).toBe(
+      'When Zoom opens',
+    );
+    expect(daysText([0, 6])).toBe('Weekends');
+    expect(daysText([])).toBe('Every day');
+  });
+  it('cleans the payload: only fields for the trigger kind, sorted days, empty conditions dropped', () => {
+    const c = cleanSchedule({ ...base, name: '  ', conditions: { mediaPlaying: undefined } });
+    expect(c.trigger).toEqual({
+      kind: 'time',
+      at: '07:30',
+      timeZone: 'Europe/London',
+      days: [1, 2, 3, 4, 5],
+    });
+    expect(c.name).toBeUndefined();
+    expect(c.conditions).toBeUndefined();
+    const ev = cleanSchedule({
+      ...base,
+      trigger: { kind: 'battery', batteryBelow: 20, at: '07:30', days: [1] },
+      conditions: { betweenStart: '22:00' },
+    });
+    expect(ev.trigger).toEqual({ kind: 'battery', batteryBelow: 20 });
+    expect(ev.missed).toBe('skip'); // only time schedules can run on wake
+    expect(ev.conditions).toBeUndefined(); // a window needs both ends
+  });
+  it('every day sends no day list', () => {
+    const c = cleanSchedule({ ...base, trigger: { ...base.trigger, days: [0, 1, 2, 3, 4, 5, 6] } });
+    expect(c.trigger.days).toBeUndefined();
+  });
+});
+
+describe('phase 5 widgets and history', () => {
+  it('adds the scene and clipboard widgets to older saved layouts, in place', () => {
+    expect(WIDGETS).toContain('scenes');
+    expect(WIDGETS).toContain('clipboard');
+    const old = normalizePrefs({
+      widgets: [
+        { id: 'favorites', visible: true },
+        { id: 'nowPlaying', visible: false },
+      ],
+    });
+    const ids = old.widgets.map((w) => w.id);
+    expect(ids.indexOf('scenes')).toBe(ids.indexOf('favorites') + 1);
+    expect(old.widgets.find((w) => w.id === 'nowPlaying')?.visible).toBe(false);
+    expect(defaultPrefs().widgets.map((w) => w.id)).toEqual([...WIDGETS]);
+  });
+  it('labels and icons the new commands', () => {
+    for (const t of [
+      'automation.execute',
+      'automation.saveScene',
+      'automation.saveSchedule',
+      'clipboard.write',
+      'clipboard.read',
+      'system.openURL',
+    ]) {
+      expect(COMMAND_LABELS[t], t).toBeTruthy();
+      expect(COMMAND_ICONS[t], t).toBeTruthy();
+    }
+  });
+});

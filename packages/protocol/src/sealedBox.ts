@@ -1,8 +1,8 @@
 /**
  * One-off encryption for sensitive results (clipboard.read): the phone sends a fresh P-256 ECDH
  * public key inside its signed command; the Mac answers with its own one-off public key and
- * AES-256-GCM ciphertext. Key = HKDF-SHA256(ECDH x-coordinate, salt = commandId, info below).
- * Box = base64url(iv[12] || ciphertext || tag[16]); additional data = commandId.
+ * AES-256-GCM ciphertext. Key = HKDF-SHA256(ECDH x-coordinate, salt = context, info below).
+ * Box = base64url(iv[12] || ciphertext || tag[16]); additional data = context.
  * This keeps the text unreadable to the relay (Ably). It does not authenticate the sender beyond
  * the command being answered, and the rest of MacPilot is not end-to-end encrypted.
  */

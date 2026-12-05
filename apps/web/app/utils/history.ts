@@ -25,6 +25,7 @@ export const HISTORY_HIDDEN: ReadonlySet<string> = new Set([
   'media.search',
   'browser.listTabs',
   'system.getInfo',
+  'automation.list',
 ]);
 
 export const COMMAND_LABELS: Record<string, string> = {
@@ -62,6 +63,15 @@ export const COMMAND_LABELS: Record<string, string> = {
   'browser.activateTab': 'Show tab',
   'browser.reloadTab': 'Reload tab',
   'browser.closeTabs': 'Close tabs',
+  'automation.saveScene': 'Save scene',
+  'automation.deleteScene': 'Delete scene',
+  'automation.saveSchedule': 'Save schedule',
+  'automation.deleteSchedule': 'Delete schedule',
+  'automation.execute': 'Run scene',
+  'automation.cancel': 'Stop scene',
+  'clipboard.write': 'Send to clipboard',
+  'clipboard.read': 'Get clipboard',
+  'system.openURL': 'Open link on Mac',
 };
 
 export const STATUS_TEXT: Record<string, string> = {
@@ -162,6 +172,15 @@ export const COMMAND_ICONS: Record<string, string> = {
   'browser.activateTab': 'globe',
   'browser.reloadTab': 'refresh',
   'browser.closeTabs': 'x',
+  'automation.saveScene': 'edit',
+  'automation.deleteScene': 'trash',
+  'automation.saveSchedule': 'clock',
+  'automation.deleteSchedule': 'trash',
+  'automation.execute': 'sparkles',
+  'automation.cancel': 'stop',
+  'clipboard.write': 'clipboard',
+  'clipboard.read': 'clipboard',
+  'system.openURL': 'globe',
 };
 
 export function commandIcon(type: string): string {

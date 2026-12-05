@@ -4,17 +4,21 @@
  */
 export const WIDGETS = [
   'favorites',
+  'scenes',
   'nowPlaying',
   'output',
   'actions',
   'brightness',
   'input',
   'battery',
+  'clipboard',
 ] as const;
 export type WidgetId = (typeof WIDGETS)[number];
 
 export const WIDGET_INFO: Record<WidgetId, { title: string; icon: string }> = {
   favorites: { title: 'Favorites', icon: 'star' },
+  scenes: { title: 'Scenes', icon: 'sparkles' },
+  clipboard: { title: 'Clipboard', icon: 'clipboard' },
   nowPlaying: { title: 'Now Playing', icon: 'music' },
   output: { title: 'Sound', icon: 'speaker' },
   actions: { title: 'Mac Actions', icon: 'grid' },
@@ -67,7 +71,10 @@ export function defaultPrefs(): DashboardPrefs {
   };
 }
 
-/** Reads stored preferences defensively: unknown entries dropped, new widgets added at the end. */
+/**
+ * Reads stored preferences defensively: unknown entries dropped, widgets added since the layout
+ * was saved placed after the widget that precedes them in the default order.
+ */
 export function normalizePrefs(raw: unknown): DashboardPrefs {
   const d = defaultPrefs();
   if (!raw || typeof raw !== 'object') return d;
@@ -83,7 +90,15 @@ export function normalizePrefs(raw: unknown): DashboardPrefs {
       widgets.push({ id: id as WidgetId, visible: w.visible !== false });
     }
   }
-  for (const id of WIDGETS) if (!seen.has(id)) widgets.push({ id, visible: true });
+  WIDGETS.forEach((id, i) => {
+    if (seen.has(id)) return;
+    const prev = WIDGETS.slice(0, i)
+      .reverse()
+      .find((p) => seen.has(p));
+    const at = prev ? widgets.findIndex((w) => w.id === prev) + 1 : widgets.length;
+    widgets.splice(at, 0, { id, visible: true });
+    seen.add(id);
+  });
 
   const actions = Array.isArray(r.favoriteActions)
     ? [...new Set(r.favoriteActions)].filter((a): a is FavoriteActionId =>
