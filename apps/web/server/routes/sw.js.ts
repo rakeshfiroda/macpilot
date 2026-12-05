@@ -3,14 +3,14 @@ import { setResponseHeaders } from 'h3';
 /**
  * The service worker, versioned by the build so each deploy installs a fresh cache.
  *
- * What it caches: the app shell (`/`), the hashed `/_nuxt/` files, icons and the manifest. What it
+ * What it caches (never an HTML page under `/_nuxt/`): the app shell (`/`), the hashed `/_nuxt/` files, icons and the manifest. What it
  * never touches: `/api/*`, anything that is not a GET, and other origins (Supabase, Ably). So no
  * session, token, command or device data is ever stored by the worker.
  */
 function workerSource(version: string): string {
   return `'use strict';
 const VERSION = ${JSON.stringify(version)};
-const CACHE = 'mp-shell-' + VERSION;
+const CACHE = 'mp-shell-v2-' + VERSION;
 const STATIC = ['/manifest.webmanifest', '/icon.svg', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -22,7 +22,12 @@ self.addEventListener('install', (event) => {
     const assets = new Set(STATIC);
     for (const m of html.matchAll(/["'](\\/_nuxt\\/[^"'?#]+)["']/g)) assets.add(m[1]);
     await cache.put('/', res);
-    await cache.addAll([...assets]);
+    for (const a of assets) {
+      const r = await fetch(a, { cache: 'no-store', credentials: 'same-origin' });
+      const type = r.headers.get('content-type') || '';
+      if (!r.ok || (a.startsWith('/_nuxt/') && type.includes('text/html'))) throw new Error('asset unavailable: ' + a);
+      await cache.put(a, r);
+    }
   })());
 });
 
@@ -57,7 +62,9 @@ self.addEventListener('fetch', (event) => {
       const hit = await cache.match(req);
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok && res.type === 'basic') await cache.put(req, res.clone());
+      // Only real build files are kept: never an HTML page served in place of a missing file.
+      const type = res.headers.get('content-type') || '';
+      if (res.ok && res.type === 'basic' && !type.includes('text/html')) await cache.put(req, res.clone());
       return res;
     })());
   }

@@ -3,4 +3,5 @@
     <NuxtPage />
   </NuxtLayout>
   <MpSystemBar />
+  <MpLoadError />
 </template>

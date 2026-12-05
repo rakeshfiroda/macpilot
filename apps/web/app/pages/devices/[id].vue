@@ -139,7 +139,9 @@ function isActive(to: string) {
         </MpCollapse>
       </div>
       <div class="relative">
-        <NuxtPage :transition="{ name: pageTransition }" />
+        <MpBoundary label="This screen" :reset-key="route.path">
+          <NuxtPage :transition="{ name: pageTransition }" />
+        </MpBoundary>
       </div>
       <Transition name="mp-drop">
         <MpMiniPlayer v-if="showMini" />

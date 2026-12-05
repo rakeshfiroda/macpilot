@@ -66,15 +66,17 @@ const wide = new Set<WidgetId>(['favorites', 'scenes', 'actions']);
       class="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:items-start"
     >
       <div v-for="w in shown" :key="w.id" :class="wide.has(w.id) ? 'md:col-span-2' : ''">
-        <WidgetFavorites v-if="w.id === 'favorites'" />
-        <WidgetScenes v-else-if="w.id === 'scenes'" />
-        <WidgetClipboard v-else-if="w.id === 'clipboard'" />
-        <WidgetNowPlaying v-else-if="w.id === 'nowPlaying'" />
-        <MpAudioCard v-else-if="w.id === 'output'" scope="output" />
-        <WidgetActions v-else-if="w.id === 'actions'" />
-        <WidgetBrightness v-else-if="w.id === 'brightness'" />
-        <MpAudioCard v-else-if="w.id === 'input'" scope="input" />
-        <WidgetBattery v-else-if="w.id === 'battery'" />
+        <MpBoundary :label="WIDGET_INFO[w.id].title">
+          <WidgetFavorites v-if="w.id === 'favorites'" />
+          <WidgetScenes v-else-if="w.id === 'scenes'" />
+          <WidgetClipboard v-else-if="w.id === 'clipboard'" />
+          <WidgetNowPlaying v-else-if="w.id === 'nowPlaying'" />
+          <MpAudioCard v-else-if="w.id === 'output'" scope="output" />
+          <WidgetActions v-else-if="w.id === 'actions'" />
+          <WidgetBrightness v-else-if="w.id === 'brightness'" />
+          <MpAudioCard v-else-if="w.id === 'input'" scope="input" />
+          <WidgetBattery v-else-if="w.id === 'battery'" />
+        </MpBoundary>
       </div>
     </TransitionGroup>
     <p v-if="!shown.length" class="py-10 text-center text-[15px] text-text-2">

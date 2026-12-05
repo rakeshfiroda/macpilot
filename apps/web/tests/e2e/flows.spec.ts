@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import postgres from 'postgres';
 import { SignJWT, importJWK } from 'jose';
@@ -90,6 +90,40 @@ test('sign-in page: validation and wrong code', async ({ page }) => {
   await expect(page.getByRole('button', { name: /Resend in 0:\d\d/ })).toBeDisabled();
   await page.getByLabel('6-digit code').fill('000000');
   await expect(page.getByText('Token has expired or is invalid')).toBeVisible();
+});
+
+test.describe('a screen that cannot load', () => {
+  // Requests from a service worker skip page.route; block the worker so the test sees them.
+  test.use({ serviceWorkers: 'block' });
+  test('shows the error with Reload instead of loading forever', async ({ page }) => {
+    const db = sql();
+    const email = `${crypto.randomUUID()}@example.test`;
+    const userId = await newUser(db, email);
+    await db.end();
+    await signIn(page, userId, email);
+    // The device screen's code file can no longer be downloaded (as when a cached copy of the
+    // app asks for a file the server no longer has).
+    const chunk = readdirSync('.output/public/_nuxt').find(
+      (f) =>
+        f.endsWith('.js') &&
+        readFileSync(`.output/public/_nuxt/${f}`, 'utf8').includes(
+          'This phone is not paired with this Mac yet',
+        ),
+    );
+    expect(chunk).toBeTruthy();
+    await page.route(`**/_nuxt/${chunk}`, (r) => r.abort());
+    const target = '/devices/00000000-0000-4000-8000-000000000000';
+    await page.goto(target);
+    const notice = page.getByRole('alertdialog');
+    await expect(notice).toBeVisible({ timeout: 15_000 });
+    await expect(notice.getByRole('heading')).toHaveText(/didn't load|taking too long/);
+    await expect(notice.getByRole('button', { name: 'Reload' })).toBeVisible();
+    await page.screenshot({ path: 'test-results/load-error.png' });
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await notice.getByRole('button', { name: 'Reload' }).click();
+    await expect(page).toHaveURL(new RegExp(target));
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  });
 });
 
 test('link a Mac, pair this phone, open controls (offline realtime)', async ({ page }) => {
