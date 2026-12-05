@@ -1,2 +1,4 @@
 # Chrome extension manifest public key (fixes the extension ID; not a secret). Later commits mark the line gitleaks:allow.
 27d32b9628837a18bbb38e766e3ed2c9d6a0a98e:apps/extension/wxt.config.ts:generic-api-key:9
+# Test-only P-256 scalar for the sealed-reply fixture (generated for the test, protects nothing).
+798cd9e1c0a87327e8474bcff7a0525ede0b2ef3:contracts/fixtures/sealed-reply.json:generic-api-key:3

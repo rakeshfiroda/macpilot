@@ -2,1095 +2,967 @@
 /* eslint-disable */
 
 export interface ApiError {
-  error: {
-    code: string;
-    message: string;
-    requestId: string;
-    retryable: boolean;
-  };
+error: {
+code: string
+message: string
+requestId: string
+retryable: boolean
+}
 }
 
 export interface CapabilityMap {
-  [k: string]:
-    | {
-        supported: boolean;
-        enabled: boolean;
-        reason?:
-          | 'UNSUPPORTED_HARDWARE'
-          | 'UNSUPPORTED_OS'
-          | 'PERMISSION_REQUIRED'
-          | 'DISABLED_BY_USER'
-          | 'TEMPORARILY_UNAVAILABLE'
-          | 'VERSION_INCOMPATIBLE'
-          | 'NO_DEVICE'
-          | 'EXTENSION_REQUIRED'
-          | 'BROWSER_REQUIRED'
-          | 'OFF_IN_MAC_SETTINGS';
-      }
-    | undefined;
+[k: string]: {
+supported: boolean
+enabled: boolean
+reason?: ("UNSUPPORTED_HARDWARE" | "UNSUPPORTED_OS" | "PERMISSION_REQUIRED" | "DISABLED_BY_USER" | "TEMPORARILY_UNAVAILABLE" | "VERSION_INCOMPATIBLE" | "NO_DEVICE" | "EXTENSION_REQUIRED" | "BROWSER_REQUIRED" | "OFF_IN_MAC_SETTINGS")
+} | undefined
 }
 
-export type Uuid = string;
+export type Uuid = string
 
 /**
  * Logical command. Serialized to a UTF-8 JSON string and signed by the controller; see signed-command.
  */
 export interface CommandEnvelope {
-  protocolVersion: number;
-  commandId: Uuid;
-  deviceId: Uuid;
-  controllerId: Uuid;
-  type: string;
-  /**
-   * Unix epoch milliseconds
-   */
-  issuedAt: number;
-  /**
-   * Unix epoch milliseconds
-   */
-  expiresAt: number;
-  /**
-   * base64url, at least 128 bits
-   */
-  nonce: string;
-  keyId: Uuid;
-  payload: {};
+protocolVersion: number
+commandId: Uuid
+deviceId: Uuid
+controllerId: Uuid
+type: string
+/**
+ * Unix epoch milliseconds
+ */
+issuedAt: number
+/**
+ * Unix epoch milliseconds
+ */
+expiresAt: number
+/**
+ * base64url, at least 128 bits
+ */
+nonce: string
+keyId: Uuid
+payload: {
+
+}
 }
 
 export interface CommandResult {
-  type: 'command.result';
-  commandId: string;
-  deviceId: string;
-  /**
-   * `accepted` is the only non-terminal status (pre-execution acknowledgement).
-   */
-  status:
-    | 'accepted'
-    | 'succeeded'
-    | 'failed'
-    | 'rejected'
-    | 'expired'
-    | 'unsupported'
-    | 'permission_denied'
-    | 'cancelled'
-    | 'timed_out'
-    | 'result_unknown';
-  timestamp: number;
-  result?: {};
-  error?: CommandError;
-  /**
-   * Device state revision after execution, if state changed
-   */
-  stateRevision?: number;
+type: "command.result"
+commandId: string
+deviceId: string
+/**
+ * `accepted` is the only non-terminal status (pre-execution acknowledgement).
+ */
+status: ("accepted" | "succeeded" | "failed" | "rejected" | "expired" | "unsupported" | "permission_denied" | "cancelled" | "timed_out" | "result_unknown")
+timestamp: number
+result?: {
+
+}
+error?: CommandError
+/**
+ * Device state revision after execution, if state changed
+ */
+stateRevision?: number
 }
 export interface CommandError {
-  code: string;
-  message: string;
-  retryable: boolean;
+code: string
+message: string
+retryable: boolean
 }
 
 /**
  * Authoritative device state as published by the Mac agent. Every category is optional; absent means unknown.
  */
 export interface DeviceState {
-  device?: {
-    name?: string;
-    model?: string;
-    osVersion?: string;
-    architecture?: 'arm64' | 'x86_64';
-    agentVersion?: string;
-  };
-  connection?: {
-    remoteAccessPaused?: boolean;
-  };
-  audio?: {
-    output?: {
-      deviceName?: string | null;
-      volume?: number | null;
-      muted?: boolean | null;
-      deviceId?: string | null;
-      /**
-       * @maxItems 32
-       */
-      devices?: {
-        id: string;
-        name: string;
-      }[];
-    };
-    input?: {
-      deviceId?: string | null;
-      deviceName?: string | null;
-      volume?: number | null;
-      muted?: boolean | null;
-      /**
-       * @maxItems 32
-       */
-      devices?: {
-        id: string;
-        name: string;
-      }[];
-    };
-  };
-  power?: {
-    battery?: null | {
-      percent?: number;
-      charging?: boolean;
-      pluggedIn?: boolean;
-      minutesRemaining?: number | null;
-    };
-    thermalState?: 'nominal' | 'fair' | 'serious' | 'critical';
-    keepAwake?: {
-      enabled?: boolean;
-      active?: boolean;
-      until?: number | null;
-      onlyWhileCharging?: boolean;
-      minBatteryPercent?: number | null;
-      reason?: null | 'user' | 'battery_low' | 'unplugged' | 'expired';
-    };
-  };
-  monitor?: {
-    live?: boolean;
-    sampledAt?: number | null;
-    cpuPercent?: number | null;
-    memory?: {
-      usedBytes?: number;
-      totalBytes?: number;
-      pressure?: 'normal' | 'warning' | 'critical';
-    };
-    disk?: {
-      freeBytes?: number;
-      totalBytes?: number;
-    };
-    uptimeSeconds?: number | null;
-  };
-  apps?: {
-    /**
-     * @maxItems 200
-     */
-    running?: {
-      bundleId: string;
-      name: string;
-      active: boolean;
-    }[];
-  };
-  permissions?: {
-    accessibility?: boolean;
-  };
-  display?: {
-    hasBuiltIn?: boolean;
-  };
-  capabilities?: CapabilityMap;
-  media?: {
-    /**
-     * Now playing in the selected browser media player. Published as one object.
-     */
-    session?: {
-      status:
-        | 'chrome_not_running'
-        | 'no_extension'
-        | 'no_player'
-        | 'signed_out'
-        | 'incompatible'
-        | 'ready';
-      provider?: 'youtube_music' | null;
-      tabId?: number | null;
-      title?: string | null;
-      artist?: string | null;
-      album?: string | null;
-      artworkUrl?: string | null;
-      playing?: boolean;
-      positionSeconds?: number | null;
-      durationSeconds?: number | null;
-      positionAt?: number | null;
-      volume?: number | null;
-      shuffle?: boolean | null;
-      repeat?: 'off' | 'all' | 'one' | null;
-      supports?: {
-        seek?: boolean;
-        volume?: boolean;
-        shuffle?: boolean;
-        repeat?: boolean;
-        queue?: boolean;
-        search?: boolean;
-      };
-      message?: string | null;
-    };
-  };
-  browser?: {
-    chromeRunning?: boolean;
-    extensionConnected?: boolean;
-    extensionVersion?: string | null;
-  };
-  /**
-   * Scenes and schedules stored on the Mac. `revision` changes whenever a definition changes; fetch them with automation.list.
-   */
-  automation?: {
-    revision?: number;
-    awaitingApproval?: number;
-    running?: {
-      runId: string;
-      sceneId: string;
-      sceneName: string;
-      step: number;
-      of: number;
-      startedAt: number;
-      source: 'phone' | 'schedule';
-    } | null;
-    lastRun?: {
-      runId: string;
-      sceneId: string;
-      sceneName: string;
-      status: 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'skipped';
-      finishedAt: number;
-      source: 'phone' | 'schedule';
-      message?: string;
-    } | null;
-  };
+device?: {
+name?: string
+model?: string
+osVersion?: string
+architecture?: ("arm64" | "x86_64")
+agentVersion?: string
+}
+connection?: {
+remoteAccessPaused?: boolean
+}
+audio?: {
+output?: {
+deviceName?: (string | null)
+volume?: (number | null)
+muted?: (boolean | null)
+deviceId?: (string | null)
+/**
+ * @maxItems 32
+ */
+devices?: {
+id: string
+name: string
+}[]
+}
+input?: {
+deviceId?: (string | null)
+deviceName?: (string | null)
+volume?: (number | null)
+muted?: (boolean | null)
+/**
+ * @maxItems 32
+ */
+devices?: {
+id: string
+name: string
+}[]
+}
+}
+power?: {
+battery?: (null | {
+percent?: number
+charging?: boolean
+pluggedIn?: boolean
+minutesRemaining?: (number | null)
+})
+thermalState?: ("nominal" | "fair" | "serious" | "critical")
+keepAwake?: {
+enabled?: boolean
+active?: boolean
+until?: (number | null)
+onlyWhileCharging?: boolean
+minBatteryPercent?: (number | null)
+reason?: (null | "user" | "battery_low" | "unplugged" | "expired")
+}
+}
+monitor?: {
+live?: boolean
+sampledAt?: (number | null)
+cpuPercent?: (number | null)
+memory?: {
+usedBytes?: number
+totalBytes?: number
+pressure?: ("normal" | "warning" | "critical")
+}
+disk?: {
+freeBytes?: number
+totalBytes?: number
+}
+uptimeSeconds?: (number | null)
+}
+apps?: {
+/**
+ * @maxItems 200
+ */
+running?: {
+bundleId: string
+name: string
+active: boolean
+}[]
+}
+permissions?: {
+accessibility?: boolean
+}
+display?: {
+hasBuiltIn?: boolean
+}
+capabilities?: CapabilityMap
+media?: {
+/**
+ * Now playing in the selected browser media player. Published as one object.
+ */
+session?: {
+status: ("chrome_not_running" | "no_extension" | "no_player" | "signed_out" | "incompatible" | "ready")
+provider?: ("youtube_music" | null)
+tabId?: (number | null)
+title?: (string | null)
+artist?: (string | null)
+album?: (string | null)
+artworkUrl?: (string | null)
+playing?: boolean
+positionSeconds?: (number | null)
+durationSeconds?: (number | null)
+positionAt?: (number | null)
+volume?: (number | null)
+shuffle?: (boolean | null)
+repeat?: ("off" | "all" | "one" | null)
+supports?: {
+seek?: boolean
+volume?: boolean
+shuffle?: boolean
+repeat?: boolean
+queue?: boolean
+search?: boolean
+}
+message?: (string | null)
+}
+}
+browser?: {
+chromeRunning?: boolean
+extensionConnected?: boolean
+extensionVersion?: (string | null)
+}
+/**
+ * Scenes and schedules stored on the Mac. `revision` changes whenever a definition changes; fetch them with automation.list.
+ */
+automation?: {
+revision?: number
+awaitingApproval?: number
+running?: ({
+runId: string
+sceneId: string
+sceneName: string
+step: number
+of: number
+startedAt: number
+source: ("phone" | "schedule")
+} | null)
+lastRun?: ({
+runId: string
+sceneId: string
+sceneName: string
+status: ("succeeded" | "partial" | "failed" | "cancelled" | "skipped")
+finishedAt: number
+source: ("phone" | "schedule")
+message?: string
+} | null)
+}
 }
 /**
  * Messages between the Chrome extension and the Mac agent, carried through the native messaging host. Version 1. The host forwards only these kinds and ops; the agent validates every field again.
  */
-export type LocalMessage =
-  | {
-      v: 1;
-      kind: 'hello';
-      extensionVersion: string;
-      /**
-       * @maxItems 8
-       */
-      adapters: 'youtube_music'[];
-    }
-  | {
-      v: 1;
-      kind: 'state';
-      session: Session;
-    }
-  | {
-      v: 1;
-      kind: 'request';
-      id: string;
-      op:
-        | 'browser.activateTab'
-        | 'browser.closeTabs'
-        | 'browser.listTabs'
-        | 'browser.openTab'
-        | 'browser.reloadTab'
-        | 'media.getQueue'
-        | 'media.next'
-        | 'media.openPlayer'
-        | 'media.pause'
-        | 'media.play'
-        | 'media.playTrack'
-        | 'media.previous'
-        | 'media.search'
-        | 'media.seek'
-        | 'media.setRepeat'
-        | 'media.setShuffle'
-        | 'media.setVolume'
-        | 'media.toggle';
-      params: {};
-    }
-  | {
-      v: 1;
-      kind: 'response';
-      id: string;
-      ok: boolean;
-      result?: {};
-      error?: {
-        code: string;
-        message: string;
-      };
-    }
-  | {
-      v: 1;
-      kind: 'host';
-      agentConnected: boolean;
-    };
+export type LocalMessage = ({
+v: 1
+kind: "hello"
+extensionVersion: string
+/**
+ * @maxItems 8
+ */
+adapters: ("youtube_music")[]
+} | {
+v: 1
+kind: "state"
+session: Session
+} | {
+v: 1
+kind: "request"
+id: string
+op: ("browser.activateTab" | "browser.closeTabs" | "browser.listTabs" | "browser.openTab" | "browser.reloadTab" | "media.getQueue" | "media.next" | "media.openPlayer" | "media.pause" | "media.play" | "media.playTrack" | "media.previous" | "media.search" | "media.seek" | "media.setRepeat" | "media.setShuffle" | "media.setVolume" | "media.toggle")
+params: {
+
+}
+} | {
+v: 1
+kind: "response"
+id: string
+ok: boolean
+result?: {
+
+}
+error?: {
+code: string
+message: string
+}
+} | {
+v: 1
+kind: "host"
+agentConnected: boolean
+})
 
 /**
  * Now playing in the selected browser media player. Published as one object.
  */
 export interface Session {
-  status:
-    'chrome_not_running' | 'no_extension' | 'no_player' | 'signed_out' | 'incompatible' | 'ready';
-  provider?: 'youtube_music' | null;
-  tabId?: number | null;
-  title?: string | null;
-  artist?: string | null;
-  album?: string | null;
-  artworkUrl?: string | null;
-  playing?: boolean;
-  positionSeconds?: number | null;
-  durationSeconds?: number | null;
-  positionAt?: number | null;
-  volume?: number | null;
-  shuffle?: boolean | null;
-  repeat?: 'off' | 'all' | 'one' | null;
-  supports?: {
-    seek?: boolean;
-    volume?: boolean;
-    shuffle?: boolean;
-    repeat?: boolean;
-    queue?: boolean;
-    search?: boolean;
-  };
-  message?: string | null;
+status: ("chrome_not_running" | "no_extension" | "no_player" | "signed_out" | "incompatible" | "ready")
+provider?: ("youtube_music" | null)
+tabId?: (number | null)
+title?: (string | null)
+artist?: (string | null)
+album?: (string | null)
+artworkUrl?: (string | null)
+playing?: boolean
+positionSeconds?: (number | null)
+durationSeconds?: (number | null)
+positionAt?: (number | null)
+volume?: (number | null)
+shuffle?: (boolean | null)
+repeat?: ("off" | "all" | "one" | null)
+supports?: {
+seek?: boolean
+volume?: boolean
+shuffle?: boolean
+repeat?: boolean
+queue?: boolean
+search?: boolean
+}
+message?: (string | null)
 }
 
 /**
  * Transport wrapper. `envelope` is the exact signed UTF-8 JSON text of a CommandEnvelope; receivers verify the signature over these bytes before parsing, so no cross-language canonicalization is needed.
  */
 export interface SignedCommand {
-  alg: 'ES256';
-  envelope: string;
-  /**
-   * base64url of the 64-byte raw (r||s, IEEE P1363) ECDSA P-256 SHA-256 signature
-   */
-  signature: string;
+alg: "ES256"
+envelope: string
+/**
+ * base64url of the 64-byte raw (r||s, IEEE P1363) ECDSA P-256 SHA-256 signature
+ */
+signature: string
 }
 
-export type StateMessage = StateSnapshot | StatePatch;
+export type StateMessage = (StateSnapshot | StatePatch)
 
 export interface StateSnapshot {
-  type: 'device.state.snapshot';
-  deviceId: string;
-  sessionEpoch: string;
-  revision: number;
-  timestamp: number;
-  state: DeviceState;
+type: "device.state.snapshot"
+deviceId: string
+sessionEpoch: string
+revision: number
+timestamp: number
+state: DeviceState
 }
 /**
  * Authoritative device state as published by the Mac agent. Every category is optional; absent means unknown.
  */
 export interface StatePatch {
-  type: 'device.state.patch';
-  deviceId: string;
-  sessionEpoch: string;
-  revision: number;
-  timestamp: number;
-  changes: {};
+type: "device.state.patch"
+deviceId: string
+sessionEpoch: string
+revision: number
+timestamp: number
+changes: {
+
+}
 }
 
 export interface AppsActivatePayload {
-  bundleId: string;
+bundleId: string
 }
 
 export interface AppsActivateResult {
-  bundleId: string;
+bundleId: string
 }
 
 export interface AppsForceQuitPayload {
-  bundleId: string;
+bundleId: string
 }
 
 export interface AppsForceQuitResult {
-  bundleId: string;
-  terminated: boolean;
+bundleId: string
+terminated: boolean
 }
 
 export interface AppsIconPayload {
-  bundleId: string;
+bundleId: string
 }
 
 export interface AppsIconResult {
-  bundleId: string;
-  png: string;
+bundleId: string
+png: string
 }
 
 export interface AppsLaunchPayload {
-  bundleId: string;
+bundleId: string
 }
 
 export interface AppsLaunchResult {
-  bundleId: string;
+bundleId: string
 }
 
-export interface AppsListPayload {}
+export interface AppsListPayload {
+
+}
 
 export interface AppsListResult {
-  /**
-   * @maxItems 500
-   */
-  apps: {
-    bundleId: string;
-    name: string;
-  }[];
+/**
+ * @maxItems 500
+ */
+apps: {
+bundleId: string
+name: string
+}[]
 }
 
 export interface AppsQuitPayload {
-  bundleId: string;
+bundleId: string
 }
 
 export interface AppsQuitResult {
-  bundleId: string;
-  requested: boolean;
+bundleId: string
+requested: boolean
 }
 
-export interface AudioInputMutePayload {}
+export interface AudioInputMutePayload {
+
+}
 
 export interface AudioInputMuteResult {
-  muted: boolean;
+muted: boolean
 }
 
 export interface AudioInputSelectDevicePayload {
-  deviceId: string;
+deviceId: string
 }
 
 export interface AudioInputSelectDeviceResult {
-  deviceId: string;
+deviceId: string
 }
 
 export interface AudioInputSetVolumePayload {
-  volume: number;
+volume: number
 }
 
 export interface AudioInputSetVolumeResult {
-  volume: number;
+volume: number
 }
 
-export interface AudioInputUnmutePayload {}
+export interface AudioInputUnmutePayload {
+
+}
 
 export interface AudioInputUnmuteResult {
-  muted: boolean;
+muted: boolean
 }
 
-export interface AudioOutputMutePayload {}
+export interface AudioOutputMutePayload {
+
+}
 
 export interface AudioOutputMuteResult {
-  muted: boolean;
+muted: boolean
 }
 
 export interface AudioOutputSelectDevicePayload {
-  deviceId: string;
+deviceId: string
 }
 
 export interface AudioOutputSelectDeviceResult {
-  deviceId: string;
+deviceId: string
 }
 
 export interface AudioOutputSetVolumePayload {
-  volume: number;
+volume: number
 }
 
 export interface AudioOutputSetVolumeResult {
-  volume: number;
+volume: number
 }
 
-export interface AudioOutputUnmutePayload {}
+export interface AudioOutputUnmutePayload {
+
+}
 
 export interface AudioOutputUnmuteResult {
-  muted: boolean;
+muted: boolean
 }
 
 export interface AutomationCancelPayload {
-  runId: string;
+runId: string
 }
 
 export interface AutomationCancelResult {
-  cancelled: boolean;
+cancelled: boolean
 }
 
 export interface AutomationDeleteScenePayload {
-  id: string;
-  baseRevision: number;
+id: string
+baseRevision: number
 }
 
 export interface AutomationDeleteSceneResult {
-  revision: number;
+revision: number
 }
 
 export interface AutomationDeleteSchedulePayload {
-  id: string;
-  baseRevision: number;
+id: string
+baseRevision: number
 }
 
 export interface AutomationDeleteScheduleResult {
-  revision: number;
+revision: number
 }
 
 export interface AutomationExecutePayload {
-  sceneId: string;
-  confirmed?: boolean;
+sceneId: string
+confirmed?: boolean
 }
 
 export interface AutomationExecuteResult {
-  runId: string;
+runId: string
 }
 
-export interface AutomationListPayload {}
+export interface AutomationListPayload {
+
+}
 
 export interface AutomationListResult {
-  revision: number;
-  /**
-   * @maxItems 30
-   */
-  scenes: {
-    id: string;
-    name: string;
-    icon:
-      | 'sparkles'
-      | 'moon'
-      | 'sun'
-      | 'cup'
-      | 'music'
-      | 'film'
-      | 'briefcase'
-      | 'code'
-      | 'home'
-      | 'lock'
-      | 'bolt'
-      | 'star';
-    /**
-     * @minItems 1
-     * @maxItems 12
-     */
-    steps: [
-      {
-        type:
-          | 'audio.output.setVolume'
-          | 'audio.output.mute'
-          | 'audio.output.unmute'
-          | 'audio.output.selectDevice'
-          | 'audio.input.setVolume'
-          | 'audio.input.mute'
-          | 'audio.input.unmute'
-          | 'audio.input.selectDevice'
-          | 'media.play'
-          | 'media.pause'
-          | 'media.toggle'
-          | 'media.next'
-          | 'media.previous'
-          | 'media.openPlayer'
-          | 'display.adjustBrightness'
-          | 'display.sleep'
-          | 'system.lock'
-          | 'system.keepAwake'
-          | 'system.sleep'
-          | 'system.openURL'
-          | 'apps.launch'
-          | 'apps.activate'
-          | 'apps.quit'
-          | 'automation.wait';
-        /**
-         * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
-         */
-        payload: {
-          [k: string]: unknown | undefined;
-        };
-        continueOnError?: boolean;
-      },
-      ...{
-        type:
-          | 'audio.output.setVolume'
-          | 'audio.output.mute'
-          | 'audio.output.unmute'
-          | 'audio.output.selectDevice'
-          | 'audio.input.setVolume'
-          | 'audio.input.mute'
-          | 'audio.input.unmute'
-          | 'audio.input.selectDevice'
-          | 'media.play'
-          | 'media.pause'
-          | 'media.toggle'
-          | 'media.next'
-          | 'media.previous'
-          | 'media.openPlayer'
-          | 'display.adjustBrightness'
-          | 'display.sleep'
-          | 'system.lock'
-          | 'system.keepAwake'
-          | 'system.sleep'
-          | 'system.openURL'
-          | 'apps.launch'
-          | 'apps.activate'
-          | 'apps.quit'
-          | 'automation.wait';
-        /**
-         * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
-         */
-        payload: {
-          [k: string]: unknown | undefined;
-        };
-        continueOnError?: boolean;
-      }[],
-    ];
-    updatedAt?: number;
-  }[];
-  /**
-   * @maxItems 30
-   */
-  schedules: {
-    id: string;
-    name?: string;
-    sceneId: string;
-    enabled: boolean;
-    trigger: {
-      kind: 'time' | 'battery' | 'charging' | 'appLaunched' | 'appQuit' | 'wake';
-      at?: string;
-      /**
-       * 0 = Sunday. Empty or missing: every day.
-       *
-       * @maxItems 7
-       */
-      days?: number[];
-      /**
-       * One-off date (time trigger).
-       */
-      date?: string;
-      timeZone?: string;
-      batteryBelow?: number;
-      /**
-       * true: when charging starts; false: when it stops.
-       */
-      charging?: boolean;
-      bundleId?: string;
-    };
-    conditions?: {
-      onlyWhileCharging?: boolean;
-      minBattery?: number;
-      betweenStart?: string;
-      betweenEnd?: string;
-      appRunning?: string;
-      mediaPlaying?: boolean;
-    };
-    missed: 'skip' | 'runOnWake';
-    cooldownMinutes: number;
-    updatedAt?: number;
-    nextRunAt?: number | null;
-    needsApproval?: boolean;
-    lastRun?: {
-      status: 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'skipped';
-      at: number;
-    } | null;
-  }[];
-  /**
-   * @maxItems 20
-   */
-  runs: {
-    runId: string;
-    sceneId: string;
-    sceneName: string;
-    source: 'phone' | 'schedule';
-    scheduleId?: string;
-    startedAt: number;
-    finishedAt?: number;
-    status: 'running' | 'succeeded' | 'partial' | 'failed' | 'cancelled' | 'skipped';
-    message?: string;
-    /**
-     * @maxItems 12
-     */
-    steps: {
-      type: string;
-      status: 'pending' | 'running' | 'succeeded' | 'failed' | 'skipped' | 'cancelled';
-      code?: string;
-      message?: string;
-    }[];
-  }[];
+revision: number
+/**
+ * @maxItems 30
+ */
+scenes: {
+id: string
+name: string
+icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "code" | "home" | "lock" | "bolt" | "star")
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+steps: [{
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+/**
+ * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
+ */
+payload: {
+[k: string]: unknown | undefined
+}
+continueOnError?: boolean
+}, ...({
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+/**
+ * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
+ */
+payload: {
+[k: string]: unknown | undefined
+}
+continueOnError?: boolean
+})[]]
+updatedAt?: number
+}[]
+/**
+ * @maxItems 30
+ */
+schedules: {
+id: string
+name?: string
+sceneId: string
+enabled: boolean
+trigger: {
+kind: ("time" | "battery" | "charging" | "appLaunched" | "appQuit" | "wake")
+at?: string
+/**
+ * 0 = Sunday. Empty or missing: every day.
+ * 
+ * @maxItems 7
+ */
+days?: number[]
+/**
+ * One-off date (time trigger).
+ */
+date?: string
+timeZone?: string
+batteryBelow?: number
+/**
+ * true: when charging starts; false: when it stops.
+ */
+charging?: boolean
+bundleId?: string
+}
+conditions?: {
+onlyWhileCharging?: boolean
+minBattery?: number
+betweenStart?: string
+betweenEnd?: string
+appRunning?: string
+mediaPlaying?: boolean
+}
+missed: ("skip" | "runOnWake")
+cooldownMinutes: number
+updatedAt?: number
+nextRunAt?: (number | null)
+needsApproval?: boolean
+lastRun?: ({
+status: ("running" | "succeeded" | "partial" | "failed" | "cancelled" | "skipped")
+at: number
+} | null)
+}[]
+/**
+ * @maxItems 20
+ */
+runs: {
+runId: string
+sceneId: string
+sceneName: string
+source: ("phone" | "schedule")
+scheduleId?: string
+startedAt: number
+finishedAt?: number
+status: ("running" | "succeeded" | "partial" | "failed" | "cancelled" | "skipped")
+message?: string
+/**
+ * @maxItems 12
+ */
+steps: {
+type: string
+status: ("pending" | "running" | "succeeded" | "failed" | "skipped" | "cancelled")
+code?: string
+message?: string
+}[]
+}[]
 }
 
 export interface AutomationSaveScenePayload {
-  scene: {
-    id: string;
-    name: string;
-    icon:
-      | 'sparkles'
-      | 'moon'
-      | 'sun'
-      | 'cup'
-      | 'music'
-      | 'film'
-      | 'briefcase'
-      | 'code'
-      | 'home'
-      | 'lock'
-      | 'bolt'
-      | 'star';
-    /**
-     * @minItems 1
-     * @maxItems 12
-     */
-    steps: [
-      {
-        type:
-          | 'audio.output.setVolume'
-          | 'audio.output.mute'
-          | 'audio.output.unmute'
-          | 'audio.output.selectDevice'
-          | 'audio.input.setVolume'
-          | 'audio.input.mute'
-          | 'audio.input.unmute'
-          | 'audio.input.selectDevice'
-          | 'media.play'
-          | 'media.pause'
-          | 'media.toggle'
-          | 'media.next'
-          | 'media.previous'
-          | 'media.openPlayer'
-          | 'display.adjustBrightness'
-          | 'display.sleep'
-          | 'system.lock'
-          | 'system.keepAwake'
-          | 'system.sleep'
-          | 'system.openURL'
-          | 'apps.launch'
-          | 'apps.activate'
-          | 'apps.quit'
-          | 'automation.wait';
-        /**
-         * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
-         */
-        payload: {
-          [k: string]: unknown | undefined;
-        };
-        continueOnError?: boolean;
-      },
-      ...{
-        type:
-          | 'audio.output.setVolume'
-          | 'audio.output.mute'
-          | 'audio.output.unmute'
-          | 'audio.output.selectDevice'
-          | 'audio.input.setVolume'
-          | 'audio.input.mute'
-          | 'audio.input.unmute'
-          | 'audio.input.selectDevice'
-          | 'media.play'
-          | 'media.pause'
-          | 'media.toggle'
-          | 'media.next'
-          | 'media.previous'
-          | 'media.openPlayer'
-          | 'display.adjustBrightness'
-          | 'display.sleep'
-          | 'system.lock'
-          | 'system.keepAwake'
-          | 'system.sleep'
-          | 'system.openURL'
-          | 'apps.launch'
-          | 'apps.activate'
-          | 'apps.quit'
-          | 'automation.wait';
-        /**
-         * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
-         */
-        payload: {
-          [k: string]: unknown | undefined;
-        };
-        continueOnError?: boolean;
-      }[],
-    ];
-  };
-  baseRevision: number;
+scene: {
+id: string
+name: string
+icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "code" | "home" | "lock" | "bolt" | "star")
+/**
+ * @minItems 1
+ * @maxItems 12
+ */
+steps: [{
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+/**
+ * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
+ */
+payload: {
+[k: string]: unknown | undefined
+}
+continueOnError?: boolean
+}, ...({
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+/**
+ * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
+ */
+payload: {
+[k: string]: unknown | undefined
+}
+continueOnError?: boolean
+})[]]
+}
+baseRevision: number
 }
 
 export interface AutomationSaveSceneResult {
-  revision: number;
+revision: number
 }
 
 export interface AutomationSaveSchedulePayload {
-  schedule: {
-    id: string;
-    name?: string;
-    sceneId: string;
-    enabled: boolean;
-    trigger: {
-      kind: 'time' | 'battery' | 'charging' | 'appLaunched' | 'appQuit' | 'wake';
-      at?: string;
-      /**
-       * 0 = Sunday. Empty or missing: every day.
-       *
-       * @maxItems 7
-       */
-      days?: number[];
-      /**
-       * One-off date (time trigger).
-       */
-      date?: string;
-      timeZone?: string;
-      batteryBelow?: number;
-      /**
-       * true: when charging starts; false: when it stops.
-       */
-      charging?: boolean;
-      bundleId?: string;
-    };
-    conditions?: {
-      onlyWhileCharging?: boolean;
-      minBattery?: number;
-      betweenStart?: string;
-      betweenEnd?: string;
-      appRunning?: string;
-      mediaPlaying?: boolean;
-    };
-    missed: 'skip' | 'runOnWake';
-    cooldownMinutes: number;
-  };
-  baseRevision: number;
+schedule: {
+id: string
+name?: string
+sceneId: string
+enabled: boolean
+trigger: {
+kind: ("time" | "battery" | "charging" | "appLaunched" | "appQuit" | "wake")
+at?: string
+/**
+ * 0 = Sunday. Empty or missing: every day.
+ * 
+ * @maxItems 7
+ */
+days?: number[]
+/**
+ * One-off date (time trigger).
+ */
+date?: string
+timeZone?: string
+batteryBelow?: number
+/**
+ * true: when charging starts; false: when it stops.
+ */
+charging?: boolean
+bundleId?: string
+}
+conditions?: {
+onlyWhileCharging?: boolean
+minBattery?: number
+betweenStart?: string
+betweenEnd?: string
+appRunning?: string
+mediaPlaying?: boolean
+}
+missed: ("skip" | "runOnWake")
+cooldownMinutes: number
+}
+baseRevision: number
 }
 
 export interface AutomationSaveScheduleResult {
-  revision: number;
-  needsApproval: boolean;
+revision: number
+needsApproval: boolean
 }
 
 export interface BrowserActivateTabPayload {
-  tabId: number;
+tabId: number
 }
 
 export interface BrowserActivateTabResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface BrowserCloseTabsPayload {
-  /**
-   * @minItems 1
-   * @maxItems 50
-   */
-  tabIds: [number, ...number[]];
+/**
+ * @minItems 1
+ * @maxItems 50
+ */
+tabIds: [number, ...(number)[]]
 }
 
 export interface BrowserCloseTabsResult {
-  closed: number;
+closed: number
 }
 
-export interface BrowserListTabsPayload {}
+export interface BrowserListTabsPayload {
+
+}
 
 export interface BrowserListTabsResult {
-  /**
-   * @maxItems 200
-   */
-  tabs: {
-    tabId: number;
-    windowId: number;
-    title: string;
-    host: string;
-    active: boolean;
-    audible: boolean;
-    media: boolean;
-  }[];
+/**
+ * @maxItems 200
+ */
+tabs: {
+tabId: number
+windowId: number
+title: string
+host: string
+active: boolean
+audible: boolean
+media: boolean
+}[]
 }
 
 export interface BrowserOpenTabPayload {
-  url: string;
+url: string
 }
 
 export interface BrowserOpenTabResult {
-  tabId: number;
+tabId: number
 }
 
 export interface BrowserReloadTabPayload {
-  tabId: number;
+tabId: number
 }
 
 export interface BrowserReloadTabResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface ClipboardReadPayload {
-  /**
-   * Phone's one-off P-256 ECDH public key, uncompressed, base64url.
-   */
-  publicKey: string;
+/**
+ * Phone's one-off P-256 ECDH public key, uncompressed, base64url.
+ */
+publicKey: string
 }
 
 export interface ClipboardReadResult {
-  empty: boolean;
-  publicKey?: string;
-  box?: string;
-  characters?: number;
-  truncated?: boolean;
+empty: boolean
+publicKey?: string
+box?: string
+characters?: number
+truncated?: boolean
 }
 
 export interface ClipboardWritePayload {
-  text: string;
+text: string
 }
 
 export interface ClipboardWriteResult {
-  characters: number;
+characters: number
 }
 
 export interface DisplayAdjustBrightnessPayload {
-  direction: 'up' | 'down';
+direction: ("up" | "down")
 }
 
 export interface DisplayAdjustBrightnessResult {
-  direction: 'up' | 'down';
+direction: ("up" | "down")
 }
 
-export interface DisplaySleepPayload {}
+export interface DisplaySleepPayload {
+
+}
 
 export interface DisplaySleepResult {
-  accepted: boolean;
+accepted: boolean
 }
 
-export interface MediaGetQueuePayload {}
+export interface MediaGetQueuePayload {
+
+}
 
 export interface MediaGetQueueResult {
-  /**
-   * @maxItems 50
-   */
-  items: {
-    id: string;
-    title: string;
-    subtitle: string;
-    artworkUrl: string | null;
-    durationSeconds: number | null;
-    current: boolean;
-  }[];
+/**
+ * @maxItems 50
+ */
+items: {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+current: boolean
+}[]
 }
 
-export interface MediaNextPayload {}
+export interface MediaNextPayload {
+
+}
 
 export interface MediaNextResult {
-  accepted: boolean;
+accepted: boolean
 }
 
-export interface MediaOpenPlayerPayload {}
+export interface MediaOpenPlayerPayload {
+
+}
 
 export interface MediaOpenPlayerResult {
-  accepted: boolean;
+accepted: boolean
 }
 
-export interface MediaPausePayload {}
+export interface MediaPausePayload {
+
+}
 
 export interface MediaPauseResult {
-  accepted: boolean;
+accepted: boolean
 }
 
-export interface MediaPlayPayload {}
+export interface MediaPlayPayload {
+
+}
 
 export interface MediaPlayResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface MediaPlayTrackPayload {
-  trackId: string;
+trackId: string
 }
 
 export interface MediaPlayTrackResult {
-  accepted: boolean;
+accepted: boolean
 }
 
-export interface MediaPreviousPayload {}
+export interface MediaPreviousPayload {
+
+}
 
 export interface MediaPreviousResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface MediaSearchPayload {
-  query: string;
+query: string
 }
 
 export interface MediaSearchResult {
-  /**
-   * @maxItems 20
-   */
-  results: {
-    id: string;
-    title: string;
-    subtitle: string;
-    artworkUrl: string | null;
-    durationSeconds: number | null;
-  }[];
+/**
+ * @maxItems 20
+ */
+results: {
+id: string
+title: string
+subtitle: string
+artworkUrl: (string | null)
+durationSeconds: (number | null)
+}[]
 }
 
 export interface MediaSeekPayload {
-  positionSeconds: number;
+positionSeconds: number
 }
 
 export interface MediaSeekResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface MediaSetRepeatPayload {
-  mode: 'off' | 'all' | 'one';
+mode: ("off" | "all" | "one")
 }
 
 export interface MediaSetRepeatResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface MediaSetShufflePayload {
-  enabled: boolean;
+enabled: boolean
 }
 
 export interface MediaSetShuffleResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface MediaSetVolumePayload {
-  volume: number;
+volume: number
 }
 
 export interface MediaSetVolumeResult {
-  accepted: boolean;
+accepted: boolean
 }
 
-export interface MediaTogglePayload {}
+export interface MediaTogglePayload {
+
+}
 
 export interface MediaToggleResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface MonitorSubscribePayload {
-  intervalMs?: number;
+intervalMs?: number
 }
 
 export interface MonitorSubscribeResult {
-  leaseSeconds: number;
+leaseSeconds: number
 }
 
-export interface MonitorUnsubscribePayload {}
+export interface MonitorUnsubscribePayload {
+
+}
 
 export interface MonitorUnsubscribeResult {
-  active: boolean;
+active: boolean
 }
 
-export interface StateRequestSnapshotPayload {}
+export interface StateRequestSnapshotPayload {
+
+}
 
 export interface StateRequestSnapshotResult {
-  revision: number;
+revision: number
 }
 
-export interface SystemGetInfoPayload {}
+export interface SystemGetInfoPayload {
+
+}
 
 export interface SystemGetInfoResult {
-  model: string;
-  osVersion: string;
-  architecture: 'arm64' | 'x86_64';
-  agentVersion: string;
+model: string
+osVersion: string
+architecture: ("arm64" | "x86_64")
+agentVersion: string
 }
 
 export interface SystemKeepAwakePayload {
-  enabled: boolean;
-  durationMinutes?: number;
-  onlyWhileCharging?: boolean;
-  minBatteryPercent?: number;
+enabled: boolean
+durationMinutes?: number
+onlyWhileCharging?: boolean
+minBatteryPercent?: number
 }
 
 export interface SystemKeepAwakeResult {
-  enabled: boolean;
-  until: number | null;
+enabled: boolean
+until: (number | null)
 }
 
-export interface SystemLockPayload {}
+export interface SystemLockPayload {
+
+}
 
 export interface SystemLockResult {
-  locked: boolean;
+locked: boolean
 }
 
 export interface SystemOpenURLPayload {
-  url: string;
+url: string
 }
 
 export interface SystemOpenURLResult {
-  opened: boolean;
+opened: boolean
 }
 
-export interface SystemSleepPayload {}
+export interface SystemSleepPayload {
+
+}
 
 export interface SystemSleepResult {
-  accepted: boolean;
+accepted: boolean
 }
 
 export interface CommandPayloads {

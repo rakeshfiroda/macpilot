@@ -124,7 +124,7 @@ final class AutomationEngineTests: XCTestCase {
         let list = await e.listJSON()
         XCTAssertEqual(list["revision"], 2)
         XCTAssertEqual(list["scenes"]?.arrayValue?.count, 1)
-        XCTAssertEqual(list["schedules"]?[0]?["needsApproval"], false)
+        XCTAssertEqual(list["schedules"]?.arrayValue?.first?["needsApproval"], false)
     }
 
     func testRunStopsAtAFailureUnlessTheStepContinues() async throws {
@@ -374,7 +374,7 @@ final class Phase5RouterTests: XCTestCase {
         await router.automation.waitForRuns()
         XCTAssertEqual(audio.setVolumeCalls, [15])
         let list = try await run(router, phone, "automation.list")
-        XCTAssertEqual(list.result?["runs"]?[0]?["status"], "succeeded")
+        XCTAssertEqual(list.result?["runs"]?.arrayValue?.first?["status"], "succeeded")
     }
 
     func testClipboardReadIsOffByDefaultAndEncryptedWhenOn() async throws {
