@@ -16,6 +16,8 @@ struct SettingsView: View {
             RemoteAccessSettings().tabItem { Label("Remote Access", systemImage: "cup.and.saucer") }
             PermissionsSettings().tabItem { Label("Permissions", systemImage: "hand.raised") }
             ChromeSettings().tabItem { Label("Chrome", systemImage: "globe") }
+            AutomationSettings().tabItem { Label("Automations", systemImage: "clock.arrow.2.circlepath") }
+            ClipboardSettings().tabItem { Label("Clipboard", systemImage: "doc.on.clipboard") }
             PhonesSettings().tabItem { Label("Phones", systemImage: "iphone") }
         }
         .frame(width: 520)
@@ -119,6 +121,103 @@ private struct PermissionsSettings: View {
                 LabeledContent("Sleep, display sleep", value: "pmset")
                 LabeledContent("Battery, CPU, memory", value: "System statistics")
                 LabeledContent("Open, switch and quit apps", value: "NSWorkspace")
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+private struct AutomationSettings: View {
+    @EnvironmentObject var agent: AgentController
+
+    private var waiting: [AgentController.ScheduleRow] { agent.scheduleRows.filter { $0.needsApproval && $0.enabled } }
+
+    var body: some View {
+        Form {
+            if !waiting.isEmpty {
+                Section {
+                    ForEach(waiting) { row in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(row.title).font(.headline)
+                                    Text(row.trigger).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Button("Approve") { agent.approveSchedule(row.id) }
+                                    .buttonStyle(.borderedProminent)
+                            }
+                            ForEach(Array(row.steps.enumerated()), id: \.offset) { i, step in
+                                Text("\(i + 1). \(step)").font(.callout)
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
+                } header: {
+                    Text("Waiting for your approval")
+                } footer: {
+                    Text("These schedules put the Mac to sleep or turn off its display. They only run after you approve them here, and any change made from a phone needs approval again.")
+                }
+            }
+            Section {
+                if agent.scheduleRows.isEmpty {
+                    Text("No schedules yet. Create them on your phone under Control › Scenes.").foregroundStyle(.secondary)
+                }
+                ForEach(agent.scheduleRows) { row in
+                    Toggle(isOn: Binding(get: { row.enabled }, set: { agent.setScheduleEnabled(row.id, $0) })) {
+                        Text(row.title)
+                        if let next = row.nextRun {
+                            Text("\(row.trigger) · next \(next.formatted(date: .abbreviated, time: .shortened))")
+                        } else {
+                            Text(row.needsApproval ? "\(row.trigger) · needs approval" : row.trigger)
+                        }
+                    }
+                }
+            } header: {
+                Text("Schedules")
+            } footer: {
+                Text("Schedules run on this Mac, even without an internet connection, while MacPilot is open and the Mac is awake. Pausing remote access stops them too.")
+            }
+            if !agent.recentRuns.isEmpty {
+                Section("Recent runs") {
+                    ForEach(agent.recentRuns, id: \.runId) { run in
+                        LabeledContent {
+                            Text(run.status.rawValue.capitalized).foregroundStyle(run.status == .succeeded ? .green : .secondary)
+                        } label: {
+                            Text(run.sceneName)
+                            Text("\(Date(timeIntervalSince1970: Double(run.startedAt) / 1000).formatted(date: .abbreviated, time: .shortened))\(run.message.map { " · \($0)" } ?? "")")
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { agent.refreshAutomationRows() }
+    }
+}
+
+private struct ClipboardSettings: View {
+    @EnvironmentObject var agent: AgentController
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Phones can send text to this Mac's clipboard", isOn: Binding(get: { agent.clipboardPolicy.phonesCanSend }, set: { on in
+                    var p = agent.clipboardPolicy
+                    p.phonesCanSend = on
+                    agent.setClipboardPolicy(p)
+                }))
+            } footer: {
+                Text("Text you send from a paired phone replaces what is on the clipboard. It is not stored or logged.")
+            }
+            Section {
+                Toggle("Phones can read this Mac's clipboard", isOn: Binding(get: { agent.clipboardPolicy.phonesCanRead }, set: { on in
+                    var p = agent.clipboardPolicy
+                    p.phonesCanRead = on
+                    agent.setClipboardPolicy(p)
+                }))
+            } footer: {
+                Text("Off by default. When on, a paired phone can ask for the clipboard text, only when you tap Get on the phone. Items that password managers mark as private are never sent. The text is encrypted for that one request and is not stored or logged.")
             }
         }
         .formStyle(.grouped)

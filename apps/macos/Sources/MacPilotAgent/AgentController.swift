@@ -54,6 +54,14 @@ final class AgentController: ObservableObject {
     @Published private(set) var builtInDisplay = false
     @Published private(set) var browserStatus = BrowserStatus(chromeInstalled: false, chromeRunning: false, extensionConnected: false)
     @Published private(set) var chromeIntegration: ChromeIntegration.State = .notInstalled
+    @Published private(set) var scheduleRows: [ScheduleRow] = []
+    @Published private(set) var recentRuns: [RunRecord] = []
+    @Published private(set) var clipboardPolicy = AgentController.loadClipboardPolicy()
+
+    /// Scenes and schedules saved by paired phones; stored in Application Support.
+    let automation = AutomationEngine(file: try? AgentController.supportFile("automations.json"))
+    private let clipboard = MacClipboardSystem()
+    private let urlOpener = MacURLOpener()
 
     private let secrets: SecretStore = KeychainSecretStore()
     private var key: DeviceKey?
@@ -73,7 +81,8 @@ final class AgentController: ObservableObject {
     /// Held while this Mac is reachable from a phone, so macOS does not App Nap the agent.
     private var responsiveActivity: NSObjectProtocol?
     private var system: SystemServices {
-        SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: chrome)
+        SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: chrome,
+                       clipboard: clipboard, urls: urlOpener)
     }
     private var monitorTimer: Timer?
     private var slowTimer: Timer?
@@ -144,7 +153,10 @@ final class AgentController: ObservableObject {
         }
         wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
-            Task { @MainActor [weak self] in self?.transport?.reconnectNow() }
+            Task { @MainActor [weak self] in
+                self?.transport?.reconnectNow()
+                await self?.router?.didWake()
+            }
         }
         if let data = try? secrets.read("registration.v1"),
            let reg = try? JSONDecoder().decode(Registration.self, from: data) {
@@ -154,7 +166,7 @@ final class AgentController: ObservableObject {
         }
     }
 
-    private static func supportFile(_ name: String) throws -> URL {
+    nonisolated static func supportFile(_ name: String) throws -> URL {
         let dir = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
             .appendingPathComponent("MacPilot", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -230,7 +242,8 @@ final class AgentController: ObservableObject {
         let state = DeviceStateStore(deviceId: deviceId)
         let router = CommandRouter(deviceId: deviceId, trust: trust, replay: replay, state: state, audio: audioSystem,
                                    system: system, info: SystemInfo.current(agentVersion: Self.agentVersion),
-                                   paused: paused, keepAwake: keepAwake)
+                                   paused: paused, keepAwake: keepAwake, automation: automation,
+                                   clipboardPolicy: clipboardPolicy)
         let transport = AblyRealtimeTransport(deviceId: deviceId, api: api)
         self.router = router
         self.transport = transport
@@ -252,14 +265,24 @@ final class AgentController: ObservableObject {
             await router.setKeepAwakeObserver { settings in
                 Task { @MainActor [weak self] in self?.keepAwakeChanged(settings) }
             }
+            await router.setStateSink { [weak self] messages in
+                await MainActor.run {
+                    self?.publish(messages)
+                    self?.refreshAutomationRows()
+                }
+            }
             let snapshot = await router.start()
             transport.publish(state: snapshot)
+            await automation.startTimer()
+            refreshAutomationRows()
             audio = audioSystem.outputStatus()
             await syncFromRouter()
         }
     }
 
     private func goOffline() {
+        let automation = automation
+        Task { await automation.stop() }
         transport?.disconnect()
         transport = nil
         router = nil
@@ -494,6 +517,71 @@ final class AgentController: ObservableObject {
         audio = audioSystem.outputStatus()
         guard let router, let transport else { return }
         for message in await router.refreshAudio() { transport.publish(state: message) }
+    }
+
+    // MARK: - Automations and clipboard (local controls)
+
+    struct ScheduleRow: Identifiable, Equatable {
+        let id: String
+        let title: String
+        let trigger: String
+        let steps: [String]
+        let enabled: Bool
+        let needsApproval: Bool
+        let nextRun: Date?
+    }
+
+    func refreshAutomationRows() {
+        let automation = automation
+        Task { @MainActor [weak self] in
+            let scenes = await automation.scenes
+            let schedules = await automation.schedules
+            var rows: [ScheduleRow] = []
+            for s in schedules {
+                let scene = scenes.first { $0.id == s.sceneId }
+                let name = scene?.name ?? "Scene"
+                rows.append(ScheduleRow(
+                    id: s.id, title: (s.name?.isEmpty == false ? s.name! : name),
+                    trigger: AutomationText.trigger(s.trigger) + " · runs “\(name)”",
+                    steps: scene?.steps.map { AutomationText.step($0) } ?? [],
+                    enabled: s.enabled, needsApproval: await automation.needsApproval(s),
+                    nextRun: await automation.nextRun(s).map { Date(timeIntervalSince1970: Double($0) / 1000) }))
+            }
+            let runs = Array(await automation.runs.prefix(8))
+            self?.scheduleRows = rows
+            self?.recentRuns = runs
+        }
+    }
+
+    /// Approval happens only here, on the Mac, for schedules whose scene can sleep the Mac.
+    func approveSchedule(_ id: String) {
+        let automation = automation
+        Task { @MainActor [weak self] in
+            await automation.approve(scheduleId: id)
+            self?.refreshAutomationRows()
+        }
+    }
+
+    func setScheduleEnabled(_ id: String, _ enabled: Bool) {
+        let automation = automation
+        Task { @MainActor [weak self] in
+            await automation.setEnabled(scheduleId: id, enabled)
+            self?.refreshAutomationRows()
+        }
+    }
+
+    private static func loadClipboardPolicy() -> ClipboardPolicy {
+        let d = UserDefaults.standard
+        return ClipboardPolicy(phonesCanSend: d.object(forKey: "clipboard.send") as? Bool ?? true,
+                               phonesCanRead: d.bool(forKey: "clipboard.read"))
+    }
+
+    func setClipboardPolicy(_ policy: ClipboardPolicy) {
+        clipboardPolicy = policy
+        UserDefaults.standard.set(policy.phonesCanSend, forKey: "clipboard.send")
+        UserDefaults.standard.set(policy.phonesCanRead, forKey: "clipboard.read")
+        guard let router else { return }
+        Task { publish(await router.setClipboardPolicy(policy)) }
     }
 
     // MARK: - Safety controls

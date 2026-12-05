@@ -123,3 +123,34 @@ public enum ProtectedApps {
         "com.apple.systemuiserver", "com.apple.WindowServer",
     ]
 }
+
+// MARK: - Clipboard and links (Phase 5)
+
+public enum ClipboardContent: Equatable, Sendable {
+    case empty
+    /// Marked private by the app that copied it (password managers): never sent.
+    case privateItem
+    case text(String)
+}
+
+public protocol ClipboardSystem: AnyObject, Sendable {
+    func readText() -> ClipboardContent
+    func writeText(_ text: String) throws
+}
+
+public protocol URLOpener: AnyObject, Sendable {
+    /// Opens an http(s) URL in the default browser.
+    func open(_ url: URL) throws
+}
+
+/// Used where no clipboard is wired (tests that do not need it).
+public final class NoClipboard: ClipboardSystem, @unchecked Sendable {
+    public init() {}
+    public func readText() -> ClipboardContent { .empty }
+    public func writeText(_ text: String) throws { throw SystemControlError.unsupported }
+}
+
+public final class NoURLOpener: URLOpener, @unchecked Sendable {
+    public init() {}
+    public func open(_ url: URL) throws { throw SystemControlError.unsupported }
+}

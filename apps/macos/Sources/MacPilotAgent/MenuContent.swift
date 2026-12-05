@@ -111,6 +111,20 @@ struct MenuContent: View {
             AccessibilityBanner(request: agent.requestAccessibility, open: agent.openAccessibilitySettings)
                 .transition(.move(edge: .top).combined(with: .opacity))
         }
+        let waiting = agent.scheduleRows.filter { $0.needsApproval && $0.enabled }.count
+        if waiting > 0 {
+            Button {
+                NSApp.activate(ignoringOtherApps: true)
+                openSettings()
+            } label: {
+                Label(waiting == 1 ? "1 schedule needs your approval" : "\(waiting) schedules need your approval",
+                      systemImage: "checkmark.shield")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(.borderless)
+            .padding(.horizontal, 4)
+            .transition(.opacity)
+        }
         Card { audioRow }
         Card { remoteAccessMode }
         pairingCard

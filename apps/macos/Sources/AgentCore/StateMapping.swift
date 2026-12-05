@@ -12,11 +12,14 @@ public struct CapabilityInputs: Equatable, Sendable {
     public var hasBuiltInDisplay: Bool
     public var paused: Bool
     public var browser: BrowserStatus
+    public var clipboard: ClipboardPolicy
 
     public init(output: AudioEndpointStatus, input: AudioEndpointStatus, accessibility: Bool,
                 hasBuiltInDisplay: Bool, paused: Bool,
-                browser: BrowserStatus = BrowserStatus(chromeInstalled: false, chromeRunning: false, extensionConnected: false)) {
+                browser: BrowserStatus = BrowserStatus(chromeInstalled: false, chromeRunning: false, extensionConnected: false),
+                clipboard: ClipboardPolicy = ClipboardPolicy()) {
         self.browser = browser
+        self.clipboard = clipboard
         self.output = output
         self.input = input
         self.accessibility = accessibility
@@ -221,6 +224,10 @@ public enum StateMapping {
             "media.queue": browserCapability(c.browser),
             "browser.tabs": browserCapability(c.browser),
             "media.open": c.browser.chromeInstalled ? on : capability(supported: false, enabled: false, reason: "BROWSER_REQUIRED"),
+            "automation.scenes": on,
+            "system.openURL": on,
+            "clipboard.write": c.clipboard.phonesCanSend ? on : capability(supported: true, enabled: false, reason: "OFF_IN_MAC_SETTINGS"),
+            "clipboard.read": c.clipboard.phonesCanRead ? on : capability(supported: true, enabled: false, reason: "OFF_IN_MAC_SETTINGS"),
         ]
         var out = map.mapValues(gate)
         out["state.sync"] = on

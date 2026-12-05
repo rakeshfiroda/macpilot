@@ -25,13 +25,29 @@ public struct SystemServices: Sendable {
     public let monitor: MonitorSystem
     public let apps: AppsSystem
     public let browser: BrowserSystem
+    public let clipboard: ClipboardSystem
+    public let urls: URLOpener
 
-    public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem, browser: BrowserSystem) {
+    public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem, browser: BrowserSystem,
+                clipboard: ClipboardSystem = NoClipboard(), urls: URLOpener = NoURLOpener()) {
         self.power = power
         self.keys = keys
         self.monitor = monitor
         self.apps = apps
         self.browser = browser
+        self.clipboard = clipboard
+        self.urls = urls
+    }
+}
+
+/// Clipboard switches set on the Mac (Settings). Reading is off until the person turns it on.
+public struct ClipboardPolicy: Equatable, Sendable {
+    public var phonesCanSend: Bool
+    public var phonesCanRead: Bool
+
+    public init(phonesCanSend: Bool = true, phonesCanRead: Bool = false) {
+        self.phonesCanSend = phonesCanSend
+        self.phonesCanRead = phonesCanRead
     }
 }
 
@@ -62,12 +78,18 @@ public actor CommandRouter {
     /// Monitoring leases by controller id (expiry, epoch ms).
     var monitorLeases: [String: Int64] = [:]
     var monitorWasLive = false
+    /// Scenes and schedules (local-first).
+    public nonisolated let automation: AutomationEngine
+    public internal(set) var clipboardPolicy: ClipboardPolicy
+    /// Publishes state that changes outside a command (scene progress, schedules).
+    var stateSink: (@Sendable ([StateMessage]) async -> Void)?
 
     public static let monitorLeaseSeconds = 30
 
     public init(deviceId: String, trust: TrustedKeyProvider, replay: ReplayGuard, state: DeviceStateStore,
                 audio: AudioSystem, system: SystemServices, info: SystemInfo, paused: Bool = false,
-                keepAwake: KeepAwakeSettings = .off,
+                keepAwake: KeepAwakeSettings = .off, automation: AutomationEngine? = nil,
+                clipboardPolicy: ClipboardPolicy = ClipboardPolicy(),
                 clock: @escaping @Sendable () -> Int64 = { currentTimeMillis() }) {
         self.deviceId = deviceId
         self.verifier = CommandVerifier(deviceId: deviceId)
@@ -80,6 +102,12 @@ public actor CommandRouter {
         self.isPaused = paused
         self.keepAwake = keepAwake
         self.clock = clock
+        self.automation = automation ?? AutomationEngine(file: nil, clock: clock)
+        self.clipboardPolicy = clipboardPolicy
+    }
+
+    public func setStateSink(_ sink: @escaping @Sendable ([StateMessage]) async -> Void) {
+        stateSink = sink
     }
 
     public func setKeepAwakeObserver(_ observer: @escaping @Sendable (KeepAwakeSettings) -> Void) {
@@ -92,7 +120,7 @@ public actor CommandRouter {
         CapabilityInputs(output: audio.status(.output), input: audio.status(.input),
                          accessibility: system.keys.accessibilityTrusted(),
                          hasBuiltInDisplay: system.keys.hasBuiltInDisplay(), paused: isPaused,
-                         browser: system.browser.status())
+                         browser: system.browser.status(), clipboard: clipboardPolicy)
     }
 
     func audioChanges() -> [String: JSONValue] {
@@ -141,6 +169,12 @@ public actor CommandRouter {
         initial.merge(StateMapping.apps(system.apps.running())) { a, _ in a }
         initial.merge(StateMapping.browser(system.browser.status())) { a, _ in a }
         initial.merge(StateMapping.monitor(nil, live: false, at: now)) { a, _ in a }
+        await automation.configure(executor: { [weak self] type, payload in
+            guard let self else { return StepOutcome(ok: false, code: "STOPPED") }
+            return await self.runStep(type, payload)
+        }, onChange: { [weak self] in await self?.automationChanged() })
+        await automation.observe(automationContext())
+        initial.merge(await automation.stateChanges()) { a, _ in a }
         _ = await state.update(initial, now: now)
         _ = await state.setCapabilities(StateMapping.capabilities(capabilityInputs()), now: now)
         return await state.snapshot(now: now)
@@ -158,18 +192,24 @@ public actor CommandRouter {
     /// Re-reads battery/thermal and re-applies Remote Access Mode (power listener and a slow timer).
     public func refreshPower() async -> [StateMessage] {
         let now = clock()
-        return await publish(powerChanges(now: now), now: now)
+        let out = await publish(powerChanges(now: now), now: now)
+        await automation.observe(automationContext())
+        return out
     }
 
     /// Re-reads running apps (NSWorkspace notifications).
     public func refreshApps() async -> [StateMessage] {
-        await publish(StateMapping.apps(system.apps.running()), now: clock())
+        let out = await publish(StateMapping.apps(system.apps.running()), now: clock())
+        await automation.observe(automationContext())
+        return out
     }
 
     /// Re-reads Chrome and extension status and the now-playing session (extension events,
     /// Chrome launch or quit).
     public func refreshBrowser() async -> [StateMessage] {
-        await publish(StateMapping.browser(system.browser.status()), now: clock())
+        let out = await publish(StateMapping.browser(system.browser.status()), now: clock())
+        await automation.observe(automationContext())
+        return out
     }
 
     /// Re-reads permissions and displays (slow timer; there is no Accessibility change notification).
@@ -181,6 +221,7 @@ public actor CommandRouter {
         isPaused = paused
         let now = clock()
         if paused { monitorLeases.removeAll() }
+        await automation.setPaused(paused)
         var changes = StateMapping.connection(paused: paused)
         changes.merge(powerChanges(now: now)) { a, _ in a }
         return await publish(changes, now: now)
@@ -238,7 +279,7 @@ public actor CommandRouter {
     static func recordsLastAction(_ type: CommandType) -> Bool {
         switch type {
         case .stateRequestSnapshot, .monitorSubscribe, .monitorUnsubscribe, .appsList, .appsIcon, .systemGetInfo,
-             .mediaSearch, .mediaGetQueue, .browserListTabs: return false
+             .mediaSearch, .mediaGetQueue, .browserListTabs, .automationList: return false
         default: return true
         }
     }

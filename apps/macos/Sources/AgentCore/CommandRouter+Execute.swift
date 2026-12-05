@@ -6,13 +6,18 @@ import SystemKit
 
 extension CommandRouter {
     func execute(_ cmd: VerifiedCommand) async -> RouterOutput {
-        let id = cmd.envelope.commandId
-        let p = cmd.envelope.payload
+        await perform(id: cmd.envelope.commandId, type: cmd.type, payload: cmd.envelope.payload,
+                      controllerId: cmd.envelope.controllerId)
+    }
+
+    /// Runs one typed command. Called for verified remote commands and for scene steps (which
+    /// were validated when the scene was saved and again before it runs).
+    func perform(id: String, type: CommandType, payload p: [String: JSONValue], controllerId: String) async -> RouterOutput {
         do {
-            switch cmd.type {
+            switch type {
             // MARK: Audio
             case .audioOutputSetVolume, .audioInputSetVolume:
-                let scope: AudioScope = cmd.type == .audioOutputSetVolume ? .output : .input
+                let scope: AudioScope = type == .audioOutputSetVolume ? .output : .input
                 guard let volume = p["volume"]?.safeIntegerValue else { return invalid(id, "Missing volume.") }
                 guard audio.status(scope).volumeSettable else { throw AudioError.volumeNotSettable }
                 try audio.setVolume(Int(volume), scope: scope)
@@ -20,14 +25,14 @@ extension CommandRouter {
                 return await succeed(id, ["volume": .number(Double(status.volume ?? Int(volume)))], changes: audioChanges())
 
             case .audioOutputMute, .audioOutputUnmute, .audioInputMute, .audioInputUnmute:
-                let scope: AudioScope = [.audioOutputMute, .audioOutputUnmute].contains(cmd.type) ? .output : .input
-                let mute = cmd.type == .audioOutputMute || cmd.type == .audioInputMute
+                let scope: AudioScope = [.audioOutputMute, .audioOutputUnmute].contains(type) ? .output : .input
+                let mute = type == .audioOutputMute || type == .audioInputMute
                 guard audio.status(scope).muteSettable else { throw AudioError.muteNotSettable }
                 try audio.setMuted(mute, scope: scope)
                 return await succeed(id, ["muted": .bool(audio.status(scope).muted ?? mute)], changes: audioChanges())
 
             case .audioOutputSelectDevice, .audioInputSelectDevice:
-                let scope: AudioScope = cmd.type == .audioOutputSelectDevice ? .output : .input
+                let scope: AudioScope = type == .audioOutputSelectDevice ? .output : .input
                 guard let uid = p["deviceId"]?.stringValue else { return invalid(id, "Missing device.") }
                 try audio.setDefaultDevice(uid, scope: scope)
                 return await succeed(id, ["deviceId": .string(audio.status(scope).deviceId ?? uid)], changes: audioChanges())
@@ -129,7 +134,7 @@ extension CommandRouter {
             // MARK: Media and browser (through the Chrome extension)
             case .mediaOpenPlayer:
                 if system.browser.status().extensionConnected {
-                    let r = try await system.browser.request(op: cmd.type.rawValue, params: [:], timeoutMs: Self.browserTimeout(cmd.type))
+                    let r = try await system.browser.request(op: type.rawValue, params: [:], timeoutMs: Self.browserTimeout(type))
                     return RouterOutput(results: [result(id, .succeeded, result: r)])
                 }
                 try system.browser.launchChrome(url: URL(string: "https://music.youtube.com/")!)
@@ -138,20 +143,56 @@ extension CommandRouter {
             case .mediaPlay, .mediaPause, .mediaToggle, .mediaNext, .mediaPrevious, .mediaSeek, .mediaSetVolume,
                  .mediaSetShuffle, .mediaSetRepeat, .mediaSearch, .mediaPlayTrack, .mediaGetQueue,
                  .browserListTabs, .browserOpenTab, .browserActivateTab, .browserReloadTab, .browserCloseTabs:
-                let r = try await system.browser.request(op: cmd.type.rawValue, params: p,
-                                                         timeoutMs: Self.browserTimeout(cmd.type))
+                let r = try await system.browser.request(op: type.rawValue, params: p,
+                                                         timeoutMs: Self.browserTimeout(type))
                 return RouterOutput(results: [result(id, .succeeded, result: r)])
 
             // MARK: Monitoring
             case .monitorSubscribe:
                 let now = clock()
-                monitorLeases[cmd.envelope.controllerId] = now + Int64(Self.monitorLeaseSeconds) * 1000
+                monitorLeases[controllerId] = now + Int64(Self.monitorLeaseSeconds) * 1000
                 var output = RouterOutput(results: [result(id, .succeeded, result: ["leaseSeconds": .number(Double(Self.monitorLeaseSeconds))])])
                 output.state = await monitorTick()
                 return output
 
+            // MARK: Automation, clipboard, links (Phase 5)
+            case .automationList, .automationSaveScene, .automationDeleteScene, .automationSaveSchedule,
+                 .automationDeleteSchedule, .automationExecute, .automationCancel:
+                return try await performAutomation(id: id, type: type, payload: p)
+
+            case .clipboardWrite:
+                guard clipboardPolicy.phonesCanSend else { throw ClipboardRefusal.off }
+                guard let text = p["text"]?.stringValue else { return invalid(id, "Missing text.") }
+                try system.clipboard.writeText(text)
+                return RouterOutput(results: [result(id, .succeeded, result: ["characters": .number(Double(text.count))])])
+
+            case .clipboardRead:
+                guard clipboardPolicy.phonesCanRead else { throw ClipboardRefusal.off }
+                guard let key = p["publicKey"]?.stringValue else { return invalid(id, "Missing key.") }
+                switch system.clipboard.readText() {
+                case .empty:
+                    return RouterOutput(results: [result(id, .succeeded, result: ["empty": true])])
+                case .privateItem:
+                    throw ClipboardRefusal.privateItem
+                case .text(let full):
+                    let text = String(full.prefix(Self.clipboardMaxCharacters))
+                    let sealed = try SealedReply.seal(text, to: key, context: id)
+                    return RouterOutput(results: [result(id, .succeeded, result: [
+                        "empty": false, "publicKey": .string(sealed.publicKey), "box": .string(sealed.box),
+                        "characters": .number(Double(text.count)), "truncated": .bool(text.count < full.count),
+                    ])])
+                }
+
+            case .systemOpenURL:
+                guard let raw = p["url"]?.stringValue, let url = URL(string: raw),
+                      let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+                    return invalid(id, "Only http and https links can be opened.")
+                }
+                try system.urls.open(url)
+                return RouterOutput(results: [result(id, .succeeded, result: ["opened": true])])
+
             case .monitorUnsubscribe:
-                monitorLeases[cmd.envelope.controllerId] = nil
+                monitorLeases[controllerId] = nil
                 var output = RouterOutput(results: [result(id, .succeeded, result: ["active": .bool(monitorLive)])])
                 output.state = await monitorTick()
                 return output
@@ -160,6 +201,12 @@ extension CommandRouter {
             return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
         } catch let error as BrowserError {
             return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
+        } catch let error as AutomationError {
+            return RouterOutput(results: [result(id, .rejected, error: Self.commandError(for: error))])
+        } catch let error as ClipboardRefusal {
+            return RouterOutput(results: [result(id, error == .off ? .rejected : .failed, error: Self.commandError(for: error))])
+        } catch is SealedReply.Failure {
+            return invalid(id, "The phone's key is not valid.")
         } catch let error as SystemControlError {
             return RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
         } catch {
