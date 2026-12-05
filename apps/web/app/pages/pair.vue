@@ -131,27 +131,44 @@ onBeforeUnmount(() => poll && clearTimeout(poll));
     </template>
 
     <div v-else-if="outcome === 'waiting'" class="flex flex-col gap-5">
-      <UiCard class="text-center">
-        <p class="text-[13px] font-medium uppercase tracking-wide text-text-3">Security code</p>
-        <p
-          class="mt-2 font-mono text-[28px] font-semibold tracking-[0.12em]"
-          data-testid="fingerprint"
-        >
-          {{ claim.fingerprint }}
-        </p>
-      </UiCard>
-      <p class="text-[15px] text-text-2">
-        Check that <span class="font-medium text-text">{{ claim.deviceName }}</span> shows the same
-        security code, then click <span class="font-medium text-text">Approve</span> on the Mac. If
-        the codes differ, click Reject.
-      </p>
-      <div class="flex items-center justify-center gap-2 text-[15px] text-text-2" role="status">
+      <div class="text-center">
         <span
-          class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+          class="mx-auto mb-3 flex size-14 items-center justify-center rounded-[16px] bg-accent text-on-accent"
+          aria-hidden="true"
+        >
+          <MpIcon name="shield" size="size-8" />
+        </span>
+        <h2 class="text-[24px] font-bold tracking-tight">Approve on your Mac</h2>
+        <p class="mt-1 text-[15px] text-text-2">
+          Check that <span class="font-medium text-text">{{ claim.deviceName }}</span> shows the
+          same security code, then click <span class="font-medium text-text">Approve</span> there.
+        </p>
+      </div>
+      <section class="rounded-tile bg-surface p-4 text-center" aria-label="Security code">
+        <p class="text-[12px] font-semibold tracking-[0.06em] text-text-2 uppercase">
+          Security code
+        </p>
+        <p class="sr-only" data-testid="fingerprint">{{ claim.fingerprint }}</p>
+        <div class="mt-3 flex justify-center gap-2" aria-hidden="true">
+          <span
+            v-for="(g, i) in fingerprintGroups(claim.fingerprint)"
+            :key="i"
+            class="rounded-[10px] bg-surface-2 px-3 py-2 font-mono text-[24px] font-semibold tracking-[0.08em]"
+            >{{ g }}</span
+          >
+        </div>
+      </section>
+      <div
+        class="flex items-center gap-3 rounded-tile bg-surface p-4 text-[15px] text-text-2"
+        role="status"
+      >
+        <span
+          class="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
           aria-hidden="true"
         />
-        Waiting for approval on your Mac…
+        Waiting for your Mac…
       </div>
+      <UiNotice tone="warning">If the codes are different, click Reject on the Mac.</UiNotice>
     </div>
 
     <div v-else-if="outcome === 'approved'" class="flex flex-col gap-4">

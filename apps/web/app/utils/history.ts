@@ -127,3 +127,83 @@ export function typicalLatency(times: readonly number[]): number | null {
   const mid = sorted.length >> 1;
   return Math.round(sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2);
 }
+
+/** Icon for each user-visible command (MpIcon names). */
+export const COMMAND_ICONS: Record<string, string> = {
+  'audio.output.setVolume': 'speaker',
+  'audio.output.mute': 'speaker-off',
+  'audio.output.unmute': 'speaker',
+  'audio.output.selectDevice': 'speaker',
+  'audio.input.setVolume': 'mic',
+  'audio.input.mute': 'mic-off',
+  'audio.input.unmute': 'mic',
+  'audio.input.selectDevice': 'mic',
+  'system.sleep': 'moon',
+  'system.lock': 'lock',
+  'system.keepAwake': 'cup',
+  'display.sleep': 'display-off',
+  'display.adjustBrightness': 'sun',
+  'apps.launch': 'grid',
+  'apps.activate': 'grid',
+  'apps.quit': 'x',
+  'apps.forceQuit': 'hand',
+  'media.play': 'play',
+  'media.pause': 'pause-solid',
+  'media.toggle': 'play',
+  'media.next': 'next',
+  'media.previous': 'previous',
+  'media.seek': 'music',
+  'media.setRepeat': 'repeat',
+  'media.setShuffle': 'music',
+  'media.setVolume': 'speaker',
+  'media.playTrack': 'music',
+  'media.openPlayer': 'music',
+  'browser.openTab': 'globe',
+  'browser.activateTab': 'globe',
+  'browser.reloadTab': 'refresh',
+  'browser.closeTabs': 'x',
+};
+
+export function commandIcon(type: string): string {
+  return COMMAND_ICONS[type] ?? 'activity';
+}
+
+/** Groups entries (newest first) into Today, Yesterday, then dated days, in local time. */
+export function groupByDay<T extends { at: number }>(
+  entries: readonly T[],
+  now: number,
+): Array<{ label: string; items: T[] }> {
+  const dayStart = (t: number) => {
+    const d = new Date(t);
+    d.setHours(0, 0, 0, 0);
+    return d.getTime();
+  };
+  const today = dayStart(now);
+  const yesterday = dayStart(today - 1);
+  const groups: Array<{ key: number; label: string; items: T[] }> = [];
+  for (const e of entries) {
+    const k = dayStart(e.at);
+    let g = groups.find((x) => x.key === k);
+    if (!g) {
+      const label =
+        k === today
+          ? 'Today'
+          : k === yesterday
+            ? 'Yesterday'
+            : new Date(k).toLocaleDateString([], {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              });
+      g = { key: k, label, items: [] };
+      groups.push(g);
+    }
+    g.items.push(e);
+  }
+  return groups.map(({ label, items }) => ({ label, items }));
+}
+
+/** Answers slower than twice the typical time are "slow". */
+export function isSlow(ms: number, typical: number | null): boolean {
+  return typical !== null && ms > typical * 2;
+}

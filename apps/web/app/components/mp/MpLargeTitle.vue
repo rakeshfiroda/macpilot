@@ -6,7 +6,9 @@ defineProps<{ title: string; subtitle?: string | null; tone?: 'success' | 'warni
 <template>
   <header class="flex items-end justify-between gap-3 px-1 pb-1">
     <div class="min-w-0">
-      <h1 class="truncate text-[30px] leading-tight font-bold tracking-[-0.02em]">{{ title }}</h1>
+      <h1 class="line-clamp-2 text-[30px] break-words leading-tight font-bold tracking-[-0.02em]">
+        {{ title }}
+      </h1>
       <p
         v-if="subtitle"
         class="mt-0.5 flex items-center gap-1.5 text-[14px] text-text-2"

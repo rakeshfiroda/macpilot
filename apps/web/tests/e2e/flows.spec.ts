@@ -46,9 +46,9 @@ async function signIn(page: Page, userId: string, email: string) {
   await page.goto('/');
   await expect(page).toHaveURL(/\/login/);
   await page.getByLabel('Email').fill(email);
-  await page.getByRole('button', { name: 'Send sign-in code' }).click();
-  await page.getByLabel('Code').fill('123456');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // Six boxes over one real input: filling it (like a paste or autofill) signs in by itself.
+  await page.getByLabel('6-digit code').fill('123456');
   await expect(page.getByRole('heading', { name: 'My Macs' })).toBeVisible();
 }
 
@@ -82,12 +82,13 @@ test('sign-in page: validation and wrong code', async ({ page }) => {
   await db.end();
   await mockSupabaseAuth(page, userId, 'a@example.test');
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Send sign-in code' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'valid email' })).toBeVisible();
   await page.getByLabel('Email').fill('a@example.test');
-  await page.getByRole('button', { name: 'Send sign-in code' }).click();
-  await page.getByLabel('Code').fill('000000');
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Resend in 0:\d\d/ })).toBeDisabled();
+  await page.getByLabel('6-digit code').fill('000000');
   await expect(page.getByText('Token has expired or is invalid')).toBeVisible();
 });
 
@@ -107,7 +108,7 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
     name: 'Studio MacBook Air',
     architecture: 'arm64',
   });
-  await page.getByRole('button', { name: 'Link a Mac' }).click();
+  await page.getByRole('link', { name: 'Link another Mac' }).click();
   await page.getByLabel('Code from your Mac').fill(start.userCode.toLowerCase());
   await page.getByRole('button', { name: 'Link Mac' }).click();
   await expect(page.getByText('is linked to your account')).toBeVisible();
@@ -190,7 +191,10 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
   await page.getByRole('button', { name: 'Customize' }).click();
   await page.getByRole('switch', { name: 'Show Sound' }).click();
-  await page.getByRole('button', { name: 'Move Mac Actions up' }).click();
+  // Reorder with the grip from the keyboard (the same handle drags on touch).
+  await page.getByRole('button', { name: /^Reorder Mac Actions/ }).focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.getByRole('button', { name: /^Reorder Mac Actions/ })).toBeFocused();
   await page.screenshot({ path: 'test-results/05-customize.png' });
   await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.getByRole('heading', { name: 'Sound' })).toHaveCount(0);
@@ -210,10 +214,55 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await expect(page.locator('html')).toHaveClass(/dark/);
 
   // Command history is reachable from Settings.
-  await page.getByRole('link', { name: /Command history/ }).click();
-  await expect(page.getByRole('heading', { name: 'Command History' })).toBeVisible();
+  await page.getByRole('link', { name: /^Activity/ }).click();
+  await expect(page.getByRole('heading', { name: 'Activity' })).toBeVisible();
   await expect(page.getByText('Actions you send to this Mac')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).first().click();
+
+  // Connection details open from Settings, with no invented numbers before any answer.
+  await page.getByRole('link', { name: /^Status/ }).click();
+  await expect(page.getByRole('heading', { name: 'How fast your Mac answers' })).toBeVisible();
+  await expect(page.getByText('Send a few commands to measure it')).toBeVisible();
+  await page.screenshot({ path: 'test-results/07-connection.png' });
+
+  // Apps: Open / All apps switch.
+  await page.getByRole('link', { name: 'Apps' }).click();
+  await expect(page.getByRole('heading', { name: 'Apps' })).toBeVisible();
+  await page.getByRole('radio', { name: 'All apps' }).click();
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  await page.getByRole('radio', { name: 'Open' }).click();
+
+  // Monitor › CPU detail and Power.
+  await page.getByRole('link', { name: 'Monitor' }).click();
+  await page.getByRole('link', { name: 'CPU details' }).click();
+  await expect(page.getByRole('img', { name: /CPU and memory usage/ })).toBeVisible();
+  await page.getByRole('link', { name: 'Monitor' }).first().click();
+  await page.getByRole('link', { name: 'Battery and power' }).click();
+  await expect(page.getByRole('heading', { name: 'Remote Access Mode' })).toBeVisible();
+
+  // No screen scrolls sideways on a phone.
+  for (const tab of [
+    '',
+    '/media',
+    '/apps',
+    '/monitor',
+    '/cpu',
+    '/power',
+    '/settings',
+    '/connection',
+    '/activity',
+  ]) {
+    await page.goto(`/devices/${deviceId}${tab}`);
+    await page.waitForLoadState('networkidle');
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow, `horizontal overflow on ${tab || '/'}`).toBeLessThanOrEqual(0);
+    await page.screenshot({
+      path: `test-results/tab${tab.replace('/', '-') || '-control'}.png`,
+      fullPage: true,
+    });
+  }
 
   // Losing the network shows an app-wide notice.
   await page.context().setOffline(true);
@@ -223,7 +272,7 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await page.goto(`/devices/${deviceId}`);
 
   // Home shows the paired Mac.
-  await page.getByRole('link', { name: 'Back' }).click();
+  await page.getByRole('link', { name: /My Macs/ }).click();
   await expect(page.getByText('Studio MacBook Air')).toBeVisible();
   await page.screenshot({ path: 'test-results/04-home.png' });
 });

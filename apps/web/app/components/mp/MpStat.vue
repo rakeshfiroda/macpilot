@@ -18,7 +18,10 @@ defineProps<{
       <span v-if="note" class="truncate text-[13px] text-text-2">{{ note }}</span>
     </div>
     <p class="text-[34px] leading-none font-bold tracking-[-0.02em] tabular-nums" :class="color">
-      {{ value }}<span v-if="unit" class="text-[17px] font-semibold text-text-2">{{ unit }}</span>
+      {{ value
+      }}<span v-if="unit && value !== '–'" class="text-[17px] font-semibold text-text-2">{{
+        unit
+      }}</span>
     </p>
     <MpSpark v-if="values" :values="values" :label="sparkLabel ?? label" :class="color" />
   </div>

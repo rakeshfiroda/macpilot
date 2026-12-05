@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ApiError } from '~/utils/api';
+import type { CachedState } from '~/utils/stateCache';
 
 const store = useControllerStore();
 const auth = useAuth();
@@ -25,6 +26,32 @@ function lastSeen(iso: string | null) {
   return h < 48 ? `Seen ${h} h ago` : `Seen ${new Date(iso).toLocaleDateString()}`;
 }
 
+/** Last known values this phone saved for a Mac (never invented; omitted when none). */
+function cached(deviceId: string) {
+  const uid = auth.session.value?.userId;
+  if (!uid || !import.meta.client) return null;
+  const c = readLocal<CachedState>(localKey(uid, deviceId, 'state'));
+  if (!c?.state) return null;
+  const s = c.state;
+  const stats: Array<{ label: string; value: string }> = [];
+  if (s.power?.battery?.percent != null)
+    stats.push({ label: 'Battery', value: `${s.power.battery.percent}%` });
+  const vol = s.audio?.output?.volume;
+  if (vol != null)
+    stats.push({
+      label: 'Volume',
+      value: s.audio?.output?.muted ? 'Muted' : `${Math.round(vol)}%`,
+    });
+  if (s.power?.keepAwake)
+    stats.push({ label: 'Remote Access', value: s.power.keepAwake.enabled ? 'On' : 'Off' });
+  return {
+    os: s.device?.osVersion ? `macOS ${s.device.osVersion}` : null,
+    stats,
+    stale: Date.now() - c.savedAt > 120_000,
+  };
+}
+const online = (iso: string | null) => !!iso && Date.now() - Date.parse(iso) < 120_000;
+
 async function signOut() {
   await auth.signOut();
   await navigateTo('/login');
@@ -32,63 +59,65 @@ async function signOut() {
 </script>
 
 <template>
-  <main>
-    <AppHeader title="My Macs" :subtitle="auth.session.value?.email">
-      <template #right>
-        <button class="min-h-11 px-2 text-[15px] text-accent" @click="signOut">Sign out</button>
-      </template>
-    </AppHeader>
+  <main class="flex flex-col gap-4 pt-4">
+    <MpLargeTitle title="My Macs" :subtitle="auth.session.value?.email">
+      <button class="mp-press min-h-11 px-1 text-[15px] text-accent" @click="signOut">
+        Sign out
+      </button>
+    </MpLargeTitle>
 
-    <UiNotice v-if="error" tone="danger" class="mb-4">{{ error }}</UiNotice>
-    <MpInstallCard class="mb-4" />
+    <UiNotice v-if="error" tone="danger">{{ error }}</UiNotice>
 
     <div v-if="loading" class="flex flex-col gap-3" aria-busy="true">
-      <div v-for="i in 2" :key="i" class="h-20 animate-pulse rounded-tile bg-surface" />
+      <div v-for="i in 2" :key="i" class="h-32 animate-pulse rounded-tile bg-surface" />
     </div>
 
     <ul v-else-if="store.devices.length" class="flex flex-col gap-3">
       <li v-for="d in store.devices" :key="d.id">
         <NuxtLink
           :to="store.identities[d.id] ? `/devices/${d.id}` : `/pair`"
-          class="flex items-center gap-4 rounded-tile bg-surface p-4 active:opacity-70"
+          class="mp-press block rounded-tile bg-surface p-4"
         >
-          <div
-            class="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-surface-2"
-            aria-hidden="true"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              class="size-7"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.6"
-              stroke-linecap="round"
-              stroke-linejoin="round"
+          <div class="flex items-center gap-3.5">
+            <div
+              class="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-surface-2"
+              aria-hidden="true"
             >
-              <rect x="3" y="4" width="18" height="12" rx="2" />
-              <path d="M2 20h20" />
-            </svg>
+              <MpIcon name="display" size="size-7" />
+            </div>
+            <div class="min-w-0 flex-1">
+              <p class="truncate text-[18px] font-semibold">{{ d.name }}</p>
+              <p class="flex items-center gap-1.5 truncate text-[14px] text-text-2">
+                <span
+                  v-if="store.identities[d.id]"
+                  class="size-2 shrink-0 rounded-full"
+                  :class="online(d.lastSeenAt) ? 'bg-success' : 'bg-text-3'"
+                  aria-hidden="true"
+                />
+                {{
+                  store.identities[d.id]
+                    ? online(d.lastSeenAt)
+                      ? 'Online'
+                      : lastSeen(d.lastSeenAt)
+                    : 'Not paired with this phone. Tap to pair'
+                }}<template v-if="cached(d.id)?.os"> · {{ cached(d.id)!.os }}</template>
+              </p>
+            </div>
+            <MpIcon name="chevron" size="size-5 text-text-3" />
           </div>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-[17px] font-semibold">{{ d.name }}</p>
-            <p class="truncate text-[14px] text-text-2">
-              {{
-                store.identities[d.id]
-                  ? lastSeen(d.lastSeenAt)
-                  : 'Not paired with this phone. Tap to pair'
-              }}
-            </p>
-          </div>
-          <svg
-            viewBox="0 0 24 24"
-            class="size-5 text-text-3"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
-            <path d="m9 18 6-6-6-6" />
-          </svg>
+          <template v-if="store.identities[d.id] && cached(d.id)?.stats.length">
+            <dl class="mt-4 grid grid-cols-3 gap-2">
+              <div
+                v-for="st in cached(d.id)!.stats"
+                :key="st.label"
+                class="rounded-[12px] bg-surface-2 px-3 py-2"
+              >
+                <dt class="truncate text-[12px] text-text-2">{{ st.label }}</dt>
+                <dd class="text-[17px] font-semibold tabular-nums">{{ st.value }}</dd>
+              </div>
+            </dl>
+            <p v-if="cached(d.id)!.stale" class="mt-2 text-[12px] text-text-2">Last known values</p>
+          </template>
         </NuxtLink>
       </li>
     </ul>
@@ -101,11 +130,11 @@ async function signOut() {
       </p>
     </UiCard>
 
-    <div class="mt-6 flex flex-col gap-3">
-      <UiButton variant="secondary" @click="navigateTo('/link')">Link a Mac</UiButton>
-      <UiButton variant="secondary" @click="navigateTo('/pair')"
-        >Pair this phone with a Mac</UiButton
-      >
-    </div>
+    <MpInstallCard />
+
+    <MpGroup>
+      <MpRow label="Link another Mac" to="/link" icon="plus-square" icon-bg="#0a84ff" />
+      <MpRow label="Pair this phone with a Mac" to="/pair" icon="phone" icon-bg="#34c759" />
+    </MpGroup>
   </main>
 </template>

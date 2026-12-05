@@ -8,6 +8,29 @@ const code = ref('');
 const step = ref<'email' | 'code'>('email');
 const busy = ref(false);
 const error = ref<string | null>(null);
+const CODE_LEN = 6;
+const codeInput = ref<HTMLInputElement | null>(null);
+const codeFocused = ref(false);
+
+// "Resend in 0:SS": a local timer; the server also rate-limits.
+const resendIn = ref(0);
+let resendTimer: ReturnType<typeof setInterval> | null = null;
+function startResendTimer() {
+  resendIn.value = 60;
+  if (resendTimer) clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    resendIn.value = Math.max(0, resendIn.value - 1);
+    if (!resendIn.value && resendTimer) (clearInterval(resendTimer), (resendTimer = null));
+  }, 1000);
+}
+onBeforeUnmount(() => resendTimer && clearInterval(resendTimer));
+
+function onCodeInput(e: Event) {
+  const v = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, CODE_LEN);
+  code.value = v;
+  error.value = null;
+  if (v.length === CODE_LEN && !busy.value) void verify();
+}
 
 async function sendCode() {
   error.value = null;
@@ -17,6 +40,10 @@ async function sendCode() {
   try {
     await auth.sendCode(email.value.trim());
     step.value = 'code';
+    code.value = '';
+    startResendTimer();
+    await nextTick();
+    codeInput.value?.focus();
   } catch (e) {
     error.value =
       e instanceof AuthError ? e.message : 'Could not send the code. Check your connection.';
@@ -41,6 +68,8 @@ async function verify() {
     await navigateTo(next);
   } catch (e) {
     error.value = e instanceof AuthError ? e.message : 'Could not sign in. Try again.';
+    code.value = '';
+    codeInput.value?.focus();
   } finally {
     busy.value = false;
   }
@@ -85,27 +114,66 @@ async function verify() {
         autocomplete="email"
         placeholder="you@example.com"
       />
-      <UiButton type="submit" :loading="busy">Send sign-in code</UiButton>
+      <UiButton type="submit" :loading="busy">Continue</UiButton>
+      <p class="text-center text-[13px] text-text-2">
+        We'll email you a 6-digit code. No password.
+      </p>
     </form>
 
-    <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="verify">
-      <p class="text-[15px] text-text-2">
-        We sent a 6-digit code to <span class="font-medium text-text">{{ email }}</span>.
-      </p>
-      <UiField
-        id="code"
-        v-model="code"
-        label="Code"
-        inputmode="numeric"
-        autocomplete="one-time-code"
-        placeholder="123456"
-        mono
-        :maxlength="10"
-      />
-      <UiButton type="submit" :loading="busy">Sign in</UiButton>
-      <UiButton variant="ghost" @click="((step = 'email'), (code = ''))"
-        >Use a different email</UiButton
+    <form v-else class="flex flex-col gap-5" novalidate @submit.prevent="verify">
+      <button
+        type="button"
+        class="mp-press -ml-1 inline-flex min-h-11 items-center gap-1 self-start text-[16px] text-accent"
+        @click="((step = 'email'), (code = ''), (error = null))"
       >
+        <MpIcon name="back" size="size-5" /> Back
+      </button>
+      <div>
+        <h2 class="text-[28px] font-bold tracking-tight">Check your email</h2>
+        <p class="mt-1 text-[15px] text-text-2">
+          Enter the 6-digit code we sent to
+          <span class="font-medium text-text">{{ email }}</span>.
+        </p>
+      </div>
+      <!-- One real input (paste and email/SMS autofill work), drawn as six boxes. -->
+      <label class="relative block" for="code">
+        <span class="sr-only">6-digit code</span>
+        <span class="grid grid-cols-6 gap-2" aria-hidden="true">
+          <span
+            v-for="i in CODE_LEN"
+            :key="i"
+            class="flex h-14 items-center justify-center rounded-xl bg-surface font-mono text-[24px] font-semibold tabular-nums transition-[box-shadow] duration-150"
+            :class="
+              codeFocused && (code.length === i - 1 || (code.length === CODE_LEN && i === CODE_LEN))
+                ? 'shadow-[inset_0_0_0_2px_var(--color-accent)]'
+                : ''
+            "
+            >{{ code[i - 1] ?? '' }}</span
+          >
+        </span>
+        <input
+          id="code"
+          ref="codeInput"
+          :value="code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          pattern="[0-9]*"
+          :maxlength="CODE_LEN"
+          class="absolute inset-0 size-full bg-transparent text-transparent caret-transparent opacity-[0.01] outline-none"
+          @input="onCodeInput"
+          @focus="codeFocused = true"
+          @blur="codeFocused = false"
+        />
+      </label>
+      <UiButton type="submit" :loading="busy" :disabled="code.length < CODE_LEN">Sign in</UiButton>
+      <button
+        type="button"
+        class="min-h-11 text-[15px] text-accent disabled:text-text-2"
+        :disabled="resendIn > 0 || busy"
+        @click="sendCode"
+      >
+        {{ resendIn > 0 ? `Resend in 0:${String(resendIn).padStart(2, '0')}` : 'Send a new code' }}
+      </button>
     </form>
 
     <UiNotice v-if="error" tone="danger">{{ error }}</UiNotice>

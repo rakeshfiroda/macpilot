@@ -11,6 +11,7 @@ const props = defineProps<{
   iconBg?: string;
   to?: string;
 }>();
+const NuxtLink = resolveComponent('NuxtLink');
 const toneClass = computed(() =>
   props.tone === 'success'
     ? 'text-success'
@@ -24,7 +25,7 @@ const toneClass = computed(() =>
 
 <template>
   <component
-    :is="to ? resolveComponent('NuxtLink') : 'div'"
+    :is="to ? NuxtLink : 'div'"
     :to="to"
     class="flex min-h-12 items-center gap-3 px-4 py-2.5 text-[16px]"
     :class="to ? 'mp-press-row' : ''"
@@ -40,7 +41,12 @@ const toneClass = computed(() =>
     <span class="shrink-0">{{ label }}</span>
     <span class="flex min-w-0 flex-1 items-center justify-end gap-1.5">
       <slot>
-        <span class="min-w-0 truncate text-right" :class="toneClass">{{ value ?? '–' }}</span>
+        <span
+          v-if="!to || value !== undefined"
+          class="min-w-0 truncate text-right"
+          :class="toneClass"
+          >{{ value ?? '–' }}</span
+        >
       </slot>
       <MpIcon v-if="to" name="chevron" size="size-4 shrink-0 text-text-3" />
     </span>

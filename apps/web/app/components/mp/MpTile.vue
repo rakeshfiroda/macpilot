@@ -22,7 +22,7 @@ defineEmits<{ press: [] }>();
 <template>
   <button
     type="button"
-    class="mp-press relative flex min-h-[78px] w-full flex-col items-start justify-between gap-2 rounded-[18px] px-3.5 py-3 text-left transition-colors duration-200 disabled:cursor-not-allowed"
+    class="mp-press relative flex min-h-[84px] w-full flex-col items-start justify-between gap-2 rounded-[18px] px-3.5 py-3 text-left transition-colors duration-200 disabled:cursor-not-allowed"
     :class="[
       on
         ? 'bg-accent text-on-accent'
@@ -40,11 +40,11 @@ defineEmits<{ press: [] }>();
     <span class="flex size-6 items-center justify-center" aria-hidden="true">
       <slot name="icon" />
     </span>
-    <span class="flex w-full min-w-0 items-baseline justify-between gap-2">
+    <span class="flex w-full min-w-0 flex-col">
       <span class="truncate text-[15px] leading-tight font-semibold">{{ title }}</span>
       <span
         v-if="pending || note || subtitle"
-        class="shrink truncate text-[12px] leading-tight"
+        class="truncate text-[12px] leading-snug"
         :class="on ? 'opacity-80' : 'text-text-2'"
         >{{ pending ? 'Sending…' : (note ?? subtitle) }}</span
       >

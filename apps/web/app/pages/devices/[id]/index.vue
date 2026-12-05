@@ -43,7 +43,10 @@ const shown = computed(() =>
   ),
 );
 const status = computed(() => statusLine(c));
-const deviceName = computed(() => c.state.value.device?.name ?? 'Mac');
+const store = useControllerStore();
+const deviceName = computed(
+  () => c.state.value.device?.name ?? store.devices.find((d) => d.id === deviceId)?.name ?? 'Mac',
+);
 const wide = new Set<WidgetId>(['favorites', 'actions']);
 </script>
 

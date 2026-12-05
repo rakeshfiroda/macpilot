@@ -78,6 +78,18 @@ phone, and controls that waited for the Mac before reacting.
 | Play/pause and mute show the requested state at once with a pending ring (after 120 ms) until the Mac's state catches up; failures revert | ✅ typecheck, e2e. ⏳ device test |
 | Mac response time measured per command on the phone: Settings › Connection "Mac response" (median of the last 10) and per entry in Activity | ✅ unit tests. ⏳ real numbers from the user's devices |
 
+## Phone UI redesign (2026-12-05, from the approved mockups; web only)
+| Area | What changed | Status |
+|---|---|---|
+| Shared | Large titles, segmented controls, confirm sheets, swipe-down sheets (follow the finger, flick or 30% to close), rows with icon squares, higher-contrast grey text | ✅ typecheck, lint, e2e. ⏳ device test |
+| Music | Tab renamed Music; setup checklist; search with recent searches (this phone, last 10); "Starting…" on the tapped song; Now Playing card; Up Next; full-screen player (blurred artwork, seek, volume, repeat, output, queue); mini player on other tabs | ✅ unit (checklist, recent searches), e2e renders. ⏳ device test with music playing (needs the Mac; not reachable in CI) |
+| Control | Device name + live status title, Customize in the header; tinted Now Playing card; 2-column tiles (on = filled, pending = "Sending…"); favorites share play/pause and mute state with the player; drag-to-reorder by the grip (arrow keys too); Sleep confirm sheet | ✅ e2e (keyboard reorder, hide, persisted). ⏳ touch drag on device |
+| Apps | Open / All apps; 4-column icon grid with front-most dot and favorite badge; tap = bring to front, hold = actions (front, favorite, quit, force quit with confirms) | ✅ e2e switch. ⏳ long press on device |
+| Monitor | CPU and memory cards, battery / disk / temperature tiles; new CPU page (2-minute chart, tap or drag to read a point, average and peak) and Power page (battery ring, time only from the Mac's estimate, Remote Access Mode with duration, only-while-charging and stop-below) | ✅ unit (battery text, stats), e2e renders. ⏳ device test |
+| Settings | Grouped rows with icons, inline appearance switch, sign-out confirm; new Connection page (typical answer time, last 10 answers with slow ones marked, diagnostics); Activity grouped by day with icons and ms | ✅ unit (icons for every command, day grouping, slow rule), e2e |
+| Start | Login: six code boxes over one real one-time-code input (paste/autofill, auto-submit), resend timer; My Macs: online state and last known battery / volume / Remote Access from this phone's cache; Pairing: real fingerprint in groups | ✅ e2e (code fill signs in, wrong code, resend disabled), unit (fingerprint groups) |
+| All tabs | No horizontal scrolling at the iPhone 15 width | ✅ e2e check on every tab |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.
