@@ -93,6 +93,7 @@ test('sign-in page: validation and wrong code', async ({ page }) => {
 });
 
 test('link a Mac, pair this phone, open controls (offline realtime)', async ({ page }) => {
+  test.setTimeout(90_000); // the longest flow: pairing plus every screen
   const db = sql();
   const email = `${crypto.randomUUID()}@example.test`;
   const userId = await newUser(db, email);
