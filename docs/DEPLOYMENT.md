@@ -32,6 +32,9 @@ No secrets ever go into the repository, the Mac app, or the browser.
 ## 3. Vercel
 1. Import the GitHub repository. Set **Root Directory** to `apps/web`; Vercel detects Nuxt.
    Install command: `pnpm install`; build command: `pnpm build` (defaults).
+   The framework is pinned to Nuxt in `apps/web/vercel.json`. Keep the Root Directory at `apps/web`
+   and leave the Output Directory override off, or Vercel looks for a `dist` folder and fails
+   with `STATIC_BUILD_NO_OUT_DIR`.
 2. Environment variables (Production and Preview):
 
 | Name | Example | Exposure |
