@@ -1,0 +1,46 @@
+{
+  "type": "automation.deleteScene",
+  "summary": "Delete a scene that no schedule uses.",
+  "capability": "automation.scenes",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 128,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "id": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "baseRevision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "required": [
+      "id",
+      "baseRevision"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "required": [
+      "revision"
+    ]
+  }
+}

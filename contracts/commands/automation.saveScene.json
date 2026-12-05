@@ -1,0 +1,133 @@
+{
+  "type": "automation.saveScene",
+  "summary": "Create or replace a scene: an ordered list of allowed commands, validated on the Mac.",
+  "capability": "automation.scenes",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 8000,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "scene": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "sparkles",
+              "moon",
+              "sun",
+              "cup",
+              "music",
+              "film",
+              "briefcase",
+              "code",
+              "home",
+              "lock",
+              "bolt",
+              "star"
+            ]
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "audio.output.setVolume",
+                    "audio.output.mute",
+                    "audio.output.unmute",
+                    "audio.output.selectDevice",
+                    "audio.input.setVolume",
+                    "audio.input.mute",
+                    "audio.input.unmute",
+                    "audio.input.selectDevice",
+                    "media.play",
+                    "media.pause",
+                    "media.toggle",
+                    "media.next",
+                    "media.previous",
+                    "media.openPlayer",
+                    "display.adjustBrightness",
+                    "display.sleep",
+                    "system.lock",
+                    "system.keepAwake",
+                    "system.sleep",
+                    "system.openURL",
+                    "apps.launch",
+                    "apps.activate",
+                    "apps.quit",
+                    "automation.wait"
+                  ]
+                },
+                "payload": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "maxProperties": 6,
+                  "description": "Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}."
+                },
+                "continueOnError": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "type",
+                "payload"
+              ]
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "icon",
+          "steps"
+        ]
+      },
+      "baseRevision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "required": [
+      "scene",
+      "baseRevision"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "required": [
+      "revision"
+    ]
+  }
+}

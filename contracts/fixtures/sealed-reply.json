@@ -1,0 +1,9 @@
+{
+  "description": "Sealed reply (clipboard.read). Key = HKDF-SHA256(ECDH, salt=context, info=\"macpilot sealed reply v1\"); box = iv || ciphertext || tag; AAD = context.",
+  "phonePrivateKey": "jd6-adDZjYoXE4uVZK5qSt53sm2wHo5a8-qiaO4hKQs",
+  "phonePublicKey": "BIqCPbhmdbQ0aHd7XdzAo2rGMDNTiAUoscVW95qqZ4AdwNY3S7ldMiaOhioAklK72XgZV3kUjNHe2SlNpaB4Yxs",
+  "macPublicKey": "BH8r1QH8jUnIkmed2HuKJ3mbXnen2lPvgUwc2du1UGwTQQV4EEMBm2J9C6Gp_gWD36qxjbHsk_8wtuiBCWbzikc",
+  "context": "0f8e7d6c-5b4a-4938-8271-605f4e3d2c1b",
+  "box": "IoI_Y3ukJaSoU8m0UC6c_BcMml2jkYOL4sUawQYO07qE96NoB1ygpN8c0TUQoU0alYre1CEBlT5KFAcqsnDKlRvnJS4wivT9LRXEkNPqxwlZT_Ah-QA",
+  "text": "Hello from the Mac ✓ — 12:34\nhttps://example.com/a?b=c"
+}

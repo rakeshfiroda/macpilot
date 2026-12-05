@@ -1,0 +1,38 @@
+{
+  "type": "automation.cancel",
+  "summary": "Stop a running scene after its current step.",
+  "capability": "automation.scenes",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 96,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "runId": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "required": [
+      "runId"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "cancelled": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "cancelled"
+    ]
+  }
+}

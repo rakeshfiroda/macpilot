@@ -108,6 +108,7 @@ const tsOptions = {
   strictIndexSignatures: true,
   format: false,
   declareExternallyReferenced: true,
+  maxItems: -1,
   $refOptions: {
     resolve: {
       macpilot: {
@@ -191,7 +192,14 @@ const catalogTs =
 // supported; anything else fails generation so Swift can never silently under-validate.
 function swiftSchema(node, where) {
   const allowed = {
-    object: ['type', 'additionalProperties', 'required', 'properties', 'description'],
+    object: [
+      'type',
+      'additionalProperties',
+      'required',
+      'properties',
+      'maxProperties',
+      'description',
+    ],
     integer: ['type', 'minimum', 'maximum', 'description'],
     boolean: ['type', 'description'],
     string: ['type', 'maxLength', 'minLength', 'enum', 'pattern', 'description'],
@@ -207,6 +215,15 @@ function swiftSchema(node, where) {
   const opt = (v) => (v === undefined ? 'nil' : lit(v));
   switch (node.type) {
     case 'object': {
+      // A free-form object (a scene step's payload): the Mac checks it against the step
+      // command's own schema, so here only its size is bounded.
+      if (node.additionalProperties === true && node.properties === undefined) {
+        if (node.maxProperties === undefined)
+          throw new Error(`${where}: free objects need maxProperties`);
+        return `.anyObject(maxProperties: ${lit(node.maxProperties)})`;
+      }
+      if (node.maxProperties !== undefined)
+        throw new Error(`${where}: maxProperties only on free objects`);
       if (node.additionalProperties !== false)
         throw new Error(`${where}: payload objects must set additionalProperties: false`);
       const props = Object.entries(node.properties ?? {}).sort(([a], [b]) => a.localeCompare(b));

@@ -1,0 +1,180 @@
+{
+  "type": "automation.saveSchedule",
+  "summary": "Create or replace a schedule that runs a scene at a time or on an event. A scene with a high-risk step must be approved on the Mac.",
+  "capability": "automation.scenes",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 2000,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "schedule": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 40
+          },
+          "sceneId": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "trigger": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "time",
+                  "battery",
+                  "charging",
+                  "appLaunched",
+                  "appQuit",
+                  "wake"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "days": {
+                "type": "array",
+                "maxItems": 7,
+                "uniqueItems": true,
+                "items": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 6
+                },
+                "description": "0 = Sunday. Empty or missing: every day."
+              },
+              "date": {
+                "type": "string",
+                "pattern": "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+                "description": "One-off date (time trigger)."
+              },
+              "timeZone": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[A-Za-z0-9_+/-]+$"
+              },
+              "batteryBelow": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 95
+              },
+              "charging": {
+                "type": "boolean",
+                "description": "true: when charging starts; false: when it stops."
+              },
+              "bundleId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9.-]+$"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "conditions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "onlyWhileCharging": {
+                "type": "boolean"
+              },
+              "minBattery": {
+                "type": "integer",
+                "minimum": 5,
+                "maximum": 100
+              },
+              "betweenStart": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "betweenEnd": {
+                "type": "string",
+                "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+              },
+              "appRunning": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255,
+                "pattern": "^[A-Za-z0-9.-]+$"
+              },
+              "mediaPlaying": {
+                "type": "boolean"
+              }
+            }
+          },
+          "missed": {
+            "type": "string",
+            "enum": [
+              "skip",
+              "runOnWake"
+            ]
+          },
+          "cooldownMinutes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        },
+        "required": [
+          "id",
+          "sceneId",
+          "enabled",
+          "trigger",
+          "missed",
+          "cooldownMinutes"
+        ]
+      },
+      "baseRevision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      }
+    },
+    "required": [
+      "schedule",
+      "baseRevision"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "revision": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 2147483647
+      },
+      "needsApproval": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "revision",
+      "needsApproval"
+    ]
+  }
+}

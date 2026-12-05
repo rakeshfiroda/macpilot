@@ -1,0 +1,42 @@
+{
+  "type": "automation.execute",
+  "summary": "Run a scene now. The Mac acknowledges and runs it in the background; progress is published in state. Scenes with a high-risk step need confirmed: true.",
+  "capability": "automation.scenes",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 128,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "sceneId": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "confirmed": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "sceneId"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "runId": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      }
+    },
+    "required": [
+      "runId"
+    ]
+  }
+}

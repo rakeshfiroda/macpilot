@@ -9,6 +9,8 @@ public indirect enum SchemaNode: Sendable {
     case boolean
     case string(minLength: Int?, maxLength: Int?, pattern: String?, enumValues: [String]?)
     case array(items: SchemaNode, minItems: Int?, maxItems: Int, uniqueItems: Bool)
+    /// Any object with at most `maxProperties` keys (checked again by the code that uses it).
+    case anyObject(maxProperties: Int)
 
     public func validate(_ value: JSONValue) -> Bool {
         switch self {
@@ -19,6 +21,9 @@ public indirect enum SchemaNode: Sendable {
                 guard let schema = properties[key], schema.validate(v) else { return false }
             }
             return true
+        case .anyObject(let maxProperties):
+            guard let o = value.objectValue else { return false }
+            return o.count <= maxProperties
         case .integer(let minimum, let maximum):
             // Ajv "integer": any finite number with no fractional part.
             guard case .number(let n) = value, n.isFinite, n.rounded() == n else { return false }

@@ -6,3 +6,5 @@ export * from './signing';
 export * from './verify';
 export * from './state';
 export * from './channels';
+export * from './sealedBox';
+export * from './scenes';

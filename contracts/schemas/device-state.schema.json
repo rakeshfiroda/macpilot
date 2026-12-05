@@ -535,6 +535,121 @@
           "maxLength": 32
         }
       }
+    },
+    "automation": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Scenes and schedules stored on the Mac. `revision` changes whenever a definition changes; fetch them with automation.list.",
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "awaitingApproval": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "running": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "runId",
+            "sceneId",
+            "sceneName",
+            "step",
+            "of",
+            "startedAt",
+            "source"
+          ],
+          "properties": {
+            "runId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "sceneId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "sceneName": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "step": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "of": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "startedAt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source": {
+              "enum": [
+                "phone",
+                "schedule"
+              ]
+            }
+          }
+        },
+        "lastRun": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "required": [
+            "runId",
+            "sceneId",
+            "sceneName",
+            "status",
+            "finishedAt",
+            "source"
+          ],
+          "properties": {
+            "runId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "sceneId": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "sceneName": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "status": {
+              "enum": [
+                "succeeded",
+                "partial",
+                "failed",
+                "cancelled",
+                "skipped"
+              ]
+            },
+            "finishedAt": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "source": {
+              "enum": [
+                "phone",
+                "schedule"
+              ]
+            },
+            "message": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        }
+      }
     }
   }
 }

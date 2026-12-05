@@ -1,0 +1,40 @@
+{
+  "type": "system.openURL",
+  "summary": "Open an http(s) link in the Mac's default browser.",
+  "capability": "system.openURL",
+  "risk": "moderate",
+  "confirmation": "none",
+  "timeoutMs": 4000,
+  "maxPayloadBytes": 2300,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "metadata",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "url": {
+        "type": "string",
+        "minLength": 8,
+        "maxLength": 2048,
+        "pattern": "^https?://[^\\s]+$"
+      }
+    },
+    "required": [
+      "url"
+    ]
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "opened": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "opened"
+    ]
+  }
+}
