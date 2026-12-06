@@ -8,7 +8,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${MACPILOT_VERSION:-0.1.0}"
-BUILD="${MACPILOT_BUILD:-1}"
+# CI sets the build to its run number; local builds are 0, so any published build counts as newer.
+BUILD="${MACPILOT_BUILD:-0}"
+COMMIT="${MACPILOT_COMMIT:-$(git rev-parse HEAD 2>/dev/null || echo unknown)}"
+# Where "Update and Restart" looks for MacPilot.json and MacPilot.zip (CI's release "mac-latest").
+UPDATE_URL="${MACPILOT_UPDATE_URL:-https://github.com/rakeshfiroda/macpilot/releases/download/mac-latest}"
 OUT="build/MacPilot.app"
 
 swift build -c release --product MacPilotAgent
@@ -40,6 +44,8 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD}</string>
+  <key>MacPilotCommit</key><string>${COMMIT}</string>
+  <key>MacPilotUpdateURL</key><string>${UPDATE_URL}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>

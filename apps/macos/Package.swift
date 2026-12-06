@@ -37,10 +37,13 @@ let package = Package(
         .target(name: "CloudAPI", dependencies: ["ProtocolKit"]),
         // Ably realtime transport.
         .target(name: "TransportKit", dependencies: ["ProtocolKit", "CloudAPI", .product(name: "AblyPubSubDevice", package: "ably-pubsub-cocoa")]),
+        // In-app updates: the published manifest, version comparison, checksum and signature checks.
+        .target(name: "UpdateKit"),
         // Menu bar app.
-        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "SystemKit", "ProtocolKit", "BrowserKit"]),
+        .executableTarget(name: "MacPilotAgent", dependencies: ["AgentCore", "CloudAPI", "TransportKit", "SecurityKit", "AudioKit", "SystemKit", "ProtocolKit", "BrowserKit", "UpdateKit"]),
 
         .testTarget(name: "ProtocolKitTests", dependencies: ["ProtocolKit"]),
+        .testTarget(name: "UpdateKitTests", dependencies: ["UpdateKit"]),
         .testTarget(name: "BrowserKitTests", dependencies: ["BrowserKit", "ProtocolKit"]),
         .testTarget(name: "AgentCoreTests", dependencies: ["AgentCore", "SecurityKit", "ProtocolKit", "AudioKit", "SystemKit", "BrowserKit"]),
     ]

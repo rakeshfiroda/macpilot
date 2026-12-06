@@ -42,6 +42,7 @@ private struct GeneralSettings: View {
             } footer: {
                 Text("MacPilot runs in the menu bar. It makes no inbound connections; it connects out to the realtime service only while linked.")
             }
+            UpdateSettingsSection()
             Section("About") {
                 LabeledContent("Version", value: AgentController.agentVersion)
                 if !agent.keyKind.isEmpty { LabeledContent("Device key", value: agent.keyKind) }

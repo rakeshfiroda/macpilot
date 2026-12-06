@@ -7,14 +7,14 @@ struct MacPilotApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            MenuContent().environmentObject(appDelegate.agent)
+            MenuContent().environmentObject(appDelegate.agent).environmentObject(appDelegate.updater)
         } label: {
             MenuLabel(agent: appDelegate.agent)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
-            SettingsView().environmentObject(appDelegate.agent)
+            SettingsView().environmentObject(appDelegate.agent).environmentObject(appDelegate.updater)
         }
     }
 }
@@ -31,10 +31,12 @@ struct MenuLabel: View {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let agent = AgentController()
+    let updater = AppUpdater()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Menu bar only, also when run as a bare binary during development.
         NSApp.setActivationPolicy(.accessory)
         agent.start()
+        updater.start()
     }
 }

@@ -11,6 +11,7 @@ import TransportKit
 /// short and only on state changes the user caused or needs to notice.
 struct MenuContent: View {
     @EnvironmentObject var agent: AgentController
+    @EnvironmentObject var updater: AppUpdater
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -28,6 +29,7 @@ struct MenuContent: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .transition(.opacity)
             }
+            UpdateCard()
             footer
         }
         .padding(12)
@@ -36,6 +38,8 @@ struct MenuContent: View {
         .animation(.snappy(duration: 0.22), value: agent.pairing)
         .animation(.easeOut(duration: 0.18), value: agent.lastError)
         .animation(.easeOut(duration: 0.18), value: agent.accessibilityTrusted)
+        .animation(.snappy(duration: 0.22), value: updater.phase.manifest)
+        .onAppear { updater.checkIfStale() }
     }
 
     // MARK: - Header

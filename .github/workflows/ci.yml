@@ -80,6 +80,10 @@ jobs:
           pnpm --filter @macpilot/extension build
       - name: Build app bundle (ad hoc signed)
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
+        env:
+          # Stamped into Info.plist; the in-app updater compares them with the published build.
+          MACPILOT_COMMIT: ${{ github.sha }}
+          MACPILOT_BUILD: ${{ github.run_number }}
         run: apps/macos/scripts/build-mac-app.sh
       - name: Check app bundle (native host + extension)
         if: ${{ hashFiles('apps/macos/Package.swift') != '' }}
@@ -108,6 +112,47 @@ jobs:
           name: MacPilot-chrome-extension
           path: apps/extension/.output/chrome-mv3
           retention-days: 14
+
+  # Publishes the app from a fully green push to main as the release "mac-latest", which
+  # MacPilot's "Update and Restart" downloads (no GitHub login needed while the repo is public).
+  # The zip is uploaded before the manifest that names its SHA-256, so a half-updated release
+  # fails the app's checksum check instead of installing something else.
+  publish-mac:
+    name: Publish Mac app (mac-latest)
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [typescript, database, swift, security]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: publish-mac
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MacPilot-app
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd out
+          test -f MacPilot.zip
+          sha=$(sha256sum MacPilot.zip | cut -d' ' -f1)
+          size=$(stat -c %s MacPilot.zip)
+          printf '{"commit":"%s","build":%s,"sha256":"%s","size":%s}\n' \
+            "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$sha" "$size" > MacPilot.json
+          cat MacPilot.json
+          notes="Latest MacPilot for Mac from main: build $GITHUB_RUN_NUMBER, commit $GITHUB_SHA. Ad hoc signed, not notarized; MacPilot's own updater re-signs it with your certificate."
+          if ! gh release view mac-latest >/dev/null 2>&1; then
+            gh release create mac-latest --prerelease --target "$GITHUB_SHA" \
+              --title "MacPilot for Mac (latest main)" --notes "$notes"
+          fi
+          gh release upload mac-latest MacPilot.zip --clobber
+          gh release upload mac-latest MacPilot.json --clobber
+          gh release edit mac-latest --notes "$notes"
 
   security:
     name: Secret and dependency scanning
