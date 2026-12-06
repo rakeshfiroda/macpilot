@@ -112,6 +112,13 @@ phone, and controls that waited for the Mac before reacting.
 | Scenes pinned first on Control as a row of one-tap buttons (progress in the button) | ✅ unit, e2e. ⏳ device |
 | Not in part 1: notifications (web push), developer actions | ⏳ part 2 |
 
+## In-app updates (2026-12-06)
+| Item | Status |
+|---|---|
+| CI publishes each fully green push to main as release `mac-latest` (MacPilot.zip, then MacPilot.json: commit, build, SHA-256, size); Info.plist stamped with `MacPilotCommit`, run number and update URL | ⏳ first publish on merge |
+| Mac: "Update and Restart" (menu card + Settings › General › Updates): checks on launch, every 6 h and on menu open; downloads, checks size + SHA-256, bundle id and commit; signs with the user's certificate; refuses a signer change; old app to the Trash; relaunch after exit | ⏳ CI build/tests, ⏳ first in-app update on the user's Mac |
+| Limits: works while the repo is public (release downloads need no login); not notarized; the first update from an ad hoc build asks for permissions once more | documented |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - CI builds are ad hoc signed, so installing one by hand makes macOS ask again for Keychain and Accessibility access. Fix (2026-12-06): `apps/macos/scripts/update-mac-app.sh` downloads the latest successful CI build and re-signs it with a self-signed "MacPilot Local" code-signing certificate kept in the user's login keychain. The designated requirement then becomes `identifier "dev.macpilot.agent" and certificate leaf = …`, which stays the same across updates. It quits the app, moves the old copy to the Trash and opens the new one. ✅ Trial signing of the CI build verified on the user's Mac. ⏳ The first real update (the permissions are granted once more for the certificate-signed app, then should persist). `build-mac-app.sh` signs with `MACPILOT_SIGN_IDENTITY` when set.
