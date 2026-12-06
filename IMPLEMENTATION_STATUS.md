@@ -108,7 +108,7 @@ phone, and controls that waited for the Mac before reacting.
 | Mac Settings: Automations tab (approve, on/off, recent runs) and Clipboard tab; menu shows schedules waiting for approval | ✅ builds in CI. ⏳ device |
 | Clipboard: send text / open a link on the Mac; read the Mac's clipboard (off by default, refuses password-manager items, reply sealed to the phone) | ✅ unit tests (TS and Swift, shared fixture). ⏳ device |
 | Phone: Scenes and Clipboard widgets, Automations page, scene editor (templates, drag reorder, step settings), schedule editor | ✅ unit, e2e (renders offline, no overflow). ⏳ device |
-| Clipboard history (Mac memory only, off by default, sealed to the phone); phone card redesign: every button answers (setup steps when off), History sheet | ✅ unit (TS), e2e (offline). Swift tests written; ⏳ build and test on the user's Mac, ⏳ device |
+| Clipboard history (Mac memory only, off by default, sealed to the phone); phone card redesign: every button answers (setup steps when off), History sheet | ✅ unit (TS), e2e (offline). ✅ Swift on the user's Mac (2026-12-06, Xcode 15.4): all targets compile and all 71 Swift tests pass, incl. both clipboard-history tests. This was checked with the Ably transport stubbed, because ably-pubsub-cocoa 2.0 needs Xcode 26, and with two older-compiler tweaks to temporary copies only. ⏳ App bundle: needs Xcode 26 (CI, blocked by GitHub billing; or macOS 15.6+ on the Mac). ⏳ device |
 | Scenes pinned first on Control as a row of one-tap buttons (progress in the button) | ✅ unit, e2e. ⏳ device |
 | Not in part 1: notifications (web push), developer actions | ⏳ part 2 |
 
