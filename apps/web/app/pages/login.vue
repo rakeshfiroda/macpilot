@@ -8,7 +8,25 @@ const code = ref('');
 const step = ref<'email' | 'code'>('email');
 const busy = ref(false);
 const error = ref<string | null>(null);
-const CODE_LEN = 6;
+// Supabase sends 6 to 10 digit codes (a project setting). The length is learned from the first
+// successful sign-in on this phone; until then boxes are added as digits are typed.
+const MIN_LEN = 6;
+const MAX_LEN = 10;
+const LEN_KEY = 'mp:otp-len';
+const knownLen = ref<number | null>(null);
+onMounted(() => {
+  const n = Number(localStorage.getItem(LEN_KEY));
+  knownLen.value = n >= MIN_LEN && n <= MAX_LEN ? n : null;
+});
+const boxes = computed(() =>
+  Math.min(
+    MAX_LEN,
+    Math.max(
+      knownLen.value ?? MIN_LEN,
+      code.value.length + (code.value.length >= MIN_LEN && !knownLen.value ? 1 : 0),
+    ),
+  ),
+);
 const codeInput = ref<HTMLInputElement | null>(null);
 const codeFocused = ref(false);
 
@@ -26,10 +44,12 @@ function startResendTimer() {
 onBeforeUnmount(() => resendTimer && clearInterval(resendTimer));
 
 function onCodeInput(e: Event) {
-  const v = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, CODE_LEN);
+  const v = (e.target as HTMLInputElement).value.replace(/\D/g, '').slice(0, MAX_LEN);
+  const pasted = v.length - code.value.length > 1; // paste or email autofill: the whole code at once
   code.value = v;
   error.value = null;
-  if (v.length === CODE_LEN && !busy.value) void verify();
+  if (busy.value || v.length < MIN_LEN) return;
+  if (knownLen.value ? v.length === knownLen.value : pasted) void verify();
 }
 
 async function sendCode() {
@@ -55,10 +75,11 @@ async function sendCode() {
 async function verify() {
   error.value = null;
   const c = code.value.replace(/\D/g, '');
-  if (c.length < 6) return (error.value = 'Enter the code from the email.');
+  if (c.length < MIN_LEN) return (error.value = 'Enter the code from the email.');
   busy.value = true;
   try {
     await auth.verifyCode(email.value.trim(), c);
+    localStorage.setItem(LEN_KEY, String(c.length));
     const next =
       typeof route.query.next === 'string' &&
       route.query.next.startsWith('/') &&
@@ -116,7 +137,7 @@ async function verify() {
       />
       <UiButton type="submit" :loading="busy">Continue</UiButton>
       <p class="text-center text-[13px] text-text-2">
-        We'll email you a 6-digit code. No password.
+        We'll email you a sign-in code. No password.
       </p>
     </form>
 
@@ -131,23 +152,28 @@ async function verify() {
       <div>
         <h2 class="text-[28px] font-bold tracking-tight">Check your email</h2>
         <p class="mt-1 text-[15px] text-text-2">
-          Enter the 6-digit code we sent to
+          Enter the code we sent to
           <span class="font-medium text-text">{{ email }}</span>.
         </p>
       </div>
-      <!-- One real input (paste and email/SMS autofill work), drawn as six boxes. -->
+      <!-- One real input (paste and email/SMS autofill work), drawn as one box per digit. -->
       <label class="relative block" for="code">
-        <span class="sr-only">6-digit code</span>
-        <span class="grid grid-cols-6 gap-2" aria-hidden="true">
+        <span class="sr-only">Email code</span>
+        <span
+          class="grid gap-1.5"
+          :style="{ gridTemplateColumns: `repeat(${boxes}, minmax(0, 1fr))` }"
+          aria-hidden="true"
+        >
           <span
-            v-for="i in CODE_LEN"
+            v-for="i in boxes"
             :key="i"
-            class="flex h-14 items-center justify-center rounded-xl bg-surface font-mono text-[24px] font-semibold tabular-nums transition-[box-shadow] duration-150"
-            :class="
-              codeFocused && (code.length === i - 1 || (code.length === CODE_LEN && i === CODE_LEN))
+            class="flex h-14 items-center justify-center rounded-xl bg-surface font-mono font-semibold tabular-nums transition-[box-shadow] duration-150"
+            :class="[
+              boxes > 8 ? 'text-[20px]' : 'text-[24px]',
+              codeFocused && (code.length === i - 1 || (code.length === boxes && i === boxes))
                 ? 'shadow-[inset_0_0_0_2px_var(--color-accent)]'
-                : ''
-            "
+                : '',
+            ]"
             >{{ code[i - 1] ?? '' }}</span
           >
         </span>
@@ -158,14 +184,14 @@ async function verify() {
           inputmode="numeric"
           autocomplete="one-time-code"
           pattern="[0-9]*"
-          :maxlength="CODE_LEN"
+          :maxlength="MAX_LEN"
           class="absolute inset-0 size-full bg-transparent text-transparent caret-transparent opacity-[0.01] outline-none"
           @input="onCodeInput"
           @focus="codeFocused = true"
           @blur="codeFocused = false"
         />
       </label>
-      <UiButton type="submit" :loading="busy" :disabled="code.length < CODE_LEN">Sign in</UiButton>
+      <UiButton type="submit" :loading="busy" :disabled="code.length < MIN_LEN">Sign in</UiButton>
       <button
         type="button"
         class="mp-press-text min-h-11 text-[15px] text-accent disabled:text-text-2"

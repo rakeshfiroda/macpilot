@@ -28,7 +28,7 @@ async function mockSupabaseAuth(page: Page, userId: string, email: string) {
   await page.route(`${base}/auth/v1/otp`, (r) => r.fulfill({ json: {} }));
   await page.route(`${base}/auth/v1/verify`, async (r) => {
     const body = r.request().postDataJSON();
-    if (body.token !== '123456')
+    if (body.token !== '123456' && body.token !== '12345678')
       return r.fulfill({ status: 403, json: { msg: 'Token has expired or is invalid' } });
     r.fulfill({
       json: {
@@ -47,8 +47,8 @@ async function signIn(page: Page, userId: string, email: string) {
   await expect(page).toHaveURL(/\/login/);
   await page.getByLabel('Email').fill(email);
   await page.getByRole('button', { name: 'Continue' }).click();
-  // Six boxes over one real input: filling it (like a paste or autofill) signs in by itself.
-  await page.getByLabel('6-digit code').fill('123456');
+  // Digit boxes over one real input: filling it (like a paste or autofill) signs in by itself.
+  await page.getByLabel('Email code').fill('123456');
   await expect(page.getByRole('heading', { name: 'My Macs' })).toBeVisible();
 }
 
@@ -88,8 +88,16 @@ test('sign-in page: validation and wrong code', async ({ page }) => {
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByRole('button', { name: /Resend in 0:\d\d/ })).toBeDisabled();
-  await page.getByLabel('6-digit code').fill('000000');
+  await page.getByLabel('Email code').fill('000000');
   await expect(page.getByText('Token has expired or is invalid')).toBeVisible();
+
+  // Projects can send 8-digit codes: typing doesn't stop or submit at 6, boxes are added.
+  await page.getByLabel('Email code').pressSequentially('12345678');
+  await expect(page.getByLabel('Email code')).toHaveValue('12345678');
+  await page.screenshot({ path: 'test-results/login-8-digits.png' });
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'My Macs' })).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('mp:otp-len'))).toBe('8');
 });
 
 test.describe('a screen that cannot load', () => {
