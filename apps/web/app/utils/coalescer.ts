@@ -13,11 +13,13 @@ export class Coalescer<T> {
     private readonly send: (value: T) => void,
     private readonly intervalMs = 150,
     private readonly now: () => number = () => Date.now(),
-    private readonly schedule: (
-      fn: () => void,
-      ms: number,
-    ) => ReturnType<typeof setTimeout> = setTimeout,
-    private readonly cancel: (t: ReturnType<typeof setTimeout>) => void = clearTimeout,
+    // Wrapped, never stored bare: called as this.schedule(), Safari rejects a setTimeout whose
+    // `this` isn't the window ("Can only call Window.setTimeout on instances of Window").
+    private readonly schedule: (fn: () => void, ms: number) => ReturnType<typeof setTimeout> = (
+      fn,
+      ms,
+    ) => setTimeout(fn, ms),
+    private readonly cancel: (t: ReturnType<typeof setTimeout>) => void = (t) => clearTimeout(t),
   ) {}
 
   update(value: T) {
