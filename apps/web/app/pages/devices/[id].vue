@@ -35,6 +35,17 @@ provide(AUTOMATION_KEY, automation);
 crumb('device: scenes ready');
 onMounted(() => {
   crumb('device: shown');
+  // If this screen freezes the page, the next start opens the step log instead (utils/diag.ts).
+  armScreenGuard(location.pathname);
+  // A reload or closing the tab is not a freeze (a frozen page can't run pagehide).
+  const disarm = () => disarmScreenGuard();
+  const guardTimer = setTimeout(disarm, 8000);
+  window.addEventListener('pagehide', disarm);
+  onBeforeUnmount(() => {
+    clearTimeout(guardTimer);
+    window.removeEventListener('pagehide', disarm);
+    disarm();
+  });
   // Mark time passing after the screen appears, to place a freeze precisely in the step log.
   requestAnimationFrame(() => crumb('device: first frame'));
   for (const ms of [100, 300, 600, 1200, 2500]) setTimeout(() => crumb(`device: +${ms} ms`), ms);

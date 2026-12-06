@@ -79,3 +79,45 @@ export async function workerLogText(): Promise<string> {
     return `worker log: unreadable (${describeError(e)})`;
   }
 }
+
+/**
+ * Screen guard: set while a screen is open but hasn't yet stayed up for a few seconds. If the page
+ * freezes or is killed in that time, the guard is still there at the next start, so the app opens
+ * the step log instead of the same screen (Safari reopens the last address after a crash).
+ * Kept only on this phone; never written to the log.
+ */
+export const DIAG_GUARD_KEY = 'mp:diag:guard';
+
+export function armScreenGuard(
+  path: string,
+  storage: Storage | undefined = globalThis.localStorage,
+) {
+  try {
+    storage?.setItem(DIAG_GUARD_KEY, JSON.stringify({ path, t: Date.now() }));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function disarmScreenGuard(storage: Storage | undefined = globalThis.localStorage) {
+  try {
+    storage?.removeItem(DIAG_GUARD_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The screen that stopped the previous page, once (the guard is removed). */
+export function takeStoppedScreen(
+  storage: Storage | undefined = globalThis.localStorage,
+): string | null {
+  try {
+    const raw = storage?.getItem(DIAG_GUARD_KEY);
+    if (!raw) return null;
+    storage?.removeItem(DIAG_GUARD_KEY);
+    const { path } = JSON.parse(raw) as { path?: unknown };
+    return typeof path === 'string' && /^\/devices\/[\w-]+(\/[\w-]*)*$/.test(path) ? path : null;
+  } catch {
+    return null;
+  }
+}

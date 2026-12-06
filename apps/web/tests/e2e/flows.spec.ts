@@ -325,6 +325,19 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   expect(diag).toContain('/devices/:id');
   expect(diag).not.toContain(deviceId);
 
+  // If the Mac screen froze the page last time, the next start opens the step log instead.
+  await page.evaluate(
+    (d) => localStorage.setItem('mp:diag:guard', JSON.stringify({ path: `/devices/${d}`, t: 1 })),
+    deviceId,
+  );
+  await page.goto(`/devices/${deviceId}`);
+  await expect(page).toHaveURL(/\/diag\?stopped=/);
+  await expect(page.getByTestId('stopped-notice')).toBeVisible();
+  await expect(page.getByTestId('step-log')).toContainText('/devices/:id stopped the page');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page).toHaveURL(new RegExp(`/devices/${deviceId}$`));
+  await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
+
   // No screen scrolls sideways on a phone.
   for (const tab of [
     '',
