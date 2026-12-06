@@ -365,6 +365,21 @@ test('security headers on the app shell', async ({ request }) => {
   expect(deep.headers()['cache-control']).toContain('no-store');
 });
 
+test('repair page removes the service worker and its caches, then opens the app', async ({
+  page,
+}) => {
+  await page.goto('/login');
+  await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+  const before = await page.evaluate(async () => (await caches.keys()).length);
+  expect(before).toBeGreaterThan(0);
+  const r = await page.request.get('/reset');
+  expect(r.headers()['cache-control']).toContain('no-store');
+  expect(await r.text()).toContain('unregister()');
+  await page.goto('/reset');
+  await expect(page.getByRole('heading', { name: 'Repairing MacPilot…' })).toBeVisible();
+  await page.waitForURL(/\/login/);
+});
+
 test('service worker: served fresh, registers, and never caches the API', async ({
   page,
   request,
