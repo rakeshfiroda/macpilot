@@ -25,6 +25,7 @@ const emit = defineEmits<{ confirm: []; close: [] }>();
       <h2 class="text-[22px] font-bold tracking-[-0.02em]">{{ title }}</h2>
       <p class="max-w-[19rem] text-[15px] leading-snug text-text-2">{{ message }}</p>
     </div>
+    <slot />
     <div class="mt-5 flex flex-col gap-2.5">
       <UiButton
         :variant="destructive ? 'danger' : 'primary'"

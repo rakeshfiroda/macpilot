@@ -497,7 +497,7 @@ revision: number
 scenes: {
 id: string
 name: string
-icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "code" | "home" | "lock" | "bolt" | "star")
+icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "code" | "home" | "lock" | "bolt" | "star" | "gamepad")
 /**
  * @minItems 1
  * @maxItems 12
@@ -599,7 +599,7 @@ export interface AutomationSaveScenePayload {
 scene: {
 id: string
 name: string
-icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "code" | "home" | "lock" | "bolt" | "star")
+icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "code" | "home" | "lock" | "bolt" | "star" | "gamepad")
 /**
  * @minItems 1
  * @maxItems 12

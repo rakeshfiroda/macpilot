@@ -28,6 +28,7 @@ export const SCENE_ICONS = [
   'lock',
   'bolt',
   'star',
+  'gamepad',
 ] as const satisfies readonly Scene['icon'][];
 
 export type StepEditor =
@@ -271,7 +272,9 @@ export function stepText(
 ): string {
   const p = step.payload as Record<string, unknown>;
   const app = (id: unknown) =>
-    (typeof id === 'string' && id ? (appName?.(id) ?? id.split('.').pop()) : null) ?? 'an app';
+    (typeof id === 'string' && id
+      ? (appName?.(id) ?? GAME_APP_NAMES[id] ?? id.split('.').pop())
+      : null) ?? 'an app';
   switch (step.type) {
     case 'audio.output.setVolume':
       return `Set volume to ${p.volume}%`;
@@ -399,6 +402,74 @@ export const RUN_STATUS_TONE: Record<
   skipped: 'warning',
 };
 
+const GAME_APPS = {
+  chrome: 'com.google.Chrome',
+  claude: 'com.anthropic.claudefordesktop',
+  vscode: 'com.microsoft.VSCode',
+  steam: 'com.valvesoftware.steam',
+} as const;
+
+export const GAME_MODE_NAME = 'Game Mode';
+export const GAME_MODE_OFF_NAME = 'Game Mode Off';
+
+/**
+ * Game Mode and its undo, built from ordinary scene steps. Quitting is a normal Quit (an app with
+ * unsaved work may stay open to ask), and an app that is already closed counts as done on the Mac.
+ */
+export const GAME_MODE_PRESETS: ReadonlyArray<{
+  name: string;
+  icon: Scene['icon'];
+  steps: SceneStep[];
+}> = [
+  {
+    name: GAME_MODE_NAME,
+    icon: 'gamepad',
+    steps: [
+      { type: 'apps.quit', payload: { bundleId: GAME_APPS.chrome }, continueOnError: true },
+      { type: 'apps.quit', payload: { bundleId: GAME_APPS.claude }, continueOnError: true },
+      { type: 'apps.quit', payload: { bundleId: GAME_APPS.vscode }, continueOnError: true },
+      { type: 'apps.launch', payload: { bundleId: GAME_APPS.steam } },
+      { type: 'audio.output.unmute', payload: {} },
+      { type: 'audio.output.setVolume', payload: { volume: 90 } },
+    ],
+  },
+  {
+    name: GAME_MODE_OFF_NAME,
+    icon: 'gamepad',
+    steps: [
+      { type: 'apps.quit', payload: { bundleId: GAME_APPS.steam }, continueOnError: true },
+      { type: 'apps.launch', payload: { bundleId: GAME_APPS.chrome }, continueOnError: true },
+      { type: 'apps.launch', payload: { bundleId: GAME_APPS.claude }, continueOnError: true },
+      { type: 'apps.launch', payload: { bundleId: GAME_APPS.vscode }, continueOnError: true },
+      { type: 'audio.output.setVolume', payload: { volume: 50 } },
+    ],
+  },
+];
+
+/** Names for the apps in the presets, for when the Mac's app list hasn't loaded. */
+export const GAME_APP_NAMES: Record<string, string> = {
+  [GAME_APPS.chrome]: 'Google Chrome',
+  [GAME_APPS.claude]: 'Claude',
+  [GAME_APPS.vscode]: 'Visual Studio Code',
+  [GAME_APPS.steam]: 'Steam',
+};
+
+export const hasGameMode = (scenes: readonly Scene[]) =>
+  scenes.some((s) => s.name.trim().toLowerCase() === GAME_MODE_NAME.toLowerCase());
+
+/** The presets as scenes to save; `icon` lets an older Mac that lacks the gamepad get a bolt. */
+export function gameModeScenes(
+  icon: Scene['icon'] = 'gamepad',
+  makeId: () => string = newId,
+): Scene[] {
+  return GAME_MODE_PRESETS.map((p) => ({
+    id: makeId(),
+    name: p.name,
+    icon,
+    steps: p.steps.map((st) => ({ ...st, payload: { ...st.payload } })),
+  }));
+}
+
 /** Empty templates the editor starts from (the person changes them freely). */
 export const SCENE_TEMPLATES: ReadonlyArray<{
   name: string;
@@ -432,6 +503,7 @@ export const SCENE_TEMPLATES: ReadonlyArray<{
       { type: 'system.lock', payload: {} },
     ],
   },
+  ...GAME_MODE_PRESETS,
 ];
 
 /** Payload for automation.saveSchedule with optional fields removed (the schema is strict). */

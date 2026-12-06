@@ -135,7 +135,18 @@ Kinds chosen by the user: automations (scene or schedule finished or failed — 
 | Fixed the same day from device testing: editing a saved scene was always refused (extra `updatedAt` field); drag handles on iPhone; schedule "In N min" shortcuts added | ✅ CI · ⏳ drag on device |
 | Not yet seen on device: low-battery, refused-command and approval-reminder notifications | ⏳ |
 
+## Game Mode (2026-12-06, user request)
+Two ordinary scenes, added with one tap from Control › Scenes (or Automations › Scenes) after a sheet that lists every step. **Game Mode:** quit Google Chrome, Claude and Visual Studio Code (normal Quit; an app with unsaved work may stay open to ask), open Steam, unmute, volume 90%. **Game Mode Off:** quit Steam, open Chrome, Claude and VS Code, volume 50% (the earlier level is not remembered). Both can be edited, scheduled and stopped like any scene and notify when they finish.
+| Item | Status |
+|---|---|
+| Presets pass the Mac's payload schema and scene rules; offered until a scene named "Game Mode" exists; also listed as editor templates | ✅ unit + e2e |
+| `gamepad` scene icon (contract enum); a Mac app from before it refuses the icon, so the phone retries the same scenes with the bolt icon | ✅ unit · ⏳ device |
+| Mac: inside a scene, quitting an app that is already closed counts as done (a direct Quit from the phone still says "not running") | ✅ Swift test (CI) · ⏳ device |
+| External-monitor brightness at 100% (asked for): **not built**, see Known limitations | — |
+| Device test: Add Game Mode, run it, run Game Mode Off | ⏳ |
+
 ## Known limitations / decisions
+- Brightness of third-party external monitors is not offered (asked for in Game Mode, 2026-12-06). It needs DDC/CI through private macOS APIs, which this project does not use. MacPilot's brightness control covers the built-in display only.
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - CI builds are ad hoc signed, so installing one by hand makes macOS ask again for Keychain and Accessibility access. Fix (2026-12-06): `apps/macos/scripts/update-mac-app.sh` downloads the latest successful CI build and re-signs it with a self-signed "MacPilot Local" code-signing certificate kept in the user's login keychain. The designated requirement then becomes `identifier "dev.macpilot.agent" and certificate leaf = …`, which stays the same across updates. It quits the app, moves the old copy to the Trash and opens the new one. ✅ Trial signing of the CI build verified on the user's Mac. ⏳ The first real update (the permissions are granted once more for the certificate-signed app, then should persist). `build-mac-app.sh` signs with `MACPILOT_SIGN_IDENTITY` when set.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.

@@ -7,6 +7,7 @@ import { sceneRisk } from '@macpilot/protocol';
 import {
   RUN_STATUS_TEXT,
   RUN_STATUS_TONE,
+  hasGameMode,
   sceneSummary,
   triggerText,
   type ScheduleInfo,
@@ -48,6 +49,13 @@ async function toggle(s: ScheduleInfo) {
   const { updatedAt: _u, nextRunAt: _n, needsApproval: _a, lastRun: _l, ...rest } = s;
   await a.saveSchedule({ ...rest, enabled: !s.enabled });
 }
+const offerGameMode = computed(
+  () =>
+    cap.value.reason !== 'UNAVAILABLE_ON_PHONE' &&
+    (a.loaded.value || !c.ready.value) &&
+    !hasGameMode(a.scenes.value),
+);
+const gameSheet = ref(false);
 const error = computed(() => c.errors['automation.save'] ?? a.loadError.value);
 const SOURCE_TEXT: Record<string, string> = {
   phone: 'From a phone',
@@ -124,6 +132,26 @@ const SOURCE_TEXT: Record<string, string> = {
         </p>
       </div>
       <div v-else class="h-24 animate-pulse rounded-tile bg-surface" aria-label="Loading" />
+      <MpGroup
+        v-if="offerGameMode"
+        footer="Quits Chrome, Claude and VS Code, opens Steam and sets the volume to 90%. Game Mode Off undoes it."
+      >
+        <button
+          type="button"
+          class="mp-press-row flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left disabled:opacity-40"
+          :disabled="!canEdit"
+          @click="gameSheet = true"
+        >
+          <span
+            class="flex size-[34px] shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent"
+            aria-hidden="true"
+          >
+            <MpIcon name="gamepad" size="size-5" />
+          </span>
+          <span class="min-w-0 flex-1 text-[16px] text-accent">Add Game Mode</span>
+        </button>
+      </MpGroup>
+      <MpGameModeSheet :open="gameSheet" @close="gameSheet = false" @done="gameSheet = false" />
     </template>
 
     <!-- Schedules -->

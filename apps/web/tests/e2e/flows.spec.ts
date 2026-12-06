@@ -300,6 +300,9 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   const firstWidget = page.locator('main [aria-labelledby]').first();
   await expect(firstWidget).toHaveAttribute('aria-labelledby', 'scenes-title');
   await expect(page.getByRole('link', { name: /Create a scene/ })).toBeVisible();
+  // Game Mode is offered as a one-tap setup, unusable until the Mac is online.
+  await expect(page.getByTestId('add-game-mode')).toBeVisible();
+  await expect(page.getByTestId('add-game-mode')).toBeDisabled();
   // Clipboard: both "From your Mac" buttons are there and say why they can't be used now.
   await expect(page.getByTestId('clip-get')).toContainText('Mac offline');
   await expect(page.getByTestId('clip-history')).toContainText('History');
@@ -322,6 +325,12 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await page.getByRole('button', { name: /Add step/ }).click();
   await expect(page.getByRole('dialog', { name: 'Add step' })).toBeVisible();
   await page.keyboard.press('Escape');
+  // The Game Mode template lists the user's apps by name.
+  await page.goto(`/devices/${deviceId}/scene`);
+  await page.getByRole('button', { name: 'Game Mode', exact: true }).click();
+  await expect(page.getByText('Quit Google Chrome')).toBeVisible();
+  await expect(page.getByText('Open Steam')).toBeVisible();
+
   await page.goto(`/devices/${deviceId}/schedule`);
   await expect(page.getByRole('heading', { name: 'New Schedule' })).toBeVisible();
 

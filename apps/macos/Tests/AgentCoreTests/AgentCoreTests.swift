@@ -100,6 +100,7 @@ final class FakeApps: AppsSystem, @unchecked Sendable {
     }
     func quit(bundleId: String) throws -> Bool {
         guard !ProtectedApps.bundleIds.contains(bundleId) else { throw SystemControlError.protectedApp }
+        guard runningApps.contains(where: { $0.bundleId == bundleId }) else { throw SystemControlError.appNotRunning }
         quits.append(bundleId)
         return true
     }

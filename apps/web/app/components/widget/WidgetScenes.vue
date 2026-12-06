@@ -5,7 +5,13 @@
  * ask first and list their steps.
  */
 import { needsConfirmation } from '@macpilot/protocol';
-import { RUN_STATUS_TEXT, sceneSummary, stepText, type Scene } from '~/utils/automation';
+import {
+  RUN_STATUS_TEXT,
+  hasGameMode,
+  sceneSummary,
+  stepText,
+  type Scene,
+} from '~/utils/automation';
 
 const c = useDevice();
 const a = useAutomation();
@@ -64,6 +70,12 @@ onBeforeUnmount(() => timer && clearTimeout(timer));
 const canCreate = computed(
   () => cap.value.reason !== 'UNAVAILABLE_ON_PHONE' && (cap.value.enabled || !c.ready.value),
 );
+// Offered until a scene called "Game Mode" exists. While the Mac is reachable it waits for the
+// list, so the chip doesn't flash for someone who already has Game Mode.
+const offerGameMode = computed(
+  () => canCreate.value && (a.loaded.value || !c.ready.value) && !hasGameMode(a.scenes.value),
+);
+const gameSheet = ref(false);
 const error = computed(
   () =>
     a.scenes.value.map((s) => c.errors[`scene:${s.id}`]).find(Boolean) ??
@@ -143,11 +155,33 @@ const error = computed(
             />
           </button>
         </li>
+        <li v-if="offerGameMode" class="snap-start">
+          <button
+            type="button"
+            class="mp-press flex h-16 w-[152px] items-center gap-2.5 rounded-2xl border border-dashed border-border px-3 text-left text-accent disabled:opacity-40"
+            :disabled="!cap.enabled"
+            data-testid="add-game-mode"
+            @click="gameSheet = true"
+          >
+            <span
+              class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15"
+              aria-hidden="true"
+            >
+              <MpIcon name="gamepad" size="size-[18px]" />
+            </span>
+            <span class="min-w-0">
+              <span class="block truncate text-[15px] leading-tight font-semibold">
+                Game Mode
+              </span>
+              <span class="block truncate text-[12px] text-text-3">Tap to add</span>
+            </span>
+          </button>
+        </li>
         <li v-if="canCreate" class="snap-start">
           <NuxtLink
             :to="`${base}/scene`"
             class="mp-press flex h-16 items-center gap-2.5 rounded-2xl border border-dashed border-border px-4 text-accent"
-            :class="a.scenes.value.length ? '' : 'w-[calc(100vw-2.5rem)] max-w-md'"
+            :class="a.scenes.value.length || offerGameMode ? '' : 'w-[calc(100vw-2.5rem)] max-w-md'"
           >
             <span
               class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15"
@@ -179,6 +213,7 @@ const error = computed(
     <MpCollapse :show="!!notice || !!error" gap="pt-3">
       <UiNotice :tone="notice?.tone ?? 'danger'">{{ notice?.text ?? error }}</UiNotice>
     </MpCollapse>
+    <MpGameModeSheet :open="gameSheet" @close="gameSheet = false" @done="gameSheet = false" />
     <MpConfirmSheet
       :open="!!confirmFor"
       :title="`Run ${confirmFor?.name ?? 'scene'}?`"

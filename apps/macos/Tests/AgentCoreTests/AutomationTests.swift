@@ -410,6 +410,26 @@ final class Phase5RouterTests: XCTestCase {
         XCTAssertEqual(list.result?["runs"]?.arrayValue?.first?["status"], "succeeded")
     }
 
+    func testQuittingAnAppThatIsAlreadyClosedCountsAsDoneInAScene() async throws {
+        let audio = FakeAudio()
+        let (router, phone) = try make(audio: audio)
+        _ = await router.start()
+        // A direct command still says the app isn't running.
+        let direct = try await run(router, phone, "apps.quit", ["bundleId": "com.apple.Notes"])
+        XCTAssertEqual(direct.error?.code, "APP_NOT_RUNNING")
+
+        let sceneJSON: JSONValue = ["id": .string(sceneA), "name": "Game Mode", "icon": "gamepad",
+                                    "steps": [["type": "apps.quit", "payload": ["bundleId": "com.apple.Notes"]],
+                                              ["type": "audio.output.setVolume", "payload": ["volume": 90]]]]
+        let saved = try await run(router, phone, "automation.saveScene", ["scene": sceneJSON, "baseRevision": 0])
+        XCTAssertEqual(saved.status, .succeeded)
+        _ = try await run(router, phone, "automation.execute", ["sceneId": .string(sceneA)])
+        await router.automation.waitForRuns()
+        XCTAssertEqual(audio.setVolumeCalls, [90])
+        let list = try await run(router, phone, "automation.list")
+        XCTAssertEqual(list.result?["runs"]?.arrayValue?.first?["status"], "succeeded")
+    }
+
     func testClipboardReadIsOffByDefaultAndEncryptedWhenOn() async throws {
         let clipboard = FakeClipboard()
         let phoneKey = P256.KeyAgreement.PrivateKey()

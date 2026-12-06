@@ -199,3 +199,56 @@ describe('cleanScene', async () => {
     });
   });
 });
+
+describe('Game Mode', async () => {
+  const { gameModeScenes, hasGameMode, cleanScene, stepText, GAME_MODE_NAME } =
+    await import('../../app/utils/automation');
+  const { validators } = await import('@macpilot/protocol');
+
+  it('saves two scenes the Mac accepts, with the gamepad or the bolt for older Macs', () => {
+    for (const icon of ['gamepad', 'bolt'] as const) {
+      const scenes = gameModeScenes(icon);
+      expect(scenes.map((s) => s.name)).toEqual(['Game Mode', 'Game Mode Off']);
+      for (const s of scenes) {
+        expect(s.icon).toBe(icon);
+        expect(
+          validators.payload_automation_saveScene({ scene: cleanScene(s), baseRevision: 0 }),
+        ).toBe(true);
+        expect(sceneProblems(s)).toEqual([]);
+      }
+    }
+    expect(new Set(gameModeScenes().map((s) => s.id)).size).toBe(2);
+  });
+
+  it('does what the user asked: quits Chrome, Claude and VS Code, opens Steam, volume 90%', () => {
+    const [on, off] = gameModeScenes();
+    expect(on!.steps.map((s) => stepText(s))).toEqual([
+      'Quit Google Chrome',
+      'Quit Claude',
+      'Quit Visual Studio Code',
+      'Open Steam',
+      expect.stringMatching(/unmute/i),
+      expect.stringMatching(/90/),
+    ]);
+    expect(on!.steps.slice(0, 3).every((s) => s.continueOnError)).toBe(true);
+    expect(off!.steps.map((s) => s.type)).toEqual([
+      'apps.quit',
+      'apps.launch',
+      'apps.launch',
+      'apps.launch',
+      'audio.output.setVolume',
+    ]);
+  });
+
+  it('is offered until a scene named Game Mode exists', () => {
+    expect(hasGameMode([])).toBe(false);
+    expect(hasGameMode([{ ...gameModeScenes()[1]! }])).toBe(false);
+    expect(
+      hasGameMode([{ ...gameModeScenes()[0]!, name: ` ${GAME_MODE_NAME.toLowerCase()} ` }]),
+    ).toBe(true);
+  });
+
+  it('is a template in the scene editor', () => {
+    expect(SCENE_TEMPLATES.map((t) => t.name)).toContain('Game Mode');
+  });
+});

@@ -41,7 +41,8 @@
               "home",
               "lock",
               "bolt",
-              "star"
+              "star",
+              "gamepad"
             ]
           },
           "steps": {

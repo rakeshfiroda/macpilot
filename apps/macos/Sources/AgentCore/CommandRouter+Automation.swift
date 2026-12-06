@@ -73,6 +73,9 @@ extension CommandRouter {
         if !out.state.isEmpty { await stateSink?(out.state) }
         guard let r = out.results.first else { return StepOutcome(ok: false, code: "INTERNAL_ERROR") }
         if r.status == .succeeded { return StepOutcome(ok: true, deferred: out.deferred) }
+        // In a scene, quitting an app that is already closed has done its job (Game Mode quits
+        // apps that may or may not be open). A direct apps.quit from the phone still reports it.
+        if type == .appsQuit, r.error?.code == "APP_NOT_RUNNING" { return StepOutcome(ok: true) }
         return StepOutcome(ok: false, code: r.error?.code ?? r.status.rawValue, message: r.error?.message)
     }
 
