@@ -316,6 +316,22 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
+  // A favorite app while the Mac is offline: its icon waits instead of freezing the page.
+  await page.evaluate(
+    ([u, d]) => {
+      const k = `mp:u:${u}:${d}:prefs`;
+      const p = JSON.parse(localStorage.getItem(k) ?? '{}');
+      p.favoriteApps = [{ bundleId: 'com.apple.Safari', name: 'Safari' }];
+      localStorage.setItem(k, JSON.stringify(p));
+    },
+    [userId, deviceId],
+  );
+  await page.goto(`/devices/${deviceId}`);
+  await expect(page.getByRole('button', { name: 'Open Safari' })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('mp:diag') ?? ''), { timeout: 5000 })
+    .toContain('device: +600 ms');
+
   // The on-phone step log records the Mac screen's steps, without ids, and /diag shows it.
   await page.goto('/diag');
   await expect(page.getByTestId('step-log')).toContainText('worker log');

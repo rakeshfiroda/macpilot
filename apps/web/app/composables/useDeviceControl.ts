@@ -375,8 +375,6 @@ export function useDeviceControl(deviceId: string, opts: { startGate?: Promise<v
   const installedError = ref<string | null>(null);
   const loadingApps = ref(false);
   const icons = reactive<Record<string, string | null>>({});
-  let iconQueue: string[] = [];
-  let iconWorkers = 0;
 
   async function loadInstalled(force = false) {
     if (loadingApps.value || (installed.value && !force)) return;
@@ -391,24 +389,19 @@ export function useDeviceControl(deviceId: string, opts: { startGate?: Promise<v
     else installedError.value = failureMessage(o);
   }
 
-  function wantIcon(bundleId: string) {
-    if (bundleId in icons || iconQueue.includes(bundleId)) return;
-    iconQueue.push(bundleId);
-    while (iconWorkers < 2 && iconQueue.length) void iconWorker();
-  }
-  async function iconWorker() {
-    iconWorkers++;
-    while (iconQueue.length && ready.value) {
-      const id = iconQueue.shift()!;
+  // Icons asked for while the Mac is offline wait and load once it connects.
+  const iconLoader = createIconLoader({
+    ready: () => ready.value,
+    has: (id) => id in icons,
+    fetch: async (id) => {
       const o = await request('apps.icon', { bundleId: id });
       const png = o.status === 'succeeded' ? (o.result?.png as string | undefined) : undefined;
-      icons[id] = png ? `data:image/png;base64,${png}` : null;
-    }
-    iconWorkers--;
-  }
-  watch(ready, (r) => {
-    if (!r) iconQueue = [];
+      return png ? `data:image/png;base64,${png}` : null;
+    },
+    set: (id, url) => (icons[id] = url),
   });
+  const wantIcon = (bundleId: string) => iconLoader.want(bundleId);
+  watch(ready, (r) => iconLoader.readyChanged(r));
 
   return {
     setupError,
