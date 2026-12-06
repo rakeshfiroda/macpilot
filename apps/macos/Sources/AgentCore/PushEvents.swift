@@ -1,0 +1,134 @@
+import Foundation
+import ProtocolKit
+import SystemKit
+
+/// Phase 5 part 2: events this Mac reports to the server, which words the notification and sends
+/// it to the owner's phones (`POST /api/v1/devices/<id>/notify`). Only typed fields and a scene or
+/// schedule name ever leave the Mac; the shapes match `MacEvent` in apps/web/server/domain/notifications.ts.
+public enum PushEvent: Equatable, Sendable {
+    public enum Outcome: String, Sendable { case succeeded, failed, cancelled }
+    public enum RefusedReason: String, Sendable {
+        case badSignature = "BAD_SIGNATURE"
+        case replayed = "REPLAYED"
+        case untrustedController = "UNTRUSTED_CONTROLLER"
+        case expired = "EXPIRED"
+    }
+
+    case automationRun(scene: String, trigger: RunSource, outcome: Outcome)
+    case approvalNeeded(schedule: String)
+    case batteryLow(percent: Int)
+    case commandRefused(reason: RefusedReason, count: Int)
+
+    public var json: JSONValue {
+        switch self {
+        case .automationRun(let scene, let trigger, let outcome):
+            return ["type": "automation.run", "scene": .string(Self.label(scene)),
+                    "trigger": .string(trigger.rawValue), "outcome": .string(outcome.rawValue)]
+        case .approvalNeeded(let schedule):
+            return ["type": "automation.approvalNeeded", "schedule": .string(Self.label(schedule))]
+        case .batteryLow(let percent):
+            return ["type": "battery.low", "percent": .number(Double(min(100, max(0, percent))))]
+        case .commandRefused(let reason, let count):
+            return ["type": "security.commandRefused", "reason": .string(reason.rawValue),
+                    "count": .number(Double(min(1000, max(1, count))))]
+        }
+    }
+
+    /// A name the server accepts: 1–60 characters, no control characters or angle brackets.
+    public static func label(_ s: String) -> String {
+        let cleaned = String(String.UnicodeScalarView(s.unicodeScalars.filter {
+            !CharacterSet.controlCharacters.contains($0) && $0 != "<" && $0 != ">"
+        })).trimmingCharacters(in: .whitespaces)
+        let short = String(cleaned.prefix(60)).trimmingCharacters(in: .whitespaces)
+        return short.isEmpty ? "Scene" : short
+    }
+
+    /// A finished run as an event (nil for runs that never started, e.g. skipped).
+    public static func run(scene: String, source: RunSource, status: RunStatus) -> PushEvent? {
+        let outcome: Outcome
+        switch status {
+        case .succeeded: outcome = .succeeded
+        case .failed, .partial: outcome = .failed
+        case .cancelled: outcome = .cancelled
+        case .running, .skipped: return nil
+        }
+        return .automationRun(scene: scene, trigger: source, outcome: outcome)
+    }
+
+    /// Refusals worth telling the owner about. Expired commands are left out: they happen on any
+    /// slow network and say nothing about someone else trying to control the Mac.
+    public static func refusedReason(_ code: RejectionCode) -> RefusedReason? {
+        switch code {
+        case .invalidSignature: return .badSignature
+        case .replayedCommand: return .replayed
+        case .untrustedController: return .untrustedController
+        default: return nil
+        }
+    }
+}
+
+/// Fires once when the battery drops below the threshold while not plugged in; re-arms when the
+/// Mac is plugged in or climbs back 5 points above the threshold (so 39↔40% doesn't repeat).
+public struct BatteryAlert: Sendable {
+    public static let defaultThreshold = 40
+    public static let hysteresis = 5
+    public var threshold: Int
+    public private(set) var armed = true
+
+    public init(threshold: Int = BatteryAlert.defaultThreshold) {
+        self.threshold = threshold
+    }
+
+    /// Returns the percentage to report, or nil.
+    public mutating func observe(_ battery: BatteryStatus?) -> Int? {
+        guard let b = battery, threshold > 0 else { return nil }
+        if b.pluggedIn || b.percent >= threshold + Self.hysteresis {
+            armed = true
+            return nil
+        }
+        guard armed, b.percent < threshold else { return nil }
+        armed = false
+        return b.percent
+    }
+}
+
+/// Refused commands are reported at most once per window, with how many there were.
+public struct RefusalCoalescer: Sendable {
+    public static let windowMs: Int64 = 10 * 60_000
+    private var pending: [PushEvent.RefusedReason: Int] = [:]
+    private var lastSentAt: Int64?
+
+    public init() {}
+
+    public mutating func record(_ reason: PushEvent.RefusedReason, now: Int64) -> PushEvent? {
+        pending[reason, default: 0] += 1
+        return flush(now: now)
+    }
+
+    /// Sends what is pending once the window since the last report has passed (call periodically).
+    public mutating func flush(now: Int64) -> PushEvent? {
+        guard !pending.isEmpty else { return nil }
+        if let last = lastSentAt, now - last < Self.windowMs { return nil }
+        let total = pending.values.reduce(0, +)
+        // Name the most frequent reason; ties broken by a fixed order so tests are stable.
+        let order: [PushEvent.RefusedReason] = [.untrustedController, .badSignature, .replayed, .expired]
+        let top = order.max { (pending[$0] ?? 0) < (pending[$1] ?? 0) } ?? .badSignature
+        pending = [:]
+        lastSentAt = now
+        return .commandRefused(reason: top, count: total)
+    }
+}
+
+/// A schedule that came due without approval is reported at most every 12 hours.
+public struct ApprovalReminder: Sendable {
+    public static let intervalMs: Int64 = 12 * 3_600_000
+    private var lastSent: [String: Int64] = [:]
+
+    public init() {}
+
+    public mutating func shouldSend(scheduleId: String, now: Int64) -> Bool {
+        if let last = lastSent[scheduleId], now - last < Self.intervalMs { return false }
+        lastSent[scheduleId] = now
+        return true
+    }
+}

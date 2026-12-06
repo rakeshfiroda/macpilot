@@ -85,6 +85,17 @@ private struct RemoteAccessSettings: View {
             } footer: {
                 Text("While paused, phones still see this Mac's status but every command is rejected on the Mac.")
             }
+            Section {
+                Picker("Tell my phone when battery is below", selection: Binding(
+                    get: { agent.batteryNotifyBelow }, set: { agent.setBatteryNotifyBelow($0) })) {
+                    Text("Never").tag(0)
+                    ForEach([20, 30, 40, 50], id: \.self) { Text("\($0)%").tag($0) }
+                }
+            } header: {
+                Text("Notifications")
+            } footer: {
+                Text("Sent once each time the battery drops below this level while the Mac isn't plugged in. Turn notifications on in MacPilot on your phone: Settings › Notifications.")
+            }
         }
         .formStyle(.grouped)
     }

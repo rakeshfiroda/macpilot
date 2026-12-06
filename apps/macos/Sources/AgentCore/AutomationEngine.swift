@@ -74,6 +74,8 @@ public actor AutomationEngine {
     private let clock: @Sendable () -> Int64
     private var executor: Executor?
     private var onChange: (@Sendable () async -> Void)?
+    private var onEvent: (@Sendable (PushEvent) -> Void)?
+    private var approvalReminder = ApprovalReminder()
     private var context: AutomationContext?
     private var progress: [String: Progress] = [:]
     private var tasks: [String: Task<Void, Never>] = [:]
@@ -96,6 +98,11 @@ public actor AutomationEngine {
     public func configure(executor: @escaping Executor, onChange: @escaping @Sendable () async -> Void) {
         self.executor = executor
         self.onChange = onChange
+    }
+
+    /// Receives run results and approval reminders for notifications (Phase 5 part 2).
+    public func setEventSink(_ sink: @escaping @Sendable (PushEvent) -> Void) {
+        onEvent = sink
     }
 
     /// Starts the real timer (the app; tests call `tick()` themselves).
@@ -214,6 +221,12 @@ public actor AutomationEngine {
 
     public func nextRun(_ schedule: Schedule) -> Int64? {
         guard schedule.enabled, !needsApproval(schedule), schedule.trigger.kind == .time else { return nil }
+        let after = max(clock(), schedule.updatedAt ?? 0)
+        return ScheduleMath.nextFire(schedule.trigger, after: Date(ms: after)).map(\.ms)
+    }
+
+    private func dueTime(_ schedule: Schedule) -> Int64? {
+        guard schedule.enabled, schedule.trigger.kind == .time else { return nil }
         let after = max(clock(), schedule.updatedAt ?? 0)
         return ScheduleMath.nextFire(schedule.trigger, after: Date(ms: after)).map(\.ms)
     }
@@ -350,6 +363,10 @@ public actor AutomationEngine {
         else if done > 0 { status = .partial }
         else { status = .failed }
         finish(runId, status: status)
+        if let run = data.runs.first(where: { $0.runId == runId }),
+           let event = PushEvent.run(scene: run.sceneName, source: run.source, status: status) {
+            onEvent?(event)
+        }
         await notify()
         // Sleep and display-off happen only after the run is recorded and published.
         if !cancelled.contains(runId) { for d in deferred { await d() } }
@@ -474,7 +491,15 @@ public actor AutomationEngine {
     }
 
     private func fireSchedule(_ s: Schedule, recordSkips: Bool, message: String? = nil) async {
-        guard !paused, !needsApproval(s) else { return }
+        guard !paused else { return }
+        if needsApproval(s) {
+            // It would have run now: remind the owner to approve it on this Mac.
+            if approvalReminder.shouldSend(scheduleId: s.id, now: clock()) {
+                let name = s.name ?? data.scenes.first { $0.id == s.sceneId }?.name ?? "Schedule"
+                onEvent?(.approvalNeeded(schedule: name))
+            }
+            return
+        }
         let now = clock()
         if let last = data.lastFired[s.id], now - last < Int64(s.cooldownMinutes) * 60_000 { return }
         if let why = conditionProblem(s) {
@@ -514,7 +539,8 @@ public actor AutomationEngine {
         timerTask = nil
         guard timerEnabled, !paused else { return }
         let now = clock()
-        let next = data.schedules.compactMap { nextRun($0) }.min()
+        // Schedules still waiting for approval wake the timer too, so their reminder goes out on time.
+        let next = data.schedules.compactMap { dueTime($0) }.min()
         guard let next else { return }
         let delay = UInt64(max(0, next - now) + 250) * 1_000_000
         timerTask = Task { [weak self] in

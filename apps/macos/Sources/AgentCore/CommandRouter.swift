@@ -84,6 +84,8 @@ public actor CommandRouter {
     public private(set) var lastAction: LastAction?
     /// Called when Remote Access Mode settings change, so the app can persist them.
     var onKeepAwakeChange: (@Sendable (KeepAwakeSettings) -> Void)?
+    /// Security-relevant refusals (bad signature, replay, untrusted phone), for notifications.
+    var onRefused: (@Sendable (PushEvent.RefusedReason) -> Void)?
     /// Monitoring leases by controller id (expiry, epoch ms).
     var monitorLeases: [String: Int64] = [:]
     var monitorWasLive = false
@@ -117,6 +119,10 @@ public actor CommandRouter {
 
     public func setStateSink(_ sink: @escaping @Sendable ([StateMessage]) async -> Void) {
         stateSink = sink
+    }
+
+    public func setRefusalObserver(_ observer: @escaping @Sendable (PushEvent.RefusedReason) -> Void) {
+        onRefused = observer
     }
 
     public func setKeepAwakeObserver(_ observer: @escaping @Sendable (KeepAwakeSettings) -> Void) {
@@ -268,6 +274,7 @@ public actor CommandRouter {
         let now = clock()
         switch verifier.verify(raw, now: now, keys: trust, replay: replay) {
         case .rejected(let code, let commandId):
+            if let reason = PushEvent.refusedReason(code) { onRefused?(reason) }
             // Messages we cannot attribute to a command get no reply.
             guard let commandId else { return RouterOutput() }
             return RouterOutput(results: [result(commandId, code.resultStatus, error: CommandError(

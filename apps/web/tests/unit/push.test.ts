@@ -224,3 +224,17 @@ describe('push: phone helpers', async () => {
     expect(cleanKinds(null)).toEqual(['automations', 'battery', 'security']);
   });
 });
+
+describe('push: shared fixture with the Mac', () => {
+  it('accepts every event the Mac sends', async () => {
+    const { readFileSync } = await import('node:fs');
+    const fx = JSON.parse(
+      readFileSync(
+        new URL('../../../../contracts/fixtures/push-events.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { events: unknown[] };
+    expect(fx.events.length).toBeGreaterThan(0);
+    for (const e of fx.events) expect(MacEvent.safeParse(e).success, JSON.stringify(e)).toBe(true);
+  });
+});

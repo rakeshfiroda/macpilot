@@ -1,0 +1,10 @@
+{
+  "comment": "Events the Mac reports to POST /api/v1/devices/<id>/notify. The Swift tests check the Mac produces exactly these; the TypeScript tests check the server accepts them.",
+  "events": [
+    { "type": "automation.run", "scene": "Evening", "trigger": "schedule", "outcome": "succeeded" },
+    { "type": "automation.run", "scene": "Focus", "trigger": "phone", "outcome": "failed" },
+    { "type": "automation.approvalNeeded", "schedule": "Night shutdown" },
+    { "type": "battery.low", "percent": 38 },
+    { "type": "security.commandRefused", "reason": "REPLAYED", "count": 3 }
+  ]
+}

@@ -59,6 +59,11 @@ final class AgentController: ObservableObject {
     @Published private(set) var clipboardPolicy = AgentController.loadClipboardPolicy()
     /// How many texts the in-memory clipboard history holds (Settings shows it; never the text).
     @Published private(set) var clipboardHistoryCount = 0
+    /// Low-battery notification threshold (0 = off). Phase 5 part 2.
+    @Published private(set) var batteryNotifyBelow: Int = UserDefaults.standard.object(forKey: "notify.batteryBelow") as? Int
+        ?? BatteryAlert.defaultThreshold
+    private lazy var batteryAlert = BatteryAlert(threshold: batteryNotifyBelow)
+    private var refusals = RefusalCoalescer()
     private var historyCountTimer: Timer?
 
     /// Scenes and schedules saved by paired phones; stored in Application Support.
@@ -270,6 +275,12 @@ final class AgentController: ObservableObject {
             await router.setKeepAwakeObserver { settings in
                 Task { @MainActor [weak self] in self?.keepAwakeChanged(settings) }
             }
+            await router.setRefusalObserver { reason in
+                Task { @MainActor [weak self] in self?.commandRefused(reason) }
+            }
+            await self.automation.setEventSink { event in
+                Task { @MainActor [weak self] in self?.report(event) }
+            }
             await router.setStateSink { [weak self] messages in
                 await MainActor.run {
                     self?.publish(messages)
@@ -323,6 +334,7 @@ final class AgentController: ObservableObject {
 
     private func powerChanged() async {
         battery = power.battery()
+        if let percent = batteryAlert.observe(battery) { report(.batteryLow(percent: percent)) }
         guard let router else { return }
         publish(await router.refreshPower())
         await syncFromRouter()
@@ -442,6 +454,7 @@ final class AgentController: ObservableObject {
     }
 
     private func slowTick() async {
+        if let pending = refusals.flush(now: currentTimeMillis()) { report(pending) }
         accessibilityTrusted = keys.accessibilityTrusted()
         builtInDisplay = keys.refreshDisplays()
         await powerChanged()
@@ -598,6 +611,27 @@ final class AgentController: ObservableObject {
                 if n != self.clipboardHistoryCount { self.clipboardHistoryCount = n }
             }
         }
+    }
+
+    // MARK: - Notifications (the server words them and sends them to the owner's phones)
+
+    private func report(_ event: PushEvent) {
+        guard !emergencyStopped, case .linked(let deviceId) = link, let api = api() else { return }
+        let json = event.json
+        Task {
+            // Best effort: a missed notification must never affect control of the Mac.
+            do { try await api.notify(deviceId: deviceId, event: json) } catch {}
+        }
+    }
+
+    private func commandRefused(_ reason: PushEvent.RefusedReason) {
+        if let event = refusals.record(reason, now: currentTimeMillis()) { report(event) }
+    }
+
+    func setBatteryNotifyBelow(_ value: Int) {
+        batteryNotifyBelow = value
+        UserDefaults.standard.set(value, forKey: "notify.batteryBelow")
+        batteryAlert = BatteryAlert(threshold: value)
     }
 
     func setClipboardPolicy(_ policy: ClipboardPolicy) {

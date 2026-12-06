@@ -106,6 +106,17 @@ public final class CloudAPI: @unchecked Sendable {
         return tr
     }
 
+    // MARK: - Notifications
+
+    /// Reports an event; the server words the notification and sends it to the owner's phones.
+    /// Returns how many phones it reached.
+    @discardableResult
+    public func notify(deviceId: String, event: JSONValue) async throws -> Int {
+        let out: JSONValue = try await send("POST", "/api/v1/devices/\(deviceId)/notify", body: event,
+                                            auth: .signed(deviceId: deviceId))
+        return Int(out["delivered"]?.safeIntegerValue ?? 0)
+    }
+
     // MARK: - Transport
 
     enum Auth { case none, signed(deviceId: String?) }

@@ -227,6 +227,34 @@ final class AutomationEngineTests: XCTestCase {
         XCTAssertEqual(log.types.count, 2)
     }
 
+    func testRunsAndMissingApprovalsAreReportedForNotifications() async throws {
+        final class Sink: @unchecked Sendable { var events: [PushEvent] = [] }
+        let sink = Sink()
+        let clock = ManualClock()
+        clock.now = ms(utc(2026, 12, 5, 22, 0))
+        let log = StepLog()
+        log.failing = ["media.pause"]
+        let e = await engine(clock, log)
+        await e.setEventSink { sink.events.append($0) }
+        try await e.saveScene(scene([SceneStep(type: "media.pause")]), baseRevision: 0)
+        _ = try await e.run(sceneId: sceneA, source: .phone)
+        await e.waitForRuns()
+        XCTAssertEqual(sink.events, [.automationRun(scene: "Focus", trigger: .phone, outcome: .failed)])
+
+        // A schedule that came due without approval: one reminder, not one per check.
+        let sleepScene = "99999999-2222-4333-8444-555555555555"
+        try await e.saveScene(scene([SceneStep(type: "system.sleep")], id: sleepScene, name: "Bedtime"), baseRevision: 1)
+        let s = Schedule(id: scheduleA, sceneId: sleepScene, trigger: ScheduleTrigger(kind: .time, at: "23:00", timeZone: "UTC"))
+        _ = try await e.saveSchedule(s, baseRevision: 2)
+        await e.tick()
+        clock.now = ms(utc(2026, 12, 5, 23, 0)) + 1000
+        await e.tick()
+        await e.tick()
+        XCTAssertEqual(sink.events.last, .approvalNeeded(schedule: "Bedtime"))
+        XCTAssertEqual(sink.events.count, 2)
+        XCTAssertEqual(log.types, ["media.pause"])
+    }
+
     func testHighRiskSchedulesWaitForApprovalOnTheMac() async throws {
         let clock = ManualClock()
         clock.now = ms(utc(2026, 12, 5, 22, 0))

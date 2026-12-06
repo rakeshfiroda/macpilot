@@ -217,6 +217,21 @@ final class CommandRouterTests: XCTestCase {
         XCTAssertEqual(audio.status.muted, false)
     }
 
+    func testSecurityRefusalsAreReportedForNotifications() async throws {
+        final class Sink: @unchecked Sendable { var reasons: [PushEvent.RefusedReason] = [] }
+        let sink = Sink()
+        let phone = TestPhone()
+        let (router, _) = try makeRouter(phone: phone)
+        await router.setRefusalObserver { sink.reasons.append($0) }
+        let cmd = try phone.command("audio.output.mute", deviceId: deviceId, now: now)
+        _ = await router.handle(cmd)
+        _ = await router.handle(cmd)
+        let (stranger, _) = try makeRouter(trustPhone: false)
+        await stranger.setRefusalObserver { sink.reasons.append($0) }
+        _ = await stranger.handle(try TestPhone().command("audio.output.mute", deviceId: deviceId, now: now))
+        XCTAssertEqual(sink.reasons, [.replayed, .untrustedController])
+    }
+
     func testGarbageGetsNoReply() async throws {
         let (router, _) = try makeRouter()
         let out = await router.handle(["hello": "world"])
