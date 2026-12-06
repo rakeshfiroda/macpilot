@@ -1,6 +1,12 @@
 <script setup lang="ts">
 /** App-wide notices: no network, and a new version ready to load. */
 const pwa = usePwa();
+const app = useAppUpdate();
+// A newer build is live (asked from the server), or the worker has one ready.
+const showUpdate = computed(
+  () =>
+    app.status.value === 'available' || app.status.value === 'updating' || pwa.updateReady.value,
+);
 </script>
 
 <template>
@@ -20,16 +26,22 @@ const pwa = usePwa();
     </Transition>
     <Transition name="mp-drop">
       <div
-        v-if="pwa.updateReady.value"
+        v-if="showUpdate"
         class="pointer-events-auto flex items-center gap-3 rounded-full bg-surface-2/95 py-1.5 pr-1.5 pl-4 text-[14px] shadow-lg backdrop-blur-xl"
         role="status"
       >
         <span>A new version of MacPilot is ready.</span>
         <button
-          class="mp-press min-h-9 rounded-full bg-accent px-4 font-semibold text-on-accent"
-          @click="pwa.applyUpdate()"
+          class="mp-press flex min-h-9 items-center gap-2 rounded-full bg-accent px-4 font-semibold text-on-accent"
+          :disabled="app.status.value === 'updating'"
+          @click="app.status.value === 'available' ? app.updateNow() : pwa.applyUpdate()"
         >
-          Reload
+          <span
+            v-if="app.status.value === 'updating'"
+            class="size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent motion-reduce:animate-none"
+            aria-hidden="true"
+          />
+          {{ app.status.value === 'updating' ? 'Updating…' : 'Update' }}
         </button>
       </div>
     </Transition>

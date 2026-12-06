@@ -421,3 +421,38 @@ test('service worker: served fresh, registers, and never caches the API', async 
   expect(cached.some((u) => u.startsWith('/_nuxt/'))).toBe(true);
   expect(cached.some((u) => u.startsWith('/api/'))).toBe(false);
 });
+
+test('app version: shows the running build, offers an update when a newer one is live', async ({
+  page,
+  request,
+}) => {
+  const live = await (await request.get('/api/v1/version')).json();
+  expect(live.sha).toMatch(/\S/);
+  expect(Date.parse(live.time)).not.toBeNaN();
+
+  const db = sql();
+  const email = `${crypto.randomUUID()}@example.test`;
+  const userId = await newUser(db, email);
+  await db.end();
+  await signIn(page, userId, email);
+  await page.goto('/');
+  const card = page.getByTestId('app-version');
+  await expect(card).toContainText(`Version ${live.sha}`);
+  await expect(card.getByRole('button', { name: /Up to date/ })).toBeVisible();
+
+  // A newer build goes live: the card and the top bar offer Update.
+  await page.route('**/api/v1/version*', (r) =>
+    r.fulfill({ json: { sha: 'abc1234', time: '2026-12-31T10:00:00.000Z' } }),
+  );
+  await card.getByRole('button', { name: /Up to date/ }).click();
+  await expect(card.getByRole('button', { name: 'Update' })).toBeVisible();
+  await expect(page.getByText('A new version of MacPilot is ready.')).toBeVisible();
+  await expect(page.getByText(/Version abc1234 is ready/)).toBeVisible();
+  await page.screenshot({ path: 'test-results/app-version-update.png' });
+
+  // Update removes the saved app and reloads; the address is tidied afterwards.
+  await card.getByRole('button', { name: 'Update' }).click();
+  await page.waitForURL((u) => u.searchParams.has('_mpv'));
+  await page.waitForURL((u) => !u.searchParams.has('_mpv'));
+  await expect(page.getByTestId('app-version')).toBeVisible();
+});

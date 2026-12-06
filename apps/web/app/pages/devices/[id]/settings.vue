@@ -126,6 +126,8 @@ async function signOut() {
       </div>
     </MpGroup>
 
+    <MpAppVersion />
+
     <MpGroup title="Connection">
       <MpRow
         label="Status"

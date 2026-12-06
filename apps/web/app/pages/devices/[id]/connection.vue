@@ -41,7 +41,7 @@ const macText = computed(() =>
 const lastUpdate = computed(() =>
   c.updatedAt.value ? ago(now.value - c.updatedAt.value) : 'Never',
 );
-const build = String(useRuntimeConfig().app.buildId ?? '').slice(0, 8) || 'dev';
+const build = `${useAppUpdate().current.sha} · ${buildDate(useAppUpdate().current.time)}`;
 const offlineText = computed(
   () =>
     ({

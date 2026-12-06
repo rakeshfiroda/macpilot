@@ -136,6 +136,7 @@ async function signOut() {
       <MpRow label="Link another Mac" to="/link" icon="plus-square" icon-bg="#0a84ff" />
       <MpRow label="Pair this phone with a Mac" to="/pair" icon="phone" icon-bg="#34c759" />
     </MpGroup>
+    <MpAppVersion />
     <MpGroup>
       <MpRow label="Step log" to="/diag" icon="activity" icon-bg="#8e8e93" />
     </MpGroup>

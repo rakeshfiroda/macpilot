@@ -3,6 +3,14 @@ import tailwindcss from '@tailwindcss/vite';
 // Applies the saved appearance before first paint (see app/composables/useAppearance.ts).
 const APPEARANCE_BOOT = `try{var a=localStorage.getItem('mp:appearance');if(a!=='light'&&a!=='system')a='dark';var d=document.documentElement;d.classList.toggle('dark',a==='dark');d.classList.toggle('light',a==='light');if(a!=='system'){var c=a==='dark'?'#0b0b0f':'#f2f2f7';document.querySelectorAll('meta[name=theme-color]').forEach(function(m){m.content=c})}}catch(e){document.documentElement.classList.add('dark')}`;
 
+// This build's identity, shown in the app and returned by /api/v1/version so the app can tell
+// when a newer one is live. The commit comes from Vercel (or CI); local builds say "local".
+const BUILD = {
+  sha: (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA ?? 'local').slice(0, 7),
+  time: new Date().toISOString(),
+};
+const BUILD_JSON = JSON.stringify(BUILD);
+
 // Security headers (incl. CSP) are set by server/middleware/security-headers.ts.
 
 export default defineNuxtConfig({
@@ -12,13 +20,15 @@ export default defineNuxtConfig({
   modules: ['@pinia/nuxt'],
   css: ['~/assets/css/main.css'],
   sourcemap: { client: false },
-  vite: { plugins: [tailwindcss()] },
+  vite: { plugins: [tailwindcss()], define: { __MP_BUILD__: BUILD_JSON } },
   typescript: { strict: true, typeCheck: false },
   runtimeConfig: {
     // Server-only secrets (set as NUXT_* environment variables on Vercel).
     databaseUrl: '',
     ablyApiKey: '',
     supabaseJwtIssuer: '',
+    // The live build, for /api/v1/version (the app has its own copy compiled in).
+    build: BUILD,
     public: {
       supabaseUrl: '',
       supabaseAnonKey: '',
@@ -50,5 +60,7 @@ export default defineNuxtConfig({
   routeRules: {
     '/api/**': { headers: { 'Cache-Control': 'no-store' } },
   },
-  nitro: { preset: process.env.NITRO_PRESET ?? (process.env.VERCEL ? 'vercel' : 'node-server') },
+  nitro: {
+    preset: process.env.NITRO_PRESET ?? (process.env.VERCEL ? 'vercel' : 'node-server'),
+  },
 });
