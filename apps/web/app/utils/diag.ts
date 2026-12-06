@@ -38,7 +38,13 @@ export function lastCrumbs(n = 4, storage: Storage | undefined = globalThis.loca
   }
 }
 
-const time = (t: number) => new Date(t).toISOString().slice(11, 23);
+/** Time of day in the phone's time zone, to the millisecond: 18:42:17.300. */
+export function clock(t: number): string {
+  const d = new Date(t);
+  const p = (n: number, w = 2) => String(n).padStart(w, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+}
+const time = clock;
 
 /** The step log as text, for /diag and the error screens (newest last). */
 export function diagText(n = 80, storage: Storage | undefined = globalThis.localStorage): string {
@@ -51,7 +57,13 @@ export function diagText(n = 80, storage: Storage | undefined = globalThis.local
     /* damaged: show what we can */
   }
   const lines = list.slice(-n).map(([t, s]) => `${time(t)}  ${s}`);
-  lines.push('', `last heartbeat: ${beat ? time(beat) : 'none'}`, `now: ${time(Date.now())}`);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone ?? '';
+  lines.push(
+    '',
+    `last heartbeat: ${beat ? time(beat) : 'none'}`,
+    `now: ${time(Date.now())}`,
+    `times are local${zone ? ` (${zone})` : ''}`,
+  );
   return lines.join('\n');
 }
 

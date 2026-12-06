@@ -84,14 +84,19 @@ export function useDeviceControl(deviceId: string) {
         !store.loaded ||
         !store.devices.some((d) => d.id === deviceId) ||
         !store.identities[deviceId]
-      )
+      ) {
+        crumb('live: loading Macs');
         await store.load();
+        crumb('live: Macs loaded');
+      }
       const id = store.identities[deviceId];
       if (!id) {
         setupError.value = 'not-paired';
         return;
       }
+      crumb('live: loading realtime');
       const { AblyTransport } = await import('~/utils/ablyTransport');
+      crumb('live: realtime loaded');
       const transport = new AblyTransport(async () => {
         try {
           const tr = await store.realtimeToken(deviceId);
@@ -107,8 +112,11 @@ export function useDeviceControl(deviceId: string) {
         { deviceId, controllerId: id.controllerId, keyId: id.keyId, privateKey: id.privateKey },
         (s) => (snap.value = s),
       );
+      crumb('live: starting session');
       session.start();
+      crumb('live: session started');
     } catch (e) {
+      crumb(`live: setup failed ${describeError(e)}`);
       setupError.value =
         e instanceof ApiError
           ? e.message

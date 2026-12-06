@@ -5,8 +5,7 @@ export default defineNuxtPlugin({
   setup(nuxtApp) {
     // When the previous page stopped (a frozen page stops its heartbeat before it is closed).
     const prevBeat = Number(localStorage.getItem(DIAG_BEAT_KEY) ?? 0);
-    if (prevBeat)
-      crumb(`previous page's last heartbeat ${new Date(prevBeat).toISOString().slice(11, 23)}`);
+    if (prevBeat) crumb(`previous page's last heartbeat ${clock(prevBeat)}`);
     crumb(`start ${maskPath(location.pathname)} · ${navigator.userAgent.slice(0, 160)}`);
     const beat = () => {
       try {

@@ -33,7 +33,12 @@ try {
 }
 provide(AUTOMATION_KEY, automation);
 crumb('device: scenes ready');
-onMounted(() => crumb('device: shown'));
+onMounted(() => {
+  crumb('device: shown');
+  // Mark time passing after the screen appears, to place a freeze precisely in the step log.
+  requestAnimationFrame(() => crumb('device: first frame'));
+  for (const ms of [100, 300, 600, 1200, 2500]) setTimeout(() => crumb(`device: +${ms} ms`), ms);
+});
 onBeforeUnmount(() => music.dispose());
 
 // Page transition direction: tabs cross-fade; sub-pages push in from the right and pop back.

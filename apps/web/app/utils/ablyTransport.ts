@@ -8,6 +8,7 @@ import {
 import type { RealtimeChannel, TokenRequest } from '@ably/pubsub-device';
 import { channels, type SignedCommand } from '@macpilot/protocol';
 import type { ConnectionStatus, RealtimeTransport } from './transport';
+import { crumb } from './diag';
 
 /**
  * Ably implementation using the modular build (WebSocket + presence only) to keep the
@@ -22,19 +23,31 @@ export class AblyTransport implements RealtimeTransport {
 
   private ensure(): PubSubClient {
     if (this.client) return this.client;
+    crumb('ably: creating client');
     this.client = createClient({
       plugins: { WebSocketTransport, FetchRequest, RealtimePresence },
       autoConnect: false,
       authCallback: (_params, cb) => {
+        crumb('ably: asking for a token');
         this.getTokenRequest().then(
-          (tr) => cb(null, tr),
-          (err: Error) => cb(err.message, null),
+          (tr) => {
+            crumb('ably: token received');
+            cb(null, tr);
+          },
+          (err: Error) => {
+            crumb(`ably: token failed ${err.message}`);
+            cb(err.message, null);
+          },
         );
       },
       // Do not echo our own publishes back to us.
       echoMessages: false,
     });
+    crumb('ably: client created');
     this.client.connection.on((change) => {
+      crumb(
+        `ably: ${change.previous} → ${change.current}${change.reason ? ` (${change.reason.message})` : ''}`,
+      );
       const map: Record<string, ConnectionStatus> = {
         initialized: 'connecting',
         connecting: 'connecting',
@@ -57,6 +70,7 @@ export class AblyTransport implements RealtimeTransport {
 
   connect() {
     this.ensure().connect();
+    crumb('ably: connect called');
   }
 
   close() {
@@ -73,6 +87,7 @@ export class AblyTransport implements RealtimeTransport {
   private onMessages(name: string, cb: (data: unknown) => void) {
     const ch = this.channel(name);
     const listener = (m: { data?: unknown }) => cb(m.data);
+    crumb(`ably: subscribe ${name.split(':').pop()}`);
     void ch.subscribe(listener);
     return () => ch.unsubscribe(listener);
   }
@@ -90,7 +105,9 @@ export class AblyTransport implements RealtimeTransport {
     const clientId = `device:${deviceId}`;
     const refresh = async () => {
       try {
+        crumb('ably: presence get');
         const members = await ch.presence.get();
+        crumb(`ably: presence ${members.length} member(s)`);
         cb(members.some((m) => m.clientId === clientId));
       } catch {
         /* reported through connection state */
