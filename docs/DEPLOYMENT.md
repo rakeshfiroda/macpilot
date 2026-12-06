@@ -45,6 +45,15 @@ No secrets ever go into the repository, the Mac app, or the browser.
 | `NUXT_PUBLIC_APP_URL` | `https://macpilot.vercel.app` | public |
 | `NUXT_DATABASE_URL` | pooler URL from step 1.5 | **server only** |
 | `NUXT_ABLY_API_KEY` | key from step 2 | **server only** |
+| `NUXT_PUBLIC_VAPID_PUBLIC_KEY` | public key from `npx web-push generate-vapid-keys` | public |
+| `NUXT_VAPID_PRIVATE_KEY` | private key from the same command | **server only** |
+
+   Notifications (optional): generate the VAPID pair once on your own computer with
+   `npx web-push generate-vapid-keys` and paste the two values into Vercel. The public key goes
+   to phones when they subscribe; the private key signs every push and must never leave the
+   server environment. Changing the pair later makes every phone turn notifications on again.
+   Without them, the Notifications screen says "Not set up on the server" and nothing else changes.
+   Also apply `supabase/migrations/20261206000000_push_subscriptions.sql` in the SQL editor.
 
 3. Deploy, then check `https://<your-app>/api/v1/health` returns `{"status":"ok"}`.
    If a variable is missing, API routes answer `503 SERVICE_UNAVAILABLE` and the server log

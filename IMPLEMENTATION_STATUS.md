@@ -119,6 +119,17 @@ phone, and controls that waited for the Mac before reacting.
 | Mac: "Update and Restart" (menu card + Settings › General › Updates): checks on launch, every 6 h and on menu open; downloads, checks size + SHA-256, bundle id and commit; signs with the user's certificate; refuses a signer change; old app to the Trash; relaunch after exit | ⏳ CI build/tests, ⏳ first in-app update on the user's Mac |
 | Limits: works while the repo is public (release downloads need no login); not notarized; the first update from an ad hoc build asks for permissions once more | documented |
 
+## Phase 5 part 2: push notifications (2026-12-06)
+Kinds chosen by the user: automations (schedule ran or failed, schedule needs approval), low battery (below 40% by default), security (pairing approved/rejected, refused commands). Mac offline and developer actions: not built.
+| Item | Status |
+|---|---|
+| `push_subscriptions` table: own rows only (RLS), no notification content stored; gone subscriptions and 10 failures in a row removed | ✅ RLS tests (`scripts/test-db.sh`) |
+| Server words every notification from typed Mac events (device-signed `POST /devices/<id>/notify`); push-service allowlist; 30/h per Mac and 6/h per tag; test send 5 per 10 min | ✅ unit + API tests |
+| Mac event shapes shared via `contracts/fixtures/push-events.json` (Swift produces, server accepts) | ✅ TS · ⏳ Swift in CI |
+| Mac: run results, approval reminders (once per 12 h per schedule), low battery (fires once, re-arms on power or +5%; threshold in Settings › Power), refusals for bad signature / replay / untrusted phone (one report per 10 min with a count; expired commands left out) | ⏳ Swift tests in CI, ⏳ device |
+| Phone: service worker shows pushes and opens same-origin paths only; Settings › Notifications: on/off from a tap, kinds, test, Home Screen guidance on iPhone Safari; removed on sign-out | ✅ e2e (subscription faked: headless Chromium has no push service) · ⏳ device |
+| Needs from the user: VAPID keys in Vercel, the migration applied | ⏳ |
+
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
 - CI builds are ad hoc signed, so installing one by hand makes macOS ask again for Keychain and Accessibility access. Fix (2026-12-06): `apps/macos/scripts/update-mac-app.sh` downloads the latest successful CI build and re-signs it with a self-signed "MacPilot Local" code-signing certificate kept in the user's login keychain. The designated requirement then becomes `identifier "dev.macpilot.agent" and certificate leaf = …`, which stays the same across updates. It quits the app, moves the old copy to the Trash and opens the new one. ✅ Trial signing of the CI build verified on the user's Mac. ⏳ The first real update (the permissions are granted once more for the certificate-signed app, then should persist). `build-mac-app.sh` signs with `MACPILOT_SIGN_IDENTITY` when set.
