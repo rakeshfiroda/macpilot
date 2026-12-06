@@ -11,7 +11,7 @@ defineProps<{ title: string; subtitle?: string | null; tone?: 'success' | 'warni
       </h1>
       <p
         v-if="subtitle"
-        class="mt-0.5 flex items-center gap-1.5 text-[14px] text-text-2"
+        class="mt-0.5 flex min-w-0 items-center gap-1.5 text-[14px] text-text-2"
         role="status"
         aria-live="polite"
       >
@@ -23,7 +23,7 @@ defineProps<{ title: string; subtitle?: string | null; tone?: 'success' | 'warni
           "
           aria-hidden="true"
         />
-        {{ subtitle }}
+        <span class="min-w-0 truncate">{{ subtitle }}</span>
       </p>
     </div>
     <div class="flex shrink-0 items-center gap-2"><slot /></div>

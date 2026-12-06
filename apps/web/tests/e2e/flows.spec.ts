@@ -437,21 +437,29 @@ test('app version: shows the running build, offers an update when a newer one is
   await signIn(page, userId, email);
   await page.goto('/');
   const card = page.getByTestId('app-version');
+  const header = page.getByTestId('update-button');
   await expect(card).toContainText(`Version ${live.sha}`);
-  await expect(card.getByRole('button', { name: /Up to date/ })).toBeVisible();
+  await expect(card).toContainText('Up to date');
+  // The buttons are always there, even when up to date (no banner to wait for).
+  await expect(header).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Reload app' })).toBeVisible();
+  await expect(page.getByTestId('update-dot')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/app-version-current.png' });
 
-  // A newer build goes live: the card and the top bar offer Update.
+  // A newer build goes live: the card says so, its button reads Update, the header gets a dot.
   await page.route('**/api/v1/version*', (r) =>
     r.fulfill({ json: { sha: 'abc1234', time: '2026-12-31T10:00:00.000Z' } }),
   );
-  await card.getByRole('button', { name: /Up to date/ }).click();
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.reload();
+  await expect(card).toContainText('Version abc1234 is ready');
   await expect(card.getByRole('button', { name: 'Update' })).toBeVisible();
-  await expect(page.getByText('A new version of MacPilot is ready.')).toBeVisible();
-  await expect(page.getByText(/Version abc1234 is ready/)).toBeVisible();
+  await expect(page.getByTestId('update-dot')).toBeVisible();
+  await expect(page.getByText('A new version of MacPilot is ready.')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/app-version-update.png' });
 
-  // Update removes the saved app and reloads; the address is tidied afterwards.
-  await card.getByRole('button', { name: 'Update' }).click();
+  // The header button removes the saved app and reloads; the address is tidied afterwards.
+  await header.click();
   await page.waitForURL((u) => u.searchParams.has('_mpv'));
   await page.waitForURL((u) => !u.searchParams.has('_mpv'));
   await expect(page.getByTestId('app-version')).toBeVisible();

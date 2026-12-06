@@ -61,9 +61,12 @@ async function signOut() {
 <template>
   <main class="flex flex-col gap-4 pt-4">
     <MpLargeTitle title="My Macs" :subtitle="auth.session.value?.email">
-      <button class="mp-press min-h-11 px-1 text-[15px] text-accent" @click="signOut">
-        Sign out
-      </button>
+      <div class="flex items-center gap-2">
+        <MpUpdateButton />
+        <button class="mp-press min-h-11 px-1 text-[15px] text-accent" @click="signOut">
+          Sign out
+        </button>
+      </div>
     </MpLargeTitle>
 
     <UiNotice v-if="error" tone="danger">{{ error }}</UiNotice>

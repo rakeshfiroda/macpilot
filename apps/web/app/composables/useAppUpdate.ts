@@ -41,7 +41,7 @@ async function updateNow() {
   }
   // A new address, so no browser cache can answer with the old page.
   const url = new URL(window.location.href);
-  url.searchParams.set(UPDATE_PARAM, latest.value?.sha ?? String(Date.now()));
+  url.searchParams.set(UPDATE_PARAM, `${latest.value?.sha ?? 'x'}-${Date.now().toString(36)}`);
   window.location.replace(url.toString());
 }
 
