@@ -116,7 +116,7 @@ phone, and controls that waited for the Mac before reacting.
 | Item | Status |
 |---|---|
 | CI publishes each fully green push to main as release `mac-latest` (MacPilot.zip, then MacPilot.json: commit, build, SHA-256, size); Info.plist stamped with `MacPilotCommit`, run number and update URL | ⏳ first publish on merge |
-| Mac: "Update and Restart" (menu card + Settings › General › Updates): checks on launch, every 6 h and on menu open; downloads, checks size + SHA-256, bundle id and commit; signs with the user's certificate; refuses a signer change; old app to the Trash; relaunch after exit | ⏳ CI build/tests, ⏳ first in-app update on the user's Mac |
+| Mac: "Update and Restart" (menu card + Settings › General › Updates): checks on launch, every 6 h and on menu open; downloads, checks size + SHA-256, bundle id and commit; signs with the user's certificate; refuses a signer change; old app to the Trash; relaunch after exit | ✅ CI build/tests · ✅ in-app update to build 98 on the user's Mac (2026-12-06; installed and running) |
 | Limits: works while the repo is public (release downloads need no login); not notarized; the first update from an ad hoc build asks for permissions once more | documented |
 
 ## Phase 5 part 2: push notifications (2026-12-06)
