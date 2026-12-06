@@ -2,6 +2,7 @@
 /** Full-screen notice when a screen could not load (see plugins/loadError). */
 const failure = useLoadFailure();
 const busy = ref(false);
+watch(failure, (f) => f && crumb(`notice: ${f.title}: ${maskPath(f.detail)}`));
 async function reload() {
   if (!failure.value) return;
   busy.value = true;

@@ -1,4 +1,4 @@
-const PUBLIC = new Set(['/login']);
+const PUBLIC = new Set(['/login', '/diag']);
 
 export default defineNuxtRouteMiddleware((to) => {
   const { session } = useAuth();

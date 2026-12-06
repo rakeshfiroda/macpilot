@@ -20,6 +20,7 @@ async function reload() {
   await reloadFresh(window.location.pathname + window.location.search);
 }
 const home = () => clearError({ redirect: '/' });
+onMounted(() => crumb(`error screen: ${title.value}: ${maskPath(detail.value)}`));
 </script>
 
 <template>

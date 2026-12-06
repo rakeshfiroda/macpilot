@@ -2,6 +2,7 @@
 /** "This screen didn't load": the error line to send, Reload (fresh files) and My Macs. */
 defineProps<{ title: string; detail: string; busy?: boolean }>();
 const emit = defineEmits<{ reload: []; home: [] }>();
+const showLog = ref(false);
 </script>
 
 <template>
@@ -24,5 +25,14 @@ const emit = defineEmits<{ reload: []; home: [] }>();
     </p>
     <UiButton class="mt-2 w-full" :loading="busy" @click="emit('reload')">Reload</UiButton>
     <UiButton class="w-full" variant="ghost" @click="emit('home')">Back to My Macs</UiButton>
+    <button
+      type="button"
+      class="mp-press min-h-11 px-2 text-[15px] font-semibold text-accent"
+      :aria-expanded="showLog"
+      @click="showLog = !showLog"
+    >
+      {{ showLog ? 'Hide step log' : 'Show step log' }}
+    </button>
+    <MpStepLog v-if="showLog" />
   </div>
 </template>

@@ -118,7 +118,11 @@ test.describe('a screen that cannot load', () => {
     await expect(notice).toBeVisible({ timeout: 15_000 });
     await expect(notice.getByRole('heading')).toHaveText(/didn't load|taking too long/);
     await expect(notice.getByRole('button', { name: 'Reload' })).toBeVisible();
+    // The step log can be shown and copied from the notice; it records the screen itself.
+    await notice.getByRole('button', { name: 'Show step log' }).click();
+    await expect(notice.getByTestId('step-log')).toContainText(/notice:|error screen:/);
     await page.screenshot({ path: 'test-results/load-error.png' });
+    await notice.getByRole('button', { name: 'Hide step log' }).click();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await notice.getByRole('button', { name: 'Reload' }).click();
     await expect(page).toHaveURL(new RegExp(target));
@@ -314,7 +318,9 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
 
   // The on-phone step log records the Mac screen's steps, without ids, and /diag shows it.
   await page.goto('/diag');
-  const diag = await page.locator('#log').textContent();
+  await expect(page.getByTestId('step-log')).toContainText('worker log');
+  await expect(page.getByTestId('step-log')).toContainText('activated');
+  const diag = await page.getByTestId('step-log').textContent();
   expect(diag).toContain('device: shown');
   expect(diag).toContain('/devices/:id');
   expect(diag).not.toContain(deviceId);

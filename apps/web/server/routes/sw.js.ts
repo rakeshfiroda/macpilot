@@ -12,10 +12,29 @@ function workerSource(version: string): string {
 const VERSION = ${JSON.stringify(version)};
 const CACHE = 'mp-shell-v3-' + VERSION;
 const HEAL_KEY = '/__mp-heal';
+// A short log of what the worker did (paths only), shown on the app's /diag page. Kept in its
+// own cache so it survives a new version.
+const LOG_CACHE = 'mp-log';
+const LOG_KEY = '/__mp-sw-log';
+let logQueue = Promise.resolve();
+function swLog(msg) {
+  logQueue = logQueue.then(async () => {
+    try {
+      const cache = await caches.open(LOG_CACHE);
+      const old = await cache.match(LOG_KEY);
+      const list = old ? await old.json() : [];
+      list.push([Date.now(), VERSION.slice(0, 8) + ' ' + String(msg).slice(0, 200)]);
+      await cache.put(LOG_KEY, new Response(JSON.stringify(list.slice(-30)), { headers: { 'content-type': 'application/json' } }));
+    } catch (e) { /* logging must never break the worker */ }
+  });
+  return logQueue;
+}
+const errText = (e) => (e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : String(e));
 const STATIC = ['/manifest.webmanifest', '/icon.svg', '/icon-512.png', '/apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
+    await swLog('install');
     const cache = await caches.open(CACHE);
     const res = await fetch('/', { cache: 'no-store', credentials: 'same-origin' });
     if (!res.ok) throw new Error('shell unavailable');
@@ -26,7 +45,10 @@ self.addEventListener('install', (event) => {
     for (const a of assets) {
       const r = await fetch(a, { cache: 'no-store', credentials: 'same-origin' });
       const type = r.headers.get('content-type') || '';
-      if (!r.ok || (a.startsWith('/_nuxt/') && type.includes('text/html'))) throw new Error('asset unavailable: ' + a);
+      if (!r.ok || (a.startsWith('/_nuxt/') && type.includes('text/html'))) {
+        await swLog('install failed: ' + a + ' ' + r.status);
+        throw new Error('asset unavailable: ' + a);
+      }
       await cache.put(a, r);
     }
     // Take over at once. A page stuck on an old copy (its build files gone) runs no code, so it
@@ -43,6 +65,7 @@ async function reloadWindows(only) {
   const last = await cache.match(HEAL_KEY);
   if (last && Date.now() - Number(await last.text()) < 60000) return;
   await cache.put(HEAL_KEY, new Response(String(Date.now())));
+  await swLog('reloading windows');
   for (const c of await self.clients.matchAll({ type: 'window' })) {
     if (only && !only(c)) continue;
     try { await c.navigate(c.url); } catch (e) { /* not controlled by this worker */ }
@@ -52,8 +75,9 @@ async function reloadWindows(only) {
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     for (const key of await caches.keys())
-      if (key.startsWith('mp-') && key !== CACHE) await caches.delete(key);
+      if (key.startsWith('mp-') && key !== CACHE && key !== LOG_CACHE) await caches.delete(key);
     await self.clients.claim();
+    await swLog('activated');
     // Pages whose app is running answer within a few seconds; the others are stuck on an old
     // copy of the page, so they are reloaded into this build.
     const wins = await self.clients.matchAll({ type: 'window' });
@@ -61,6 +85,7 @@ self.addEventListener('activate', (event) => {
     acks.clear();
     for (const c of wins) c.postMessage({ type: 'MP_PING', version: VERSION });
     await new Promise((r) => setTimeout(r, 4000));
+    await swLog('open windows: ' + wins.length + ', answered: ' + acks.size);
     await reloadWindows((c) => !acks.has(c.id));
   })());
 });
@@ -87,7 +112,15 @@ self.addEventListener('fetch', (event) => {
         // A navigation can't be answered with a followed redirect, so hand back a plain copy.
         return res.redirected ? new Response(res.body, { status: res.status, statusText: res.statusText, headers: res.headers }) : res;
       } catch (e) {
-        return (await caches.match('/', { cacheName: CACHE })) || Response.error();
+        // Try once more the plain way (some browsers refuse the options above), then the
+        // cached app (offline). Both are logged for /diag.
+        swLog('page fetch failed ' + url.pathname + ': ' + errText(e));
+        try {
+          return await fetch(req);
+        } catch (e2) {
+          swLog('page fetch failed again ' + url.pathname + ': ' + errText(e2) + (self.navigator && self.navigator.onLine === false ? ' (offline)' : '') + '; using saved app');
+          return (await caches.match('/', { cacheName: CACHE })) || Response.error();
+        }
       }
     })());
     return;
@@ -100,7 +133,9 @@ self.addEventListener('fetch', (event) => {
       if (hit) return hit;
       const res = await fetch(req);
       // A missing build file means the page in front of it is an old copy: reload it.
-      if (res.status === 404 && url.pathname.startsWith('/_nuxt/')) event.waitUntil(reloadWindows());
+      if (res.status === 404 && url.pathname.startsWith('/_nuxt/')) {
+        event.waitUntil(swLog('missing build file ' + url.pathname).then(() => reloadWindows()));
+      }
       // Only real build files are kept: never an HTML page served in place of a missing file.
       const type = res.headers.get('content-type') || '';
       if (res.ok && res.type === 'basic' && !type.includes('text/html')) await cache.put(req, res.clone());

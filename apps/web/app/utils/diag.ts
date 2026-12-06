@@ -1,3 +1,5 @@
+import { describeError } from './loadError';
+
 /**
  * A short step log kept on this phone, so a screen that hangs or freezes can be diagnosed
  * afterwards at /diag. Written synchronously, so it survives a frozen or killed page.
@@ -33,5 +35,35 @@ export function lastCrumbs(n = 4, storage: Storage | undefined = globalThis.loca
     return list.slice(-n).map(([, s]) => s);
   } catch {
     return [];
+  }
+}
+
+const time = (t: number) => new Date(t).toISOString().slice(11, 23);
+
+/** The step log as text, for /diag and the error screens (newest last). */
+export function diagText(n = 80, storage: Storage | undefined = globalThis.localStorage): string {
+  let list: [number, string][] = [];
+  let beat = 0;
+  try {
+    list = JSON.parse(storage?.getItem(DIAG_KEY) ?? '[]') as [number, string][];
+    beat = Number(storage?.getItem(DIAG_BEAT_KEY) ?? 0);
+  } catch {
+    /* damaged: show what we can */
+  }
+  const lines = list.slice(-n).map(([t, s]) => `${time(t)}  ${s}`);
+  lines.push('', `last heartbeat: ${beat ? time(beat) : 'none'}`, `now: ${time(Date.now())}`);
+  return lines.join('\n');
+}
+
+/** What the service worker recorded (see server/routes/sw.js.ts), or a note why there is none. */
+export async function workerLogText(): Promise<string> {
+  try {
+    if (!globalThis.caches) return 'worker log: not available in this browser';
+    const res = await caches.match('/__mp-sw-log');
+    if (!res) return 'worker log: empty';
+    const list = (await res.json()) as [number, string][];
+    return ['worker log:', ...list.map(([t, s]) => `${time(t)}  ${s}`)].join('\n');
+  } catch (e) {
+    return `worker log: unreadable (${describeError(e)})`;
   }
 }
