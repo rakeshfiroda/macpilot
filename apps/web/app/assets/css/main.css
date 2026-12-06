@@ -76,10 +76,11 @@ html.light {
 }
 
 html {
-  /* Native feel on phones (emilkowalski/mobile-native): no tap flash, no font inflation,
-     no pull-to-refresh fighting the app's own scrolling. */
+  /* Native feel on phones (emilkowalski/mobile-native): no tap flash, no font inflation, no
+     sideways bounce. Vertical overscroll stays on, so pull-to-refresh works in Safari; sheets
+     and inner lists contain their own overscroll. */
   -webkit-text-size-adjust: 100%;
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
 }
 
 input,

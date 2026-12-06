@@ -422,6 +422,14 @@ test('service worker: served fresh, registers, and never caches the API', async 
   expect(cached.some((u) => u.startsWith('/api/'))).toBe(false);
 });
 
+test('pull-to-refresh is not switched off', async ({ page }) => {
+  await page.goto('/login');
+  const y = await page.evaluate(
+    () => getComputedStyle(document.documentElement).overscrollBehaviorY,
+  );
+  expect(y).toBe('auto');
+});
+
 test('app version: shows the running build, offers an update when a newer one is live', async ({
   page,
   request,
