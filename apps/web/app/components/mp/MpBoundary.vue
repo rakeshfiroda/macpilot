@@ -5,8 +5,11 @@
  */
 const props = defineProps<{ label: string; resetKey?: unknown }>();
 const error = ref<string | null>(null);
+crumb(`render ${props.label}`);
+onMounted(() => crumb(`shown ${props.label}`));
 onErrorCaptured((e) => {
   error.value = describeError(e);
+  crumb(`boundary ${props.label}: ${error.value}${stackFrame(e)}`);
   console.error(`[${props.label}]`, e);
   return false;
 });

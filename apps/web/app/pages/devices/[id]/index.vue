@@ -2,7 +2,9 @@
 /** Control tab: the user's dashboard of widgets, in their order, hiding what this Mac can't do. */
 import type { WidgetId } from '~/utils/prefs';
 
+crumb('control tab: setup');
 const c = useDevice();
+onMounted(() => crumb('control tab: shown'));
 const deviceId = String(useRoute().params.id);
 
 const { prefs } = usePrefs(deviceId);

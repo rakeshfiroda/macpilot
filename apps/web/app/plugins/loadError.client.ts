@@ -37,6 +37,27 @@ export default defineNuxtPlugin((nuxtApp) => {
       path: to.fullPath,
     };
   });
+  // A screen whose code has loaded but that never finishes appearing (the address changes and
+  // the previous screen stays): Nuxt reports page:start without page:finish.
+  let pageTimer: ReturnType<typeof setTimeout> | null = null;
+  nuxtApp.hook('page:start', () => {
+    if (pageTimer) clearTimeout(pageTimer);
+    pageTimer = setTimeout(() => {
+      failure.value = {
+        title: 'This screen is taking too long to appear',
+        detail:
+          `Still waiting after ${LOAD_TIMEOUT_MS / 1000} s. Last steps: ${lastCrumbs(4).join(' | ')}`.slice(
+            0,
+            400,
+          ),
+        path: router.currentRoute.value.fullPath,
+      };
+    }, LOAD_TIMEOUT_MS);
+  });
+  nuxtApp.hook('page:finish', () => {
+    if (pageTimer) clearTimeout(pageTimer);
+    pageTimer = null;
+  });
   nuxtApp.hook('app:chunkError', ({ error }) => {
     clear();
     failure.value = {

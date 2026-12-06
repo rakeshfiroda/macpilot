@@ -7,10 +7,12 @@ import {
   unavailableAutomation,
 } from '~/composables/useAutomation';
 
+crumb('device: setup');
 const route = useRoute();
 const deviceId = String(route.params.id);
 const store = useControllerStore();
 const c = useDeviceControl(deviceId);
+crumb('device: control ready');
 provide(DEVICE_KEY, c);
 
 const base = `/devices/${deviceId}`;
@@ -20,6 +22,7 @@ const deviceName = computed(
 
 const music = createMusic(c, deviceId);
 provide(MUSIC_KEY, music);
+crumb('device: music ready');
 // Scenes are new; if they fail to set up, the rest of the Mac screen still opens.
 let automation;
 try {
@@ -29,6 +32,8 @@ try {
   automation = unavailableAutomation(c, describeError(e));
 }
 provide(AUTOMATION_KEY, automation);
+crumb('device: scenes ready');
+onMounted(() => crumb('device: shown'));
 onBeforeUnmount(() => music.dispose());
 
 // Page transition direction: tabs cross-fade; sub-pages push in from the right and pop back.

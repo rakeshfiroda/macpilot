@@ -312,6 +312,13 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
 
+  // The on-phone step log records the Mac screen's steps, without ids, and /diag shows it.
+  await page.goto('/diag');
+  const diag = await page.locator('#log').textContent();
+  expect(diag).toContain('device: shown');
+  expect(diag).toContain('/devices/:id');
+  expect(diag).not.toContain(deviceId);
+
   // No screen scrolls sideways on a phone.
   for (const tab of [
     '',
