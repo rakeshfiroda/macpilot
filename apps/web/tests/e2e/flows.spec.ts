@@ -334,9 +334,16 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await expect(page).toHaveURL(/\/diag\?stopped=/);
   await expect(page.getByTestId('stopped-notice')).toBeVisible();
   await expect(page.getByTestId('step-log')).toContainText('/devices/:id stopped the page');
+  // Try again builds the screen one card at a time and notes each, then starts live.
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page).toHaveURL(new RegExp(`/devices/${deviceId}$`));
-  await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/devices/${deviceId}\\?steps=1$`));
+  await expect(page.getByRole('heading', { name: 'Clipboard' })).toBeVisible();
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('mp:diag') ?? ''))
+    .toContain('steps: live start');
+  const steps = await page.evaluate(() => localStorage.getItem('mp:diag') ?? '');
+  for (const t of ['steps: on', 'steps: header ok', 'steps: adding Scenes', 'steps: Scenes ok'])
+    expect(steps).toContain(t);
 
   // No screen scrolls sideways on a phone.
   for (const tab of [

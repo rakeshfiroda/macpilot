@@ -121,3 +121,35 @@ export function takeStoppedScreen(
     return null;
   }
 }
+
+/**
+ * Step-by-step mode for the Mac screen: after it froze the page, the next visit adds its cards one
+ * at a time and logs each, so the step log names the part that freezes (see pages/devices/[id]).
+ */
+export const DIAG_STEPS_KEY = 'mp:diag:steps';
+
+export function setStepMode(on: boolean, storage: Storage | undefined = globalThis.localStorage) {
+  try {
+    if (on) storage?.setItem(DIAG_STEPS_KEY, '1');
+    else storage?.removeItem(DIAG_STEPS_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function stepModeOn(storage: Storage | undefined = globalThis.localStorage): boolean {
+  try {
+    return storage?.getItem(DIAG_STEPS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Waits for the next `n` animation frames, then `ms` more. */
+export function settle(n = 2, ms = 150): Promise<void> {
+  return new Promise((resolve) => {
+    const frame = (left: number) =>
+      left <= 0 ? setTimeout(resolve, ms) : requestAnimationFrame(() => frame(left - 1));
+    frame(n);
+  });
+}

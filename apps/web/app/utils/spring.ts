@@ -1,3 +1,5 @@
+import { crumb } from './diag';
+
 /**
  * A small interruptible spring (Apple's model: damping ratio + response in seconds, mass 1).
  * `to()` always continues from the current animated value and velocity, so a new target mid-flight
@@ -29,6 +31,7 @@ export interface Spring {
 }
 
 const STEP = 1 / 240;
+let loggedFirstFrame = false;
 
 export function prefersReducedMotion(): boolean {
   return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,6 +59,10 @@ export function createSpring(initial: number, o: SpringOptions): Spring {
     o.onRest?.();
   }
   function tick() {
+    if (!loggedFirstFrame && typeof window !== 'undefined') {
+      loggedFirstFrame = true; // once per page: places a freeze before or after animations start
+      crumb('first spring frame');
+    }
     const t = now();
     let dt = Math.min(0.064, Math.max(0, (t - last) / 1000)); // cap long frames (tab hidden)
     last = t;

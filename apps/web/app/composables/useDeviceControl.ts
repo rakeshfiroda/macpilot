@@ -38,7 +38,7 @@ export function failureMessage(o: CommandOutcome): string {
 }
 
 /** Connects the device screens to one Mac. Realtime code is loaded only on these routes. */
-export function useDeviceControl(deviceId: string) {
+export function useDeviceControl(deviceId: string, opts: { startGate?: Promise<void> } = {}) {
   const store = useControllerStore();
   const userId = useAuth().session.value?.userId ?? null;
   const key = (kind: 'state' | 'history') => (userId ? localKey(userId, deviceId, kind) : null);
@@ -80,6 +80,11 @@ export function useDeviceControl(deviceId: string) {
   onMounted(async () => {
     document.addEventListener('visibilitychange', onVisible);
     try {
+      // Step-by-step mode: start the live part only after every card was shown (see diag.ts).
+      if (opts.startGate) {
+        await opts.startGate;
+        crumb('steps: live start');
+      }
       if (
         !store.loaded ||
         !store.devices.some((d) => d.id === deviceId) ||
@@ -444,6 +449,8 @@ export function useDeviceControl(deviceId: string) {
 
 export type DeviceControl = ReturnType<typeof useDeviceControl>;
 export const DEVICE_KEY: InjectionKey<DeviceControl> = Symbol('device');
+/** Step-by-step mode of the Mac screen (see utils/diag.ts): `done` starts the live part. */
+export const STEPS_KEY: InjectionKey<{ on: boolean; done: () => void }> = Symbol('steps');
 
 /** The device session provided by pages/devices/[id].vue. */
 export function useDevice(): DeviceControl {

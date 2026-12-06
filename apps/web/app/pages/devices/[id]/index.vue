@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Control tab: the user's dashboard of widgets, in their order, hiding what this Mac can't do. */
 import type { WidgetId } from '~/utils/prefs';
+import { STEPS_KEY } from '~/composables/useDeviceControl';
 
 crumb('control tab: setup');
 const c = useDevice();
@@ -50,6 +51,25 @@ const deviceName = computed(
   () => c.state.value.device?.name ?? store.devices.find((d) => d.id === deviceId)?.name ?? 'Mac',
 );
 const wide = new Set<WidgetId>(['favorites', 'scenes', 'actions']);
+
+// Step-by-step mode (see utils/diag.ts): add one card at a time and note each, then start live.
+const steps = inject(STEPS_KEY, null);
+const revealed = ref(steps?.on ? 0 : Number.POSITIVE_INFINITY);
+const visible = computed(() => shown.value.slice(0, revealed.value));
+onMounted(async () => {
+  if (!steps?.on) return;
+  await settle();
+  crumb('steps: header ok');
+  for (let i = 0; i < shown.value.length; i++) {
+    const title = WIDGET_INFO[shown.value[i]!.id].title;
+    crumb(`steps: adding ${title}`);
+    revealed.value = i + 1;
+    await settle();
+    crumb(`steps: ${title} ok`);
+  }
+  revealed.value = Number.POSITIVE_INFINITY;
+  steps.done();
+});
 </script>
 
 <template>
@@ -67,7 +87,7 @@ const wide = new Set<WidgetId>(['favorites', 'scenes', 'actions']);
       name="mp-move"
       class="grid grid-cols-1 gap-3.5 md:grid-cols-2 md:items-start"
     >
-      <div v-for="w in shown" :key="w.id" :class="wide.has(w.id) ? 'md:col-span-2' : ''">
+      <div v-for="w in visible" :key="w.id" :class="wide.has(w.id) ? 'md:col-span-2' : ''">
         <MpBoundary :label="WIDGET_INFO[w.id].title">
           <WidgetFavorites v-if="w.id === 'favorites'" />
           <WidgetScenes v-else-if="w.id === 'scenes'" />

@@ -31,12 +31,18 @@ const stopped = computed(() => {
             The Mac screen stopped responding
           </h2>
           <p class="mt-1 text-[15px] leading-snug text-text-2">
-            So MacPilot opened the step log instead. Tap <strong>Copy log</strong> and send it.
+            So MacPilot opened the step log instead. Tap <strong>Try again</strong>: the screen then
+            adds its cards one at a time and notes each. If it stops again, copy the log and send
+            it.
           </p>
         </div>
       </div>
       <div class="flex gap-2">
-        <UiButton class="flex-1" variant="secondary" @click="navigateTo(stopped)">
+        <UiButton
+          class="flex-1"
+          variant="secondary"
+          @click="navigateTo({ path: stopped, query: { steps: '1' } })"
+        >
           Try again
         </UiButton>
         <UiButton class="flex-1" variant="secondary" @click="navigateTo('/')">My Macs</UiButton>

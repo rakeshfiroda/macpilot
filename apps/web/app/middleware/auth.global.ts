@@ -9,6 +9,7 @@ export default defineNuxtRouteMiddleware((to) => {
     const stopped = takeStoppedScreen();
     if (stopped) {
       crumb(`last time ${maskPath(stopped)} stopped the page`);
+      setStepMode(true);
       if (to.path.startsWith('/devices/'))
         return navigateTo({ path: '/diag', query: { stopped: stopped } }, { replace: true });
     }

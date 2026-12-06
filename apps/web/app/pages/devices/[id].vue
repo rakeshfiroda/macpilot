@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DEVICE_KEY } from '~/composables/useDeviceControl';
+import { DEVICE_KEY, STEPS_KEY } from '~/composables/useDeviceControl';
 import { MUSIC_KEY, createMusic } from '~/composables/useMusic';
 import {
   AUTOMATION_KEY,
@@ -11,7 +11,13 @@ crumb('device: setup');
 const route = useRoute();
 const deviceId = String(route.params.id);
 const store = useControllerStore();
-const c = useDeviceControl(deviceId);
+// Step-by-step mode (after this screen froze the page): cards first, one at a time, then live.
+const stepsOn = route.query.steps === '1' || stepModeOn();
+let openLive = () => {};
+const startGate = stepsOn ? new Promise<void>((r) => (openLive = r)) : undefined;
+if (stepsOn) crumb('steps: on');
+provide(STEPS_KEY, { on: stepsOn, done: () => openLive() });
+const c = useDeviceControl(deviceId, { startGate });
 crumb('device: control ready');
 provide(DEVICE_KEY, c);
 
@@ -39,7 +45,11 @@ onMounted(() => {
   armScreenGuard(location.pathname);
   // A reload or closing the tab is not a freeze (a frozen page can't run pagehide).
   const disarm = () => disarmScreenGuard();
-  const guardTimer = setTimeout(disarm, 8000);
+  // Stayed up: no freeze, so the next visit opens normally again.
+  const guardTimer = setTimeout(() => {
+    disarm();
+    setStepMode(false);
+  }, 8000);
   window.addEventListener('pagehide', disarm);
   onBeforeUnmount(() => {
     clearTimeout(guardTimer);
@@ -48,6 +58,8 @@ onMounted(() => {
   });
   // Mark time passing after the screen appears, to place a freeze precisely in the step log.
   requestAnimationFrame(() => crumb('device: first frame'));
+  // Only the Control tab adds cards one by one; elsewhere start live at once.
+  if (stepsOn && !onControl.value) openLive();
   for (const ms of [100, 300, 600, 1200, 2500]) setTimeout(() => crumb(`device: +${ms} ms`), ms);
 });
 onBeforeUnmount(() => music.dispose());
