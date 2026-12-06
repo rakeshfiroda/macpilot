@@ -5,7 +5,14 @@
  * and runs it even when this phone is off.
  */
 import { sceneRisk } from '@macpilot/protocol';
-import { daysText, newId, phoneTimeZone, triggerText, type Schedule } from '~/utils/automation';
+import {
+  daysText,
+  newId,
+  onceIn,
+  phoneTimeZone,
+  triggerText,
+  type Schedule,
+} from '~/utils/automation';
 
 const c = useDevice();
 const a = useAutomation();
@@ -166,6 +173,22 @@ async function del() {
 const summary = computed(() => (problems.value.length ? null : triggerText(t.value, a.appName)));
 const field =
   'block h-12 w-full rounded-xl bg-surface-2 px-3 text-[16px] outline-none focus-visible:outline-2 focus-visible:outline-accent';
+// Quick "once, N minutes from now" (sets the date and time; the Mac runs it on the minute).
+const SOON = [2, 5, 15, 60] as const;
+const soonPicked = ref<{ minutes: number; at: string; date: string } | null>(null);
+function runIn(minutes: number) {
+  const { date, at } = onceIn(minutes);
+  draft.value.trigger = { kind: 'time', at, date, timeZone: phoneTimeZone() };
+  soonPicked.value = { minutes, at, date };
+}
+// The highlight goes once the time or date is edited by hand.
+watch(
+  () => [t.value.at, t.value.date],
+  () => {
+    const p = soonPicked.value;
+    if (p && (t.value.at !== p.at || t.value.date !== p.date)) soonPicked.value = null;
+  },
+);
 const chip = (on: boolean) => (on ? 'bg-accent text-on-accent' : 'bg-surface-2 text-text-2');
 </script>
 
@@ -219,6 +242,22 @@ const chip = (on: boolean) => (on ? 'bg-accent text-on-accent' : 'bg-surface-2 t
         />
 
         <template v-if="t.kind === 'time'">
+          <div class="flex flex-col gap-2">
+            <span id="soon-label" class="text-[13px] text-text-2">Run once, starting from now</span>
+            <div class="grid grid-cols-4 gap-1.5" role="group" aria-labelledby="soon-label">
+              <button
+                v-for="m in SOON"
+                :key="m"
+                type="button"
+                class="mp-press h-11 rounded-xl text-[15px] font-semibold tabular-nums transition-colors duration-200"
+                :class="chip(soonPicked?.minutes === m)"
+                :aria-pressed="soonPicked?.minutes === m"
+                @click="runIn(m)"
+              >
+                {{ m === 60 ? 'In 1 h' : `In ${m} min` }}
+              </button>
+            </div>
+          </div>
           <div class="flex items-center justify-between gap-3">
             <label for="sch-time" class="text-[16px]">Time</label>
             <input

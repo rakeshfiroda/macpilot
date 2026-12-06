@@ -168,6 +168,8 @@ function setHide(v: boolean) {
             :aria-label="`Reorder ${WIDGET_INFO[w.id].title}. Use the arrow keys to move it.`"
             :aria-description="`Position ${i + 1} of ${movable.length}`"
             @pointerdown="onGripDown($event, w.id, i)"
+            @touchstart.prevent
+            @touchmove.prevent
             @pointermove="onGripMove"
             @pointerup="onGripUp"
             @pointercancel="onGripUp"

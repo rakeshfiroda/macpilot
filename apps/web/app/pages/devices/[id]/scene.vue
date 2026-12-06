@@ -267,6 +267,8 @@ const field =
                 class="flex h-14 w-10 shrink-0 cursor-grab touch-none items-center justify-center text-text-3 active:cursor-grabbing"
                 :aria-label="`Move step ${i + 1}, ${stepText(s, a.appName)}. Use arrow keys.`"
                 @pointerdown="drag.down($event, i)"
+                @touchstart.prevent
+                @touchmove.prevent
                 @pointermove="drag.move"
                 @pointerup="drag.up"
                 @pointercancel="drag.up"

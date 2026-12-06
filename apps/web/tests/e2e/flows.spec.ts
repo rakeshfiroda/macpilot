@@ -411,6 +411,22 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
     });
   }
 
+  // Schedules: "In 5 min" fills a one-off date and time (rounded up to the minute).
+  await page.goto(`/devices/${deviceId}/schedule`);
+  await page.getByRole('button', { name: 'In 5 min' }).click();
+  await expect(page.getByRole('button', { name: 'In 5 min' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.locator('#sch-date')).not.toHaveValue('');
+  const at = await page.locator('#sch-time').inputValue();
+  const mins = (h: number, m: number) => h * 60 + m;
+  const nowD = new Date();
+  const [hh, mm] = at.split(':').map(Number) as [number, number];
+  const diff = (mins(hh, mm) - mins(nowD.getHours(), nowD.getMinutes()) + 1440) % 1440;
+  expect(diff).toBeGreaterThanOrEqual(5);
+  expect(diff).toBeLessThanOrEqual(6);
+
   // Notifications: Safari on an iPhone (not from the Home Screen) is told to add it first, and
   // the switch is off limits until then.
   await page.goto(`/devices/${deviceId}/settings`);

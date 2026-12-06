@@ -471,3 +471,17 @@ export function cleanSchedule(s: Schedule): Schedule {
 }
 
 export type SaveScenePayload = CommandPayloads['automation.saveScene'];
+
+/**
+ * "Once, in N minutes": the phone's local date and time (HH:MM) at least `minutes` from `now`,
+ * rounded up to the next whole minute (a schedule fires on the minute).
+ */
+export function onceIn(minutes: number, now: Date = new Date()): { date: string; at: string } {
+  const d = new Date(now.getTime() + minutes * 60_000);
+  if (d.getSeconds() || d.getMilliseconds()) d.setMinutes(d.getMinutes() + 1, 0, 0);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return {
+    date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`,
+    at: `${p(d.getHours())}:${p(d.getMinutes())}`,
+  };
+}

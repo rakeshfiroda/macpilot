@@ -155,3 +155,18 @@ describe('screen load errors', () => {
     expect(stackFrame('nope')).toBe('');
   });
 });
+
+describe('onceIn', async () => {
+  const { onceIn } = await import('../../app/utils/automation');
+  it('rounds up to the next whole minute, across midnight', () => {
+    expect(onceIn(5, new Date(2026, 11, 6, 21, 3, 20))).toEqual({
+      date: '2026-12-06',
+      at: '21:09',
+    });
+    expect(onceIn(2, new Date(2026, 11, 6, 21, 3, 0))).toEqual({ date: '2026-12-06', at: '21:05' });
+    expect(onceIn(60, new Date(2026, 11, 31, 23, 30, 1))).toEqual({
+      date: '2027-01-01',
+      at: '00:31',
+    });
+  });
+});
