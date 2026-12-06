@@ -125,8 +125,8 @@ Kinds chosen by the user: automations (schedule ran or failed, schedule needs ap
 |---|---|
 | `push_subscriptions` table: own rows only (RLS), no notification content stored; gone subscriptions and 10 failures in a row removed | ✅ RLS tests (`scripts/test-db.sh`) |
 | Server words every notification from typed Mac events (device-signed `POST /devices/<id>/notify`); push-service allowlist; 30/h per Mac and 6/h per tag; test send 5 per 10 min | ✅ unit + API tests |
-| Mac event shapes shared via `contracts/fixtures/push-events.json` (Swift produces, server accepts) | ✅ TS · ⏳ Swift in CI |
-| Mac: run results, approval reminders (once per 12 h per schedule), low battery (fires once, re-arms on power or +5%; threshold in Settings › Power), refusals for bad signature / replay / untrusted phone (one report per 10 min with a count; expired commands left out) | ⏳ Swift tests in CI, ⏳ device |
+| Mac event shapes shared via `contracts/fixtures/push-events.json` (Swift produces, server accepts) | ✅ TS and Swift (CI) |
+| Mac: run results, approval reminders (once per 12 h per schedule), low battery (fires once, re-arms on power or +5%; threshold in Settings › Power), refusals for bad signature / replay / untrusted phone (one report per 10 min with a count; expired commands left out) | ✅ Swift tests (CI) · ⏳ device |
 | Phone: service worker shows pushes and opens same-origin paths only; Settings › Notifications: on/off from a tap, kinds, test, Home Screen guidance on iPhone Safari; removed on sign-out | ✅ e2e (subscription faked: headless Chromium has no push service) · ⏳ device |
 | Needs from the user: VAPID keys in Vercel, the migration applied | ⏳ |
 
