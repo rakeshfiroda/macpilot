@@ -65,8 +65,8 @@ export function messageFor(
   const base = `/devices/${mac.id}`;
   switch (event.type) {
     case 'automation.run':
-      // A run the user started from the phone is already on screen; only its failure notifies.
-      if (event.trigger === 'phone' && event.outcome === 'succeeded') return null;
+      // A run stopped from the phone was stopped by the person holding it: nothing to tell.
+      // Every other result notifies, so closing the app while a scene runs still reports back.
       if (event.outcome === 'cancelled' && event.trigger === 'phone') return null;
       return {
         category: 'automations',
@@ -78,7 +78,9 @@ export function messageFor(
               : `“${event.scene}” was stopped`,
         body:
           event.outcome === 'succeeded'
-            ? `The schedule ran on ${mac.name}.`
+            ? event.trigger === 'schedule'
+              ? `The schedule ran on ${mac.name}.`
+              : `All steps finished on ${mac.name}.`
             : event.outcome === 'failed'
               ? `A step failed on ${mac.name}. Open Activity to see which.`
               : `It was cancelled on ${mac.name} before the last step.`,

@@ -5,7 +5,7 @@ export const PUSH_KINDS = [
   {
     id: 'automations',
     label: 'Automations',
-    detail: 'A schedule ran or failed, or needs approval on the Mac.',
+    detail: 'A scene or schedule finished or failed, or a schedule needs approval.',
     icon: 'sparkles',
     iconBg: '#bf5af2',
   },

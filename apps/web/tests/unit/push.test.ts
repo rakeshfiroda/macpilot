@@ -64,13 +64,16 @@ describe('push: Mac events', () => {
     );
   });
 
-  it('stays quiet for runs the user just started from the phone and that worked', () => {
+  it('reports runs started from the phone too, except ones the phone stopped', () => {
     expect(
       messageFor(
         { type: 'automation.run', scene: 'Evening', trigger: 'phone', outcome: 'succeeded' },
         mac,
       ),
-    ).toBeNull();
+    ).toMatchObject({
+      title: '“Evening” ran',
+      body: 'All steps finished on Rakesh’s MacBook Air.',
+    });
     expect(
       messageFor(
         { type: 'automation.run', scene: 'Evening', trigger: 'phone', outcome: 'cancelled' },

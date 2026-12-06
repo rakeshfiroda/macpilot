@@ -120,7 +120,7 @@ phone, and controls that waited for the Mac before reacting.
 | Limits: works while the repo is public (release downloads need no login); not notarized; the first update from an ad hoc build asks for permissions once more | documented |
 
 ## Phase 5 part 2: push notifications (2026-12-06)
-Kinds chosen by the user: automations (schedule ran or failed, schedule needs approval), low battery (below 40% by default), security (pairing approved/rejected, refused commands). Mac offline and developer actions: not built.
+Kinds chosen by the user: automations (scene or schedule finished or failed — runs started from the phone notify too since 2026-12-06, except ones the phone cancelled; schedule needs approval), low battery (below 40% by default), security (pairing approved/rejected, refused commands). Mac offline and developer actions: not built.
 | Item | Status |
 |---|---|
 | `push_subscriptions` table: own rows only (RLS), no notification content stored; gone subscriptions and 10 failures in a row removed | ✅ RLS tests (`scripts/test-db.sh`) |
