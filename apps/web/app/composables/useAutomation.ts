@@ -3,7 +3,7 @@ import type { AutomationListResult } from '@macpilot/protocol';
 import type { DeviceControl } from './useDeviceControl';
 import { failureMessage } from './useDeviceControl';
 import { localKey, readLocal, writeLocal } from '~/utils/localData';
-import { cleanSchedule, type Scene, type Schedule } from '~/utils/automation';
+import { cleanScene, cleanSchedule, type Scene, type Schedule } from '~/utils/automation';
 
 /**
  * Scenes, schedules and recent runs as stored on the Mac. Loaded with automation.list whenever
@@ -55,7 +55,7 @@ export function createAutomation(c: DeviceControl, deviceId: string) {
   const saveScene = async (scene: Scene) =>
     after(
       await c.act('automation.save', 'automation.saveScene', {
-        scene: scene as never,
+        scene: cleanScene(scene) as never,
         baseRevision: revision(),
       }),
     );

@@ -170,3 +170,32 @@ describe('onceIn', async () => {
     });
   });
 });
+
+describe('cleanScene', async () => {
+  const { cleanScene } = await import('../../app/utils/automation');
+  const { validators } = await import('@macpilot/protocol');
+  it('drops fields the Mac adds, so an edited scene passes the Mac’s payload check', () => {
+    // As automation.list returns it: with updatedAt (the cause of "rejected by the Mac").
+    const fromMac = {
+      id: '11111111-2222-4333-8444-555555555555',
+      name: ' Focus ',
+      icon: 'moon',
+      updatedAt: 1796317200000,
+      steps: [
+        { type: 'audio.output.setVolume', payload: { volume: 30 } },
+        { type: 'automation.wait', payload: { seconds: 5 }, continueOnError: true },
+        { type: 'apps.launch', payload: { bundleId: 'com.apple.Safari' } },
+      ],
+    } as never;
+    const check = validators.payload_automation_saveScene;
+    expect(check({ scene: fromMac, baseRevision: 3 })).toBe(false);
+    const clean = cleanScene(fromMac);
+    expect(check({ scene: clean, baseRevision: 3 })).toBe(true);
+    expect(clean.name).toBe('Focus');
+    expect(clean.steps[1]).toEqual({
+      type: 'automation.wait',
+      payload: { seconds: 5 },
+      continueOnError: true,
+    });
+  });
+});

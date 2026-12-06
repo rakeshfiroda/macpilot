@@ -435,6 +435,23 @@ export const SCENE_TEMPLATES: ReadonlyArray<{
 ];
 
 /** Payload for automation.saveSchedule with optional fields removed (the schema is strict). */
+/**
+ * Only the fields `automation.saveScene` accepts. A scene read back from the Mac carries extra
+ * fields (such as `updatedAt`), and the Mac's strict payload check refuses unknown fields.
+ */
+export function cleanScene(scene: Scene): Scene {
+  return {
+    id: scene.id,
+    name: scene.name.trim(),
+    icon: scene.icon,
+    steps: scene.steps.map((st) => {
+      const out: SceneStep = { type: st.type, payload: { ...(st.payload ?? {}) } };
+      if (typeof st.continueOnError === 'boolean') out.continueOnError = st.continueOnError;
+      return out;
+    }),
+  };
+}
+
 export function cleanSchedule(s: Schedule): Schedule {
   const t: Trigger = { kind: s.trigger.kind };
   const src = s.trigger;

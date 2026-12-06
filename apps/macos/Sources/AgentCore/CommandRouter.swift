@@ -325,6 +325,8 @@ public actor CommandRouter {
         case .commandNotYetValid: return "The phone's clock is ahead of the Mac's clock."
         case .replayedCommand: return "This command was already received."
         case .unknownCommand: return "This Mac does not support that command. Update the agent."
+        case .invalidPayload: return "The Mac refused the request because some of its details were not in the expected form."
+        case .payloadTooLarge: return "The request was too large for the Mac to accept."
         case .protocolVersionUnsupported: return "The phone and Mac use incompatible protocol versions."
         default: return "The command was rejected by the Mac."
         }
