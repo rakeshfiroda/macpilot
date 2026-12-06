@@ -100,6 +100,44 @@ self.addEventListener('message', (event) => {
   if (type === 'MP_ALIVE' && event.source) acks.add(event.source.id);
 });
 
+// Web Push (Phase 5 part 2). The server words every notification; the worker only shows it and
+// opens the screen it names (same-origin paths only). iOS requires a visible notification for
+// every push, so even a malformed one shows a plain "MacPilot".
+const sameOriginPath = (u) => (typeof u === 'string' && u.startsWith('/') && !u.startsWith('//') ? u : '/');
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch (e) { d = {}; }
+  const title = typeof d.title === 'string' && d.title ? d.title.slice(0, 120) : 'MacPilot';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: typeof d.body === 'string' ? d.body.slice(0, 300) : '',
+    tag: typeof d.tag === 'string' ? d.tag.slice(0, 120) : undefined,
+    icon: '/icon-512.png',
+    badge: '/icon-512.png',
+    data: { url: sameOriginPath(d.url) },
+  }));
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(sameOriginPath(event.notification.data && event.notification.data.url), self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (new URL(w.url).origin !== self.location.origin) continue;
+      await w.focus();
+      if ('navigate' in w) await w.navigate(target);
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
+});
+// The browser replaced the subscription: tell open pages, which re-register it (they hold the
+// phone's signing key; the worker does not).
+self.addEventListener('pushsubscriptionchange', (event) => {
+  event.waitUntil((async () => {
+    for (const w of await self.clients.matchAll({ type: 'window' })) w.postMessage({ type: 'MP_PUSH_CHANGED' });
+  })());
+});
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;

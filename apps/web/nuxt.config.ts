@@ -27,12 +27,16 @@ export default defineNuxtConfig({
     databaseUrl: '',
     ablyApiKey: '',
     supabaseJwtIssuer: '',
+    // Web Push: signs notifications (NUXT_VAPID_PRIVATE_KEY). Never sent to the browser.
+    vapidPrivateKey: '',
     // The live build, for /api/v1/version (the app has its own copy compiled in).
     build: BUILD,
     public: {
       supabaseUrl: '',
       supabaseAnonKey: '',
       appUrl: 'http://localhost:3000',
+      // Web Push public key (NUXT_PUBLIC_VAPID_PUBLIC_KEY): phones subscribe with it.
+      vapidPublicKey: '',
     },
   },
   app: {

@@ -26,6 +26,12 @@ export function useAuth() {
       return s?.accessToken ?? null;
     },
     async signOut() {
+      // Stop notifications to this phone first, while the session can still authorize it.
+      const s = await c.current().catch(() => null);
+      await Promise.race([
+        removePushOnSignOut(s?.accessToken ?? null),
+        new Promise((r) => setTimeout(r, 4000)),
+      ]);
       await c.signOut();
       session.value = null;
       clearUserData();

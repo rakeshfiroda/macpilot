@@ -122,3 +122,22 @@ export const schemas = {
   publicKey: z.string().regex(/^[A-Za-z0-9_-]{87}$/),
   name: z.string().trim().min(1).max(80),
 };
+
+/**
+ * A phone acting for its user: needs the Supabase session AND a signature by one of the
+ * controller's keys, so a stolen session token alone is not enough.
+ */
+export async function requireSignedController(
+  event: H3Event,
+  deps: Deps,
+  raw: string,
+  body: { controllerId: string; keyId: string },
+): Promise<string> {
+  const userId = await requireUser(event, deps);
+  const ctrl = await deps.store.getControllerAuth(body.controllerId);
+  const key = ctrl?.keys.find((k) => k.id === body.keyId);
+  if (!ctrl || ctrl.userId !== userId || ctrl.revoked || !key)
+    throw new AppError('FORBIDDEN', 'This phone is not paired with your account.');
+  await verifySignedRequest(event, raw, [key.publicKey], deps.clock.now());
+  return userId;
+}

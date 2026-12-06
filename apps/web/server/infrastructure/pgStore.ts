@@ -8,7 +8,10 @@ import type {
   DeviceSummary,
   EnrollmentForPoll,
   NewEnrollment,
+  NewPushSubscription,
   PendingPairing,
+  PushResult,
+  PushTarget,
   SecurityEvent,
   Store,
 } from '../application/ports';
@@ -285,6 +288,59 @@ export class PgStore implements Store {
       keys: keys.map((k) => ({ id: k.id, publicKey: k.public_key })),
       pairedDeviceIds: devices.map((d) => d.device_id),
     };
+  }
+
+  async getDeviceOwner(deviceId: string) {
+    const [d] = await this.sql<{ user_id: string; name: string }[]>`
+      select user_id, name from public.devices where id = ${deviceId} and revoked_at is null`;
+    return d ? { userId: d.user_id, name: d.name } : null;
+  }
+
+  async upsertPushSubscription(s: NewPushSubscription, now: Date) {
+    await this.sql`
+      insert into public.push_subscriptions (user_id, controller_id, endpoint, p256dh, auth, categories, updated_at)
+      values (${s.userId}, ${s.controllerId}, ${s.endpoint}, ${s.p256dh}, ${s.auth}, ${s.categories}, ${now})
+      on conflict (endpoint) do update
+        set user_id = excluded.user_id, controller_id = excluded.controller_id,
+            p256dh = excluded.p256dh, auth = excluded.auth, categories = excluded.categories,
+            updated_at = excluded.updated_at, failure_count = 0`;
+  }
+
+  async deletePushSubscription(userId: string, endpoint: string) {
+    const rows = await this.sql`
+      delete from public.push_subscriptions where user_id = ${userId} and endpoint = ${endpoint}`;
+    return rows.count > 0;
+  }
+
+  async listPushTargets(
+    userId: string,
+    category: string,
+    controllerId?: string,
+  ): Promise<PushTarget[]> {
+    const rows =
+      category === 'test'
+        ? await this.sql<PushTarget[]>`
+            select id, endpoint, p256dh, auth from public.push_subscriptions
+             where user_id = ${userId} and controller_id = ${controllerId ?? null}`
+        : await this.sql<PushTarget[]>`
+            select id, endpoint, p256dh, auth from public.push_subscriptions
+             where user_id = ${userId} and ${category} = any(categories)
+             limit 20`;
+    return rows.map((r) => ({ id: r.id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth }));
+  }
+
+  async recordPushResult(id: string, result: PushResult, now: Date) {
+    if (result === 'sent') {
+      await this
+        .sql`update public.push_subscriptions set last_success_at = ${now}, failure_count = 0 where id = ${id}`;
+    } else if (result === 'gone') {
+      await this.sql`delete from public.push_subscriptions where id = ${id}`;
+    } else {
+      await this.sql`
+        with u as (update public.push_subscriptions set failure_count = failure_count + 1
+                    where id = ${id} returning id, failure_count)
+        delete from public.push_subscriptions p using u where p.id = u.id and u.failure_count >= 10`;
+    }
   }
 
   async consumeRateLimit(key: string, limit: number, windowMs: number, now: Date) {

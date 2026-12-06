@@ -4,7 +4,7 @@
  */
 const PREFIX = 'mp:u:';
 
-export type LocalKind = 'state' | 'prefs' | 'history' | 'searches' | 'automation';
+export type LocalKind = 'state' | 'prefs' | 'history' | 'searches' | 'automation' | 'push';
 
 export function localKey(userId: string, deviceId: string, kind: LocalKind): string {
   return `${PREFIX}${userId}:${deviceId}:${kind}`;

@@ -99,7 +99,7 @@ const tabs = [
 function isActive(to: string) {
   // Sub-pages highlight their parent tab.
   const sub: Record<string, string[]> = {
-    '/settings': ['/activity', '/connection'],
+    '/settings': ['/activity', '/connection', '/notifications'],
     '/monitor': ['/cpu', '/power'],
   };
   if (sub[to]?.some((p) => route.path.startsWith(base + p))) return true;

@@ -1,5 +1,6 @@
 // Ports implemented by infrastructure adapters. Use cases depend only on these.
 import type { ActivityItem } from './activity';
+import type { PushCategory } from '../domain/notifications';
 
 export type Architecture = 'arm64' | 'x86_64';
 
@@ -101,6 +102,22 @@ export interface SecurityEvent {
   metadata?: Record<string, string | number | boolean>;
 }
 
+export interface PushTarget {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+export interface NewPushSubscription {
+  userId: string;
+  controllerId: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  categories: PushCategory[];
+}
+
 export interface Store {
   createEnrollment(e: NewEnrollment): Promise<{ id: string }>;
   /** Atomically turn a pending, unexpired enrollment into a device owned by userId. */
@@ -142,6 +159,20 @@ export interface Store {
   ): Promise<'approved' | 'rejected' | 'invalid'>;
 
   getControllerAuth(controllerId: string): Promise<ControllerAuth | null>;
+  /** Owner and display name of a Mac that is not revoked. */
+  getDeviceOwner(deviceId: string): Promise<{ userId: string; name: string } | null>;
+
+  /** Insert or update by endpoint. An endpoint moving to another account is re-owned. */
+  upsertPushSubscription(s: NewPushSubscription, now: Date): Promise<void>;
+  deletePushSubscription(userId: string, endpoint: string): Promise<boolean>;
+  /** Subscriptions of a user that want `category` ('test': only those of `controllerId`). */
+  listPushTargets(
+    userId: string,
+    category: PushCategory | 'test',
+    controllerId?: string,
+  ): Promise<PushTarget[]>;
+  /** Success resets the failure count; 'gone' deletes; failures delete after 10 in a row. */
+  recordPushResult(id: string, result: PushResult, now: Date): Promise<void>;
 
   /** Fixed-window counter. Returns false when the limit for `key` is exceeded. */
   consumeRateLimit(key: string, limit: number, windowMs: number, now: Date): Promise<boolean>;
@@ -154,6 +185,16 @@ export interface Store {
 
 export interface RealtimeTokenIssuer {
   issue(clientId: string, capability: Record<string, string[]>, ttlMs: number): Promise<unknown>;
+}
+
+export type PushResult = 'sent' | 'gone' | 'failed';
+
+export interface PushSender {
+  send(
+    target: PushTarget,
+    payload: string,
+    opts: { ttlSeconds: number; urgency: 'normal' | 'high'; topic: string },
+  ): Promise<PushResult>;
 }
 
 export interface Clock {

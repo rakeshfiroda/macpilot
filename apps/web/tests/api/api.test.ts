@@ -326,6 +326,99 @@ describe('HTTP API (built server)', () => {
         })
       ).json.error.code,
     ).toBe('FORBIDDEN');
+
+    // Push notifications: subscribing needs the session AND the phone's signature; only known
+    // push services are accepted; the Mac can report only its own, typed events.
+    const sub = {
+      endpoint: `https://web.push.apple.com/test-${crypto.randomUUID()}`,
+      keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) },
+    };
+    const subscribe = (body: Record<string, unknown>, signed = true) =>
+      call('POST', '/api/v1/push/subscriptions', {
+        token,
+        body: { ...tokenBody, ...body },
+        signer: signed ? { key: phone.privateKey } : undefined,
+      });
+    expect((await subscribe({ subscription: sub, categories: ['security'] }, false)).status).toBe(
+      401,
+    );
+    expect(
+      (
+        await subscribe({
+          subscription: { ...sub, endpoint: 'https://evil.example/x' },
+          categories: [],
+        })
+      ).json.error.code,
+    ).toBe('INVALID_REQUEST');
+    expect(
+      (
+        await subscribe({
+          subscription: { ...sub, endpoint: 'https://127.0.0.1/x' },
+          categories: [],
+        })
+      ).status,
+    ).toBe(400);
+    const ok = await subscribe({
+      subscription: sub,
+      categories: ['security', 'battery', 'battery'],
+    });
+    expect(ok.json).toEqual({ ok: true, categories: ['security', 'battery'] });
+    const [stored] = await sql<{ user_id: string; categories: string[] }[]>`
+      select user_id, categories from public.push_subscriptions where endpoint = ${sub.endpoint}`;
+    expect(stored).toEqual({ user_id: userId, categories: ['security', 'battery'] });
+    // Another account cannot remove it.
+    const eve = await jwtFor(await newUser(sql));
+    expect(
+      (
+        await call('DELETE', '/api/v1/push/subscriptions', {
+          token: eve,
+          body: { endpoint: sub.endpoint },
+        })
+      ).json,
+    ).toEqual({ removed: false });
+    expect(
+      (
+        await call('DELETE', '/api/v1/push/subscriptions', {
+          token,
+          body: { endpoint: sub.endpoint },
+        })
+      ).json,
+    ).toEqual({ removed: true });
+
+    const notifyPath = `/api/v1/devices/${deviceId}/notify`;
+    const battery = { type: 'battery.low', percent: 38 };
+    // Unsigned, phone-signed and free-text events are refused.
+    expect((await call('POST', notifyPath, { body: battery })).status).toBe(401);
+    expect(
+      (
+        await call('POST', notifyPath, {
+          body: battery,
+          signer: { key: phone.privateKey, deviceId },
+        })
+      ).json.error.code,
+    ).toBe('BAD_SIGNATURE');
+    expect(
+      (
+        await call('POST', notifyPath, {
+          body: { type: 'message', text: 'Click this link' },
+          signer: { key: mac.privateKey, deviceId },
+        })
+      ).status,
+    ).toBe(400);
+    // A valid event with no subscribed phones delivers to nobody.
+    expect(
+      (await call('POST', notifyPath, { body: battery, signer: { key: mac.privateKey, deviceId } }))
+        .json,
+    ).toEqual({ delivered: 0 });
+    // A Mac cannot report for another Mac.
+    expect(
+      (
+        await call('POST', `/api/v1/devices/${crypto.randomUUID()}/notify`, {
+          body: battery,
+          signer: { key: mac.privateKey, deviceId },
+        })
+      ).json.error.code,
+    ).toBe('FORBIDDEN');
   });
 
   it('validates input and caps body size', async () => {

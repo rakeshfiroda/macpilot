@@ -385,6 +385,7 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
     '/power',
     '/settings',
     '/connection',
+    '/notifications',
     '/activity',
     '/automations',
     '/scene',
@@ -401,6 +402,63 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
       fullPage: true,
     });
   }
+
+  // Notifications: Safari on an iPhone (not from the Home Screen) is told to add it first, and
+  // the switch is off limits until then.
+  await page.goto(`/devices/${deviceId}/settings`);
+  await page.getByRole('link', { name: /Notifications/ }).click();
+  await expect(page.getByRole('heading', { name: 'Notifications' })).toBeVisible();
+  await expect(page.getByText('Open MacPilot from your Home Screen')).toBeVisible();
+  await expect(page.getByRole('switch', { name: /Notifications/ })).toBeDisabled();
+
+  // From the Home Screen it turns on: permission, a subscription (faked here: headless Chromium
+  // can't reach a real push service), then a request signed with this phone's key.
+  await page.context().grantPermissions(['notifications']);
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true });
+    let sub: any = null;
+    const make = () => ({
+      endpoint: 'https://web.push.apple.com/QH-e2e-test',
+      toJSON: () => ({
+        endpoint: 'https://web.push.apple.com/QH-e2e-test',
+        keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) },
+      }),
+      unsubscribe: async () => ((sub = null), true),
+    });
+    PushManager.prototype.getSubscription = async () => sub;
+    PushManager.prototype.subscribe = async () => (sub = make());
+  });
+  const registered: any[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/v1/push/subscriptions'))
+      registered.push({
+        method: r.method(),
+        body: r.postDataJSON(),
+        signed: Boolean(r.headers()['x-macpilot-signature']),
+      });
+  });
+  await page.reload();
+  const pushSwitch = page.getByRole('switch', { name: /Notifications/ });
+  await pushSwitch.click();
+  await expect(pushSwitch).toHaveAttribute('aria-checked', 'true');
+  expect(registered[0]).toMatchObject({
+    method: 'POST',
+    signed: true,
+    body: { categories: ['automations', 'battery', 'security'] },
+  });
+  await page.getByRole('switch', { name: /Low battery/ }).click();
+  await expect(page.getByRole('switch', { name: /Low battery/ })).toHaveAttribute(
+    'aria-checked',
+    'false',
+  );
+  expect(registered.at(-1).body.categories).toEqual(['automations', 'security']);
+  await page.screenshot({ path: 'test-results/notifications-on.png', fullPage: true });
+  await pushSwitch.click();
+  await expect(pushSwitch).toHaveAttribute('aria-checked', 'false');
+  expect(registered.at(-1)).toMatchObject({
+    method: 'DELETE',
+    body: { endpoint: 'https://web.push.apple.com/QH-e2e-test' },
+  });
 
   // Losing the network shows an app-wide notice.
   await page.context().setOffline(true);
@@ -458,6 +516,10 @@ test('service worker: served fresh, registers, and never caches the API', async 
   expect(src).toContain("cache: 'no-store'");
   expect(src).toContain('res.status === 404');
   expect(src).toContain('MP_PING');
+  // Web Push: shows the server's notification and opens only same-origin paths.
+  expect(src).toContain("addEventListener('push'");
+  expect(src).toContain("addEventListener('notificationclick'");
+  expect(src).toContain('sameOriginPath');
 
   await page.goto('/login');
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);

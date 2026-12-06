@@ -8,6 +8,8 @@ const base = `/devices/${deviceId}`;
 const auth = useAuth();
 const store = useControllerStore();
 const pwa = usePwa();
+const push = usePush(deviceId);
+onMounted(() => push.detect());
 const { appearance, set: setAppearance } = useAppearance();
 const { prefs, update } = usePrefs(deviceId);
 
@@ -138,6 +140,13 @@ async function signOut() {
         icon-bg="#34c759"
       />
       <MpRow label="This phone" :value="identity?.name" icon="phone" icon-bg="#0a84ff" />
+      <MpRow
+        label="Notifications"
+        :value="push.enabled.value ? 'On' : 'Off'"
+        :to="`${base}/notifications`"
+        icon="bell"
+        icon-bg="#ff3b30"
+      />
     </MpGroup>
 
     <MpGroup

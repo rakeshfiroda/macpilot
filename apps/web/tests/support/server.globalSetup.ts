@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 import { exportJWK, generateKeyPair } from 'jose';
+import { generateVAPIDKeys } from 'web-push';
 import startPostgres from './postgres.globalSetup';
 
 export default async function setup() {
@@ -30,6 +31,8 @@ export default async function setup() {
   const entry = resolve(here, '../../.output/server/index.mjs');
   if (!existsSync(entry)) throw new Error('Build the app first: pnpm build');
   const port = process.env.TEST_SERVER_PORT ?? String(40000 + Math.floor(Math.random() * 10000));
+  // Throwaway VAPID keys so the push routes are enabled (nothing is sent in these tests).
+  const vapid = generateVAPIDKeys();
   const server = spawn(process.execPath, [entry], {
     env: {
       ...process.env,
@@ -40,6 +43,8 @@ export default async function setup() {
       NUXT_ABLY_API_KEY: 'testapp.testkey:dGVzdC1zZWNyZXQtbm90LXJlYWw',
       NUXT_PUBLIC_SUPABASE_URL: `http://127.0.0.1:${jwksPort}`,
       NUXT_PUBLIC_APP_URL: 'https://app.example.test',
+      NUXT_PUBLIC_VAPID_PUBLIC_KEY: vapid.publicKey,
+      NUXT_VAPID_PRIVATE_KEY: vapid.privateKey,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

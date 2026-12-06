@@ -21,7 +21,7 @@ export class ApiError extends Error {
 }
 
 export interface ApiOptions {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'DELETE';
   body?: unknown;
   accessToken?: string | null;
   /** Sign the request with the controller key (required for realtime tokens). */

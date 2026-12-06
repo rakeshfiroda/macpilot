@@ -1,9 +1,10 @@
 import type { H3Event } from 'h3';
-import type { Clock, RealtimeTokenIssuer, Store } from '../application/ports';
+import type { Clock, PushSender, RealtimeTokenIssuer, Store } from '../application/ports';
 import { AppError } from '../domain/errors';
 import { AblyTokenIssuer } from '../infrastructure/ablyTokens';
 import { PgStore } from '../infrastructure/pgStore';
 import { SupabaseAuthVerifier } from '../infrastructure/supabaseAuth';
+import { WebPushSender } from '../infrastructure/webPush';
 
 export interface Deps {
   store: Store;
@@ -11,6 +12,8 @@ export interface Deps {
   tokens: RealtimeTokenIssuer;
   auth: SupabaseAuthVerifier;
   appUrl: string;
+  /** null until both VAPID keys are configured; push routes then say so. */
+  push: PushSender | null;
 }
 
 let cached: Deps | null = null;
@@ -34,6 +37,16 @@ export function useDeps(event: H3Event): Deps {
     tokens: new AblyTokenIssuer(cfg.ablyApiKey),
     auth: new SupabaseAuthVerifier(cfg.supabaseJwtIssuer || cfg.public.supabaseUrl),
     appUrl: cfg.public.appUrl.replace(/\/+$/, ''),
+    push: pushSender(cfg.public.vapidPublicKey, cfg.vapidPrivateKey, cfg.public.appUrl),
   };
   return cached;
+}
+
+function pushSender(publicKey: string, privateKey: string, appUrl: string): PushSender | null {
+  if (!publicKey || !privateKey) return null;
+  // The VAPID subject tells push services who runs this server: the app's https URL.
+  const subject = appUrl.startsWith('https://')
+    ? appUrl.replace(/\/+$/, '')
+    : 'mailto:admin@localhost';
+  return new WebPushSender({ subject, publicKey, privateKey });
 }
