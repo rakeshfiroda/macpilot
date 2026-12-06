@@ -128,7 +128,9 @@ Kinds chosen by the user: automations (schedule ran or failed, schedule needs ap
 | Mac event shapes shared via `contracts/fixtures/push-events.json` (Swift produces, server accepts) | ✅ TS and Swift (CI) |
 | Mac: run results, approval reminders (once per 12 h per schedule), low battery (fires once, re-arms on power or +5%; threshold in Settings › Power), refusals for bad signature / replay / untrusted phone (one report per 10 min with a count; expired commands left out) | ✅ Swift tests (CI) · ⏳ device |
 | Phone: service worker shows pushes and opens same-origin paths only; Settings › Notifications: on/off from a tap, kinds, test, Home Screen guidance on iPhone Safari; removed on sign-out | ✅ e2e (subscription faked: headless Chromium has no push service) · ⏳ device |
-| Needs from the user: VAPID keys in Vercel, the migration applied | ⏳ |
+| Needs from the user: VAPID keys in Vercel, the migration applied | ✅ done by the user (2026-12-06) |
+| Device test (2026-12-06): Home Screen app signed in with the project's 8-digit email code (fixed the same day: the code screen accepts 6–10 digits), paired, **test notification received on the iPhone** | ✅ |
+| Not yet seen on device: tapping a notification opens the right screen; Mac-sent automation, low-battery and refused-command notifications (need Mac build ≥ 98) | ⏳ |
 
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
