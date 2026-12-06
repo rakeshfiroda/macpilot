@@ -114,7 +114,7 @@ phone, and controls that waited for the Mac before reacting.
 
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
-- The app bundle is ad hoc signed: after each rebuild macOS asks again for Keychain access (login password, then Always Allow). Seen on the user's Mac. A stable signing identity (Developer ID) removes this.
+- CI builds are ad hoc signed, so installing one by hand makes macOS ask again for Keychain and Accessibility access. Fix (2026-12-06): `apps/macos/scripts/update-mac-app.sh` downloads the latest successful CI build and re-signs it with a self-signed "MacPilot Local" code-signing certificate kept in the user's login keychain. The designated requirement then becomes `identifier "dev.macpilot.agent" and certificate leaf = …`, which stays the same across updates. It quits the app, moves the old copy to the Trash and opens the new one. ✅ Trial signing of the CI build verified on the user's Mac. ⏳ The first real update (the permissions are granted once more for the certificate-signed app, then should persist). `build-mac-app.sh` signs with `MACPILOT_SIGN_IDENTITY` when set.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
   non-extractable controller key, so a stolen session token alone cannot control a Mac.

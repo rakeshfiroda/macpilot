@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Builds MacPilot.app (menu bar agent) from the Swift package and signs it ad hoc.
-# Ad-hoc signing is for running on your own Mac only. Distribution needs a Developer ID
-# certificate and notarization, which this script does not do.
+# Builds MacPilot.app (menu bar agent) from the Swift package and signs it ad hoc, or with
+# MACPILOT_SIGN_IDENTITY. Both are for running on your own Mac only. Distribution needs a
+# Developer ID certificate and notarization, which this script does not do.
 #
 #   apps/macos/scripts/build-mac-app.sh            -> apps/macos/build/MacPilot.app
 set -euo pipefail
@@ -47,7 +47,6 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-codesign --force --sign - --options runtime --timestamp=none --identifier dev.macpilot.host "$OUT/Contents/MacOS/MacPilotHost"
-codesign --force --sign - --options runtime --timestamp=none "$OUT"
-codesign --verify --strict "$OUT"
+# Ad hoc unless MACPILOT_SIGN_IDENTITY names a certificate (e.g. "MacPilot Local"); see sign-mac-app.sh.
+scripts/sign-mac-app.sh "$OUT" "${MACPILOT_SIGN_IDENTITY:--}"
 echo "Built $(pwd)/$OUT"
