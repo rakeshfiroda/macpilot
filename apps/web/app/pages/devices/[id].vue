@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { DEVICE_KEY } from '~/composables/useDeviceControl';
 import { MUSIC_KEY, createMusic } from '~/composables/useMusic';
-import { AUTOMATION_KEY, createAutomation } from '~/composables/useAutomation';
+import {
+  AUTOMATION_KEY,
+  createAutomation,
+  unavailableAutomation,
+} from '~/composables/useAutomation';
 
 const route = useRoute();
 const deviceId = String(route.params.id);
@@ -16,7 +20,15 @@ const deviceName = computed(
 
 const music = createMusic(c, deviceId);
 provide(MUSIC_KEY, music);
-provide(AUTOMATION_KEY, createAutomation(c, deviceId));
+// Scenes are new; if they fail to set up, the rest of the Mac screen still opens.
+let automation;
+try {
+  automation = createAutomation(c, deviceId);
+} catch (e) {
+  console.error('[MacPilot] scenes unavailable', e);
+  automation = unavailableAutomation(c, describeError(e));
+}
+provide(AUTOMATION_KEY, automation);
 onBeforeUnmount(() => music.dispose());
 
 // Page transition direction: tabs cross-fade; sub-pages push in from the right and pop back.

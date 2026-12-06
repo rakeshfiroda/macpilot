@@ -110,13 +110,15 @@ const error = computed(
       </span>
       <p class="min-w-0 flex-1 text-[15px] leading-snug text-text-2">
         {{
-          cap.reason === 'VERSION_INCOMPATIBLE'
-            ? 'Update MacPilot on the Mac to use scenes.'
-            : 'One tap runs several actions, like pausing music, muting and locking.'
+          cap.reason === 'UNAVAILABLE_ON_PHONE'
+            ? (a.loadError.value ?? cap.note)
+            : cap.reason === 'VERSION_INCOMPATIBLE'
+              ? 'Update MacPilot on the Mac to use scenes.'
+              : 'One tap runs several actions, like pausing music, muting and locking.'
         }}
       </p>
       <NuxtLink
-        v-if="cap.enabled || !c.ready.value"
+        v-if="cap.reason !== 'UNAVAILABLE_ON_PHONE' && (cap.enabled || !c.ready.value)"
         :to="`${base}/scene`"
         class="mp-press inline-flex h-9 shrink-0 items-center rounded-full bg-accent px-4 text-[15px] font-semibold text-on-accent"
       >

@@ -138,3 +138,18 @@ describe('phase 5 widgets and history', () => {
     }
   });
 });
+
+describe('screen load errors', () => {
+  it('only setup and render errors block a screen', async () => {
+    const { blocksScreen, stackFrame } = await import('../../app/utils/loadError');
+    expect(blocksScreen('https://vuejs.org/error-reference/#runtime-0')).toBe(true);
+    expect(blocksScreen('https://vuejs.org/error-reference/#runtime-1')).toBe(true);
+    expect(blocksScreen('setup function')).toBe(true);
+    expect(blocksScreen('https://vuejs.org/error-reference/#runtime-5')).toBe(false); // event handler
+    expect(blocksScreen('https://vuejs.org/error-reference/#runtime-10')).toBe(false);
+    const e = new Error('x');
+    e.stack = 'Error: x\n    at f (https://a.app/_nuxt/Ab12.js:3:40)\n    at g (other.js:1:1)';
+    expect(stackFrame(e)).toBe(' at /_nuxt/Ab12.js:3:40');
+    expect(stackFrame('nope')).toBe('');
+  });
+});

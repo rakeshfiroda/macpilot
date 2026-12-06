@@ -299,6 +299,19 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await page.goto(`/devices/${deviceId}/schedule`);
   await expect(page.getByRole('heading', { name: 'New Schedule' })).toBeVisible();
 
+  // Damaged scenes data saved on this phone never stops the Mac screen from opening.
+  await page.evaluate(
+    ([u, d]) =>
+      localStorage.setItem(
+        `mp:u:${u}:${d}:automation`,
+        JSON.stringify({ revision: 'x', scenes: 5 }),
+      ),
+    [userId, deviceId],
+  );
+  await page.goto(`/devices/${deviceId}`);
+  await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+
   // No screen scrolls sideways on a phone.
   for (const tab of [
     '',

@@ -13,9 +13,7 @@ import { cleanSchedule, type Scene, type Schedule } from '~/utils/automation';
 export function createAutomation(c: DeviceControl, deviceId: string) {
   const userId = useAuth().session.value?.userId ?? null;
   const key = userId ? localKey(userId, deviceId, 'automation') : null;
-  const data = shallowRef<AutomationListResult | null>(
-    key ? readLocal<AutomationListResult>(key) : null,
-  );
+  const data = shallowRef<AutomationListResult | null>(key ? cachedList(key) : null);
   const loading = ref(false);
   const loadError = ref<string | null>(null);
   const cap = computed(() => c.cap('automation.scenes'));
@@ -124,7 +122,60 @@ export function createAutomation(c: DeviceControl, deviceId: string) {
   };
 }
 
+/** The list saved on this phone, or null if missing or not in the expected shape. */
+function cachedList(key: string): AutomationListResult | null {
+  const v = readLocal<AutomationListResult>(key);
+  const ok =
+    !!v &&
+    typeof v === 'object' &&
+    Number.isInteger(v.revision) &&
+    Array.isArray(v.scenes) &&
+    Array.isArray(v.schedules) &&
+    Array.isArray(v.runs) &&
+    v.scenes.every((s) => s && typeof s.name === 'string' && Array.isArray(s.steps));
+  return ok ? v : null;
+}
+
 export type Automation = ReturnType<typeof createAutomation>;
+
+/**
+ * Used when scenes could not be set up on this phone, so the rest of the Mac screen still opens.
+ * Everything is empty and the capability is off with a note.
+ */
+export function unavailableAutomation(c: DeviceControl, reason: string): Automation {
+  const off = computed(() => ({
+    enabled: false,
+    note: "Scenes couldn't load on this phone",
+    reason: 'UNAVAILABLE_ON_PHONE',
+  }));
+  const failed = async () =>
+    ({
+      status: 'send_failed',
+      error: { code: 'UNAVAILABLE', message: `Scenes couldn't load on this phone: ${reason}` },
+    }) as Awaited<ReturnType<DeviceControl['act']>>;
+  const none = computed(() => null);
+  return {
+    cap: off,
+    loading: ref(false),
+    loadError: ref(`Scenes couldn't load on this phone: ${reason}`),
+    loaded: computed(() => false),
+    scenes: computed(() => []),
+    schedules: computed(() => []),
+    runs: computed(() => []),
+    running: none,
+    lastRun: none,
+    awaitingApproval: computed(() => 0),
+    load: async () => {},
+    saveScene: failed,
+    deleteScene: failed,
+    saveSchedule: failed,
+    deleteSchedule: failed,
+    run: failed,
+    cancel: failed,
+    appName: () => undefined,
+    sceneById: () => undefined,
+  } as unknown as Automation;
+}
 export const AUTOMATION_KEY: InjectionKey<Automation> = Symbol('automation');
 
 export function useAutomation(): Automation {

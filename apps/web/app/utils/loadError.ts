@@ -16,6 +16,22 @@ export function describeError(e: unknown): string {
   return (e instanceof Error ? `${e.name}: ${e.message}` : String(e)).slice(0, 300);
 }
 
+/**
+ * Whether a Vue error stops a screen from appearing: thrown in setup or while rendering (named in
+ * development, error-reference codes 0 and 1 in production builds).
+ */
+export function blocksScreen(info: string): boolean {
+  return /setup function|render function|#runtime-[01]$/.test(info);
+}
+
+/** " at file:line" of the first frame in MacPilot's own code (no data, just the location). */
+export function stackFrame(e: unknown): string {
+  const stack = e instanceof Error ? (e.stack ?? '') : '';
+  const line = stack.split('\n').find((l) => l.includes('/_nuxt/'));
+  const m = line?.match(/\/_nuxt\/[^\s)]+/);
+  return m ? ` at ${m[0]}` : '';
+}
+
 /** Drops this app's offline cache and reloads at `path`, so every file comes fresh. */
 export async function reloadFresh(path: string) {
   try {
