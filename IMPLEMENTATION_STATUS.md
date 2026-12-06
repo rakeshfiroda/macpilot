@@ -131,7 +131,9 @@ Kinds chosen by the user: automations (scene or schedule finished or failed — 
 | Needs from the user: VAPID keys in Vercel, the migration applied | ✅ done by the user (2026-12-06) |
 | Device test (2026-12-06): Home Screen app signed in with the project's 8-digit email code (fixed the same day: the code screen accepts 6–10 digits), paired, **test notification received on the iPhone** | ✅ |
 | Tapping the notification opened MacPilot (2026-12-06) | ✅ device |
-| Not yet seen on device: Mac-sent automation, low-battery and refused-command notifications (need Mac build ≥ 98) | ⏳ |
+| Mac-sent automation notification: a scene run from the phone (wait 5 s, volume 50%) with the app closed → "“Scene” ran" received on the iPhone (2026-12-06, Mac build 98) | ✅ device |
+| Fixed the same day from device testing: editing a saved scene was always refused (extra `updatedAt` field); drag handles on iPhone; schedule "In N min" shortcuts added | ✅ CI · ⏳ drag on device |
+| Not yet seen on device: low-battery, refused-command and approval-reminder notifications | ⏳ |
 
 ## Known limitations / decisions
 - Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
