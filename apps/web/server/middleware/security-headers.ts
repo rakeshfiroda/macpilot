@@ -43,6 +43,14 @@ function headers(): Record<string, string> {
   return cached;
 }
 
+/** Paths that set their own caching: hashed build files, the worker and the API. */
+const OWN_CACHING = /^\/(_nuxt\/|api\/|sw\.js$)/;
+
 export default defineEventHandler((event) => {
   setResponseHeaders(event, headers());
+  // The app page must never be reused from a browser cache: an old copy points at an earlier
+  // deploy's build files, which no longer exist, and the app then never starts.
+  if (!OWN_CACHING.test(event.path)) {
+    setResponseHeaders(event, { 'Cache-Control': 'no-cache, no-store, must-revalidate' });
+  }
 });

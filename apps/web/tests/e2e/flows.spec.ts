@@ -359,6 +359,10 @@ test('security headers on the app shell', async ({ request }) => {
   expect(csp).toContain(process.env.TEST_SUPABASE_URL!);
   expect(csp).not.toContain('unsafe-eval');
   expect(r.headers()['x-frame-options']).toBe('DENY');
+  // Never reused from a browser cache: an old copy points at build files that no longer exist.
+  expect(r.headers()['cache-control']).toContain('no-store');
+  const deep = await request.get('/devices/00000000-0000-4000-8000-000000000000');
+  expect(deep.headers()['cache-control']).toContain('no-store');
 });
 
 test('service worker: served fresh, registers, and never caches the API', async ({
@@ -371,6 +375,10 @@ test('service worker: served fresh, registers, and never caches the API', async 
   expect(r.headers()['cache-control']).toContain('no-cache');
   const src = await r.text();
   expect(src).toContain("url.pathname.startsWith('/api/')");
+  // Pages always come from the network, and a missing build file reloads the stale page.
+  expect(src).toContain("cache: 'no-store'");
+  expect(src).toContain('res.status === 404');
+  expect(src).toContain('MP_PING');
 
   await page.goto('/login');
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);

@@ -12,6 +12,8 @@ const installEvent = shallowRef<InstallPromptEvent | null>(null);
 const installDismissed = ref(false);
 let registration: ServiceWorkerRegistration | null = null;
 let reloading = false;
+/** Set when the person tapped Reload while a worker was waiting. */
+let applying = false;
 
 const DISMISS_KEY = 'mp:install-dismissed';
 
@@ -53,11 +55,23 @@ export function startPwa() {
       });
     })
     .catch(() => (workerState.value = 'failed'));
+  // A new worker asks open pages whether their app is running; one that does not answer is
+  // stuck on an old copy of the page and gets reloaded by the worker.
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type === 'MP_PING')
+      (e.source as ServiceWorker | null)?.postMessage({ type: 'MP_ALIVE' });
+  });
+  navigator.serviceWorker.startMessages();
+  let hadController = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (!reloading && updateReady.value) {
+    if (!reloading && applying) {
       reloading = true;
       window.location.reload();
+      return;
     }
+    // A new build took over this page (the worker activates at once): offer Reload.
+    if (hadController) updateReady.value = true;
+    hadController = true;
   });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void registration?.update().catch(() => {});
@@ -91,7 +105,11 @@ export function usePwa() {
     },
     applyUpdate() {
       const w = registration?.waiting;
-      if (!w) return window.location.reload();
+      if (!w) {
+        reloading = true;
+        return window.location.reload();
+      }
+      applying = true;
       w.postMessage({ type: 'SKIP_WAITING' });
     },
   };
