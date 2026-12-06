@@ -32,6 +32,8 @@ export default defineEventHandler((event) => {
     'Content-Type': 'text/html; charset=utf-8',
     // Also drop this site's HTTP cache where the browser supports it (keeps cookies and storage).
     'Clear-Site-Data': '"cache"',
+    // Drop a Vercel deployment pin (Skew Protection cookie) so the newest build is served.
+    'Set-Cookie': '__vdpl=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax',
   });
   return PAGE;
 });

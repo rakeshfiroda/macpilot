@@ -388,6 +388,7 @@ test('repair page removes the service worker and its caches, then opens the app'
   const r = await page.request.get('/reset');
   expect(r.headers()['cache-control']).toContain('no-store');
   expect(await r.text()).toContain('unregister()');
+  expect(r.headers()['set-cookie']).toMatch(/__vdpl=;.*Max-Age=0/);
   await page.goto('/reset');
   await expect(page.getByRole('heading', { name: 'Repairing MacPilot…' })).toBeVisible();
   await page.waitForURL(/\/login/);

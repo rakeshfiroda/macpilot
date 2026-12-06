@@ -62,5 +62,10 @@ export default defineNuxtConfig({
   },
   nitro: {
     preset: process.env.NITRO_PRESET ?? (process.env.VERCEL ? 'vercel' : 'node-server'),
+    // Never pin a browser to one deployment. With Vercel's Skew Protection on, Nitro would set an
+    // HttpOnly `__vdpl` cookie on every page load; the pinned (old) deployment keeps renewing it,
+    // so the phone never sees a newer build and the app can't clear it. Our service worker
+    // handles version changes instead.
+    vercel: { skewProtection: false },
   },
 });
