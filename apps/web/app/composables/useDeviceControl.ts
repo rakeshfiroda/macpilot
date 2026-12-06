@@ -141,6 +141,25 @@ export function useDeviceControl(deviceId: string) {
     live.value ? (snap.value?.synced.updatedAt ?? null) : (cached.value?.savedAt ?? null),
   );
   const commands = computed(() => snap.value?.commands ?? []);
+  // Step log (utils/diag.ts): the live phase, so a freeze after the screen appears can be traced.
+  watch(connection, (v) => crumb(`live: connection ${v}`));
+  watch(deviceOnline, (v) => crumb(`live: Mac online ${v}`));
+  watch(
+    () => revision.value > 0,
+    (on) => {
+      if (!on) return;
+      const st = snap.value?.synced.state ?? {};
+      crumb(`live: first state, parts ${Object.keys(st).sort().join(',')}`);
+    },
+  );
+  const seenStatus = new Map<string, string>();
+  watch(commands, (list) => {
+    for (const c of list) {
+      if (seenStatus.get(c.commandId) === c.status) continue;
+      seenStatus.set(c.commandId, c.status);
+      crumb(`cmd ${c.type} ${c.status}${c.error ? ` ${c.error.code}` : ''}`);
+    }
+  });
   watch(revision, (r) => r > 0 && scheduleSave());
   watch(commands, (list) => {
     const next = mergeHistory(history.value, list);

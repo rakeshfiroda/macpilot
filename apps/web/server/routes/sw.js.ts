@@ -64,10 +64,11 @@ async function reloadWindows(only) {
   const cache = await caches.open(CACHE);
   const last = await cache.match(HEAL_KEY);
   if (last && Date.now() - Number(await last.text()) < 60000) return;
+  const targets = (await self.clients.matchAll({ type: 'window' })).filter((c) => !only || only(c));
+  if (!targets.length) return;
   await cache.put(HEAL_KEY, new Response(String(Date.now())));
-  await swLog('reloading windows');
-  for (const c of await self.clients.matchAll({ type: 'window' })) {
-    if (only && !only(c)) continue;
+  await swLog('reloading windows: ' + targets.length);
+  for (const c of targets) {
     try { await c.navigate(c.url); } catch (e) { /* not controlled by this worker */ }
   }
 }
@@ -86,6 +87,9 @@ self.addEventListener('activate', (event) => {
     for (const c of wins) c.postMessage({ type: 'MP_PING', version: VERSION });
     await new Promise((r) => setTimeout(r, 4000));
     await swLog('open windows: ' + wins.length + ', answered: ' + acks.size);
+    // Every window answered: nothing is stuck. (Some browsers report a different id for the
+    // answering window, so count first.)
+    if (acks.size >= wins.length) return;
     await reloadWindows((c) => !acks.has(c.id));
   })());
 });
