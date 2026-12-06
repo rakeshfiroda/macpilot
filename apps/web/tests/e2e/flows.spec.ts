@@ -288,6 +288,20 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   await page.goto(`/devices/${deviceId}`);
   await expect(page.getByRole('heading', { name: 'Scenes' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Clipboard' })).toBeVisible();
+  // Scenes are pinned first on Control, as a row of one-tap buttons with "Create a scene".
+  const firstWidget = page.locator('main [aria-labelledby]').first();
+  await expect(firstWidget).toHaveAttribute('aria-labelledby', 'scenes-title');
+  await expect(page.getByRole('link', { name: /Create a scene/ })).toBeVisible();
+  // Clipboard: both "From your Mac" buttons are there and say why they can't be used now.
+  await expect(page.getByTestId('clip-get')).toContainText('Mac offline');
+  await expect(page.getByTestId('clip-history')).toContainText('History');
+  await page.getByRole('heading', { name: 'Clipboard' }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/09-clipboard-offline.png' });
+  // Customize shows Scenes pinned above the reorderable list.
+  await page.getByRole('button', { name: 'Customize' }).click();
+  await expect(page.getByTestId('customize-scenes')).toContainText('Always at the top');
+  await expect(page.getByRole('button', { name: /^Reorder Scenes/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Done' }).click();
   await page.goto(`/devices/${deviceId}/settings`);
   await page.getByRole('link', { name: /Scenes and schedules/ }).click();
   await expect(page.getByRole('heading', { name: 'Automations' })).toBeVisible();

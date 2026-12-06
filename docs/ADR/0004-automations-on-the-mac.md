@@ -31,3 +31,9 @@ or change, and the Mac would run it with nobody's signature on it.
   AES-256-GCM, context = the phone's public key), so Ably relays only ciphertext for that reply.
   This is one reply, not end-to-end encryption of the system. Clipboard text is never stored or
   audited with its content; reading is off by default and turned on in Mac Settings.
+- Clipboard history (`clipboard.history`, 2026-12-06): a second switch, off by default and only
+  with reading on, makes the Mac app remember its last 20 copied texts **in memory only** (never
+  on disk or in logs), by checking the pasteboard's change count once a second. Items password
+  managers mark private are skipped. Cleared when the Mac locks or sleeps, when MacPilot quits and
+  when the switch goes off. The phone gets the list only when History is tapped, sealed the same
+  way as `clipboard.read`, and forgets it when the sheet closes.

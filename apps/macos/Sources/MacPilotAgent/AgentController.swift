@@ -57,10 +57,14 @@ final class AgentController: ObservableObject {
     @Published private(set) var scheduleRows: [ScheduleRow] = []
     @Published private(set) var recentRuns: [RunRecord] = []
     @Published private(set) var clipboardPolicy = AgentController.loadClipboardPolicy()
+    /// How many texts the in-memory clipboard history holds (Settings shows it; never the text).
+    @Published private(set) var clipboardHistoryCount = 0
+    private var historyCountTimer: Timer?
 
     /// Scenes and schedules saved by paired phones; stored in Application Support.
     let automation = AutomationEngine(file: try? AgentController.supportFile("automations.json"))
     private let clipboard = MacClipboardSystem()
+    private let clipboardHistory = MacClipboardHistory()
     private let urlOpener = MacURLOpener()
 
     private let secrets: SecretStore = KeychainSecretStore()
@@ -82,7 +86,7 @@ final class AgentController: ObservableObject {
     private var responsiveActivity: NSObjectProtocol?
     private var system: SystemServices {
         SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: chrome,
-                       clipboard: clipboard, urls: urlOpener)
+                       clipboard: clipboard, urls: urlOpener, clipboardHistory: clipboardHistory)
     }
     private var monitorTimer: Timer?
     private var slowTimer: Timer?
@@ -102,6 +106,7 @@ final class AgentController: ObservableObject {
     }
 
     func start() {
+        startClipboardHistory()
         // Local audio readout does not depend on the Keychain, so set it up first.
         audio = audioSystem.outputStatus()
         // Observe audio for the whole app lifetime: the menu shows it even when not linked,
@@ -573,13 +578,35 @@ final class AgentController: ObservableObject {
     private static func loadClipboardPolicy() -> ClipboardPolicy {
         let d = UserDefaults.standard
         return ClipboardPolicy(phonesCanSend: d.object(forKey: "clipboard.send") as? Bool ?? true,
-                               phonesCanRead: d.bool(forKey: "clipboard.read"))
+                               phonesCanRead: d.bool(forKey: "clipboard.read"),
+                               keepsHistory: d.bool(forKey: "clipboard.history"))
+    }
+
+    func clearClipboardHistory() {
+        clipboardHistory.clear()
+        clipboardHistoryCount = 0
+    }
+
+    /// Starts recording if it was left on, and keeps the Settings count current.
+    private func startClipboardHistory() {
+        clipboardHistory.setEnabled(clipboardPolicy.historyOn)
+        historyCountTimer?.invalidate()
+        historyCountTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let n = self.clipboardHistory.count
+                if n != self.clipboardHistoryCount { self.clipboardHistoryCount = n }
+            }
+        }
     }
 
     func setClipboardPolicy(_ policy: ClipboardPolicy) {
         clipboardPolicy = policy
         UserDefaults.standard.set(policy.phonesCanSend, forKey: "clipboard.send")
         UserDefaults.standard.set(policy.phonesCanRead, forKey: "clipboard.read")
+        UserDefaults.standard.set(policy.keepsHistory, forKey: "clipboard.history")
+        clipboardHistory.setEnabled(policy.historyOn)
+        clipboardHistoryCount = clipboardHistory.count
         guard let router else { return }
         Task { publish(await router.setClipboardPolicy(policy)) }
     }

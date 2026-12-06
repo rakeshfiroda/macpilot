@@ -108,6 +108,8 @@ phone, and controls that waited for the Mac before reacting.
 | Mac Settings: Automations tab (approve, on/off, recent runs) and Clipboard tab; menu shows schedules waiting for approval | ✅ builds in CI. ⏳ device |
 | Clipboard: send text / open a link on the Mac; read the Mac's clipboard (off by default, refuses password-manager items, reply sealed to the phone) | ✅ unit tests (TS and Swift, shared fixture). ⏳ device |
 | Phone: Scenes and Clipboard widgets, Automations page, scene editor (templates, drag reorder, step settings), schedule editor | ✅ unit, e2e (renders offline, no overflow). ⏳ device |
+| Clipboard history (Mac memory only, off by default, sealed to the phone); phone card redesign: every button answers (setup steps when off), History sheet | ✅ unit (TS), e2e (offline). Swift tests written; ⏳ build and test on the user's Mac, ⏳ device |
+| Scenes pinned first on Control as a row of one-tap buttons (progress in the button) | ✅ unit, e2e. ⏳ device |
 | Not in part 1: notifications (web push), developer actions | ⏳ part 2 |
 
 ## Known limitations / decisions

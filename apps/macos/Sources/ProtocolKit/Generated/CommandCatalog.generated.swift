@@ -32,6 +32,7 @@ public enum CommandType: String, Sendable, CaseIterable, Codable {
     case browserListTabs = "browser.listTabs"
     case browserOpenTab = "browser.openTab"
     case browserReloadTab = "browser.reloadTab"
+    case clipboardHistory = "clipboard.history"
     case clipboardRead = "clipboard.read"
     case clipboardWrite = "clipboard.write"
     case displayAdjustBrightness = "display.adjustBrightness"
@@ -105,6 +106,7 @@ public enum CommandCatalog {
         .browserListTabs: CommandPolicy(type: .browserListTabs, capability: "browser.tabs", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .browserOpenTab: CommandPolicy(type: .browserOpenTab, capability: "browser.tabs", risk: .moderate, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 2300, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
         .browserReloadTab: CommandPolicy(type: .browserReloadTab, capability: "browser.tabs", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
+        .clipboardHistory: CommandPolicy(type: .clipboardHistory, capability: "clipboard.history", risk: .sensitive, confirmation: .none, timeoutMs: 4000, maxPayloadBytes: 160, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
         .clipboardRead: CommandPolicy(type: .clipboardRead, capability: "clipboard.read", risk: .sensitive, confirmation: .none, timeoutMs: 4000, maxPayloadBytes: 160, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
         .clipboardWrite: CommandPolicy(type: .clipboardWrite, capability: "clipboard.write", risk: .moderate, confirmation: .none, timeoutMs: 4000, maxPayloadBytes: 65000, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
         .displayAdjustBrightness: CommandPolicy(type: .displayAdjustBrightness, capability: "display.brightness", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 48, idempotent: false, retry: .safe, audit: .none, cancellable: false),
@@ -160,6 +162,7 @@ public enum CommandCatalog {
         .browserListTabs: .object(properties: [:], required: []),
         .browserOpenTab: .object(properties: ["url": .string(minLength: 8, maxLength: 2048, pattern: "^https?://[^\\s]+$", enumValues: nil)], required: ["url"]),
         .browserReloadTab: .object(properties: ["tabId": .integer(minimum: 0, maximum: 2147483647)], required: ["tabId"]),
+        .clipboardHistory: .object(properties: ["publicKey": .string(minLength: 87, maxLength: 87, pattern: "^[A-Za-z0-9_-]+$", enumValues: nil)], required: ["publicKey"]),
         .clipboardRead: .object(properties: ["publicKey": .string(minLength: 87, maxLength: 87, pattern: "^[A-Za-z0-9_-]+$", enumValues: nil)], required: ["publicKey"]),
         .clipboardWrite: .object(properties: ["text": .string(minLength: 1, maxLength: 16000, pattern: nil, enumValues: nil)], required: ["text"]),
         .displayAdjustBrightness: .object(properties: ["direction": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["up","down"])], required: ["direction"]),

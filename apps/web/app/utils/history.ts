@@ -71,6 +71,7 @@ export const COMMAND_LABELS: Record<string, string> = {
   'automation.cancel': 'Stop scene',
   'clipboard.write': 'Send to clipboard',
   'clipboard.read': 'Get clipboard',
+  'clipboard.history': 'Clipboard history',
   'system.openURL': 'Open link on Mac',
 };
 
@@ -180,6 +181,7 @@ export const COMMAND_ICONS: Record<string, string> = {
   'automation.cancel': 'stop',
   'clipboard.write': 'clipboard',
   'clipboard.read': 'clipboard',
+  'clipboard.history': 'clipboard',
   'system.openURL': 'globe',
 };
 

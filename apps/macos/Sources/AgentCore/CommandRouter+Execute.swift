@@ -184,6 +184,20 @@ extension CommandRouter {
                     ])])
                 }
 
+            case .clipboardHistory:
+                guard clipboardPolicy.historyOn else { throw ClipboardRefusal.off }
+                guard let key = p["publicKey"]?.stringValue else { return invalid(id, "Missing key.") }
+                let fitted = ClipboardHistoryBuffer.fit(system.clipboardHistory.recent())
+                if fitted.items.isEmpty { return RouterOutput(results: [result(id, .succeeded, result: ["count": 0])]) }
+                // [{"text","at","cut"}], newest first, sealed to the phone's one-off key like clipboard.read.
+                let list: [[String: Any]] = fitted.items.map { ["text": $0.text, "at": $0.at, "cut": $0.cut] }
+                let json = String(decoding: try JSONSerialization.data(withJSONObject: list), as: UTF8.self)
+                let sealed = try SealedReply.seal(json, to: key, context: key)
+                return RouterOutput(results: [result(id, .succeeded, result: [
+                    "count": .number(Double(fitted.items.count)), "publicKey": .string(sealed.publicKey),
+                    "box": .string(sealed.box), "truncated": .bool(fitted.truncated),
+                ])])
+
             case .systemOpenURL:
                 guard let raw = p["url"]?.stringValue, let url = URL(string: raw),
                       let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https" else {

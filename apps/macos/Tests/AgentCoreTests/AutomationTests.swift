@@ -322,6 +322,11 @@ final class FakeClipboard: ClipboardSystem, @unchecked Sendable {
     func writeText(_ text: String) throws { written.append(text) }
 }
 
+final class FakeHistory: ClipboardHistorySource, @unchecked Sendable {
+    var items: [ClipboardHistoryItem] = []
+    func recent() -> [ClipboardHistoryItem] { items }
+}
+
 final class FakeOpener: URLOpener, @unchecked Sendable {
     var opened: [URL] = []
     func open(_ url: URL) throws { opened.append(url) }
@@ -333,13 +338,13 @@ final class Phase5RouterTests: XCTestCase {
     let info = SystemInfo(name: "Test Mac", model: "Mac15,12", osVersion: "15.5", architecture: "arm64", agentVersion: "0.1.0")
 
     private func make(audio: FakeAudio = FakeAudio(), clipboard: FakeClipboard = FakeClipboard(), opener: FakeOpener = FakeOpener(),
-                      policy: ClipboardPolicy = ClipboardPolicy()) throws -> (CommandRouter, TestPhone) {
+                      policy: ClipboardPolicy = ClipboardPolicy(), history: FakeHistory = FakeHistory()) throws -> (CommandRouter, TestPhone) {
         let phone = TestPhone()
         let trust = try TrustStore(store: InMemorySecretStore())
         try trust.trust(phone.trusted)
         let sys = FakeSystem()
         let services = SystemServices(power: sys.power, keys: sys.keys, monitor: sys.monitor, apps: sys.apps, browser: sys.browser,
-                                      clipboard: clipboard, urls: opener)
+                                      clipboard: clipboard, urls: opener, clipboardHistory: history)
         let now = self.now
         let router = CommandRouter(deviceId: deviceId, trust: trust, replay: try ReplayStore(path: nil),
                                    state: DeviceStateStore(deviceId: deviceId, sessionEpoch: "e"), audio: audio, system: services,
@@ -401,6 +406,56 @@ final class Phase5RouterTests: XCTestCase {
         clipboard.content = .privateItem
         let priv = try await run(router, phone, "clipboard.read", ["publicKey": pub])
         XCTAssertEqual(priv.error?.code, "CLIPBOARD_PRIVATE")
+    }
+
+    func testClipboardHistoryNeedsBothSwitchesAndIsEncrypted() async throws {
+        let history = FakeHistory()
+        history.items = [ClipboardHistoryItem(text: "newest", at: 2), ClipboardHistoryItem(text: "older", at: 1)]
+        let phoneKey = P256.KeyAgreement.PrivateKey()
+        let pub = JSONValue.string(Base64URL.encode(phoneKey.publicKey.x963Representation))
+
+        // Reading on but history off: refused, and the capability says why.
+        var (router, phone) = try make(policy: ClipboardPolicy(phonesCanSend: true, phonesCanRead: true), history: history)
+        let snap = await router.start()
+        XCTAssertEqual(snap.json["state"]?["capabilities"]?["clipboard.history"]?["reason"], "OFF_IN_MAC_SETTINGS")
+        let off = try await run(router, phone, "clipboard.history", ["publicKey": pub])
+        XCTAssertEqual(off.error?.code, "DISABLED_ON_MAC")
+
+        (router, phone) = try make(policy: ClipboardPolicy(phonesCanSend: true, phonesCanRead: true, keepsHistory: true), history: history)
+        _ = await router.start()
+        let got = try await run(router, phone, "clipboard.history", ["publicKey": pub])
+        XCTAssertEqual(got.status, .succeeded)
+        XCTAssertEqual(got.result?["count"], 2)
+        let json = try SealedReply.open(try XCTUnwrap(got.result?["box"]?.stringValue),
+                                        from: try XCTUnwrap(got.result?["publicKey"]?.stringValue), with: phoneKey,
+                                        context: try XCTUnwrap(pub.stringValue))
+        let list = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [[String: Any]])
+        XCTAssertEqual(list.map { $0["text"] as? String }, ["newest", "older"])
+
+        history.items = []
+        let empty = try await run(router, phone, "clipboard.history", ["publicKey": pub])
+        XCTAssertEqual(empty.result?["count"], 0)
+        XCTAssertNil(empty.result?["box"])
+    }
+
+    func testClipboardHistoryBuffer() {
+        var b = ClipboardHistoryBuffer()
+        b.record("a", at: 1)
+        b.record("  ", at: 2) // blank: ignored
+        b.record("b", at: 3)
+        b.record("a", at: 4) // copied again: moves to the top
+        XCTAssertEqual(b.items.map(\.text), ["a", "b"])
+        for i in 0 ..< 30 { b.record("item \(i)", at: Int64(10 + i)) }
+        XCTAssertEqual(b.items.count, ClipboardHistoryBuffer.maxItems)
+        XCTAssertEqual(b.items.first?.text, "item 29")
+        b.clear()
+        XCTAssertTrue(b.items.isEmpty)
+
+        let long = ClipboardHistoryItem(text: String(repeating: "x", count: 5000), at: 1)
+        let fitted = ClipboardHistoryBuffer.fit([long, long, long], byteBudget: 9000, perItem: 4000)
+        XCTAssertEqual(fitted.items.count, 2)
+        XCTAssertTrue(fitted.items[0].cut)
+        XCTAssertTrue(fitted.truncated)
     }
 
     func testClipboardWriteAndOpenURL() async throws {

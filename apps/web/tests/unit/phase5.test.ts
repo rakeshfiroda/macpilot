@@ -120,7 +120,9 @@ describe('phase 5 widgets and history', () => {
       ],
     });
     const ids = old.widgets.map((w) => w.id);
-    expect(ids.indexOf('scenes')).toBe(ids.indexOf('favorites') + 1);
+    // Scenes are pinned first, whatever the saved order.
+    expect(ids[0]).toBe('scenes');
+    expect(ids[1]).toBe('favorites');
     expect(old.widgets.find((w) => w.id === 'nowPlaying')?.visible).toBe(false);
     expect(defaultPrefs().widgets.map((w) => w.id)).toEqual([...WIDGETS]);
   });

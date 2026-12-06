@@ -3,7 +3,8 @@ import Foundation
 
 /// The general pasteboard. Only plain text is read or written. Items that the copying app marked
 /// as concealed, transient or auto-generated (the nspasteboard.org convention used by password
-/// managers) are never read. Nothing watches the clipboard: it is read only when asked.
+/// managers) are never read. Read only when asked; the optional history (ClipboardHistory.swift)
+/// is the one place that watches it, and only while switched on in Settings.
 public final class MacClipboardSystem: ClipboardSystem, @unchecked Sendable {
     static let privateTypes: Set<String> = [
         "org.nspasteboard.ConcealedType", "org.nspasteboard.TransientType",

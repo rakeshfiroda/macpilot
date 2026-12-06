@@ -332,6 +332,18 @@ export const COMMAND_CATALOG: Readonly<Record<CommandType, CommandPolicy>> = Obj
     "audit": "none",
     "cancellable": false
   },
+  "clipboard.history": {
+    "type": "clipboard.history",
+    "capability": "clipboard.history",
+    "risk": "sensitive",
+    "confirmation": "none",
+    "timeoutMs": 4000,
+    "maxPayloadBytes": 160,
+    "idempotent": false,
+    "retry": "never",
+    "audit": "metadata",
+    "cancellable": false
+  },
   "clipboard.read": {
     "type": "clipboard.read",
     "capability": "clipboard.read",
@@ -661,6 +673,7 @@ export const PAYLOAD_VALIDATORS = {
   'browser.listTabs': v.payload_browser_listTabs,
   'browser.openTab': v.payload_browser_openTab,
   'browser.reloadTab': v.payload_browser_reloadTab,
+  'clipboard.history': v.payload_clipboard_history,
   'clipboard.read': v.payload_clipboard_read,
   'clipboard.write': v.payload_clipboard_write,
   'display.adjustBrightness': v.payload_display_adjustBrightness,
@@ -715,6 +728,7 @@ export const RESULT_VALIDATORS = {
   'browser.listTabs': v.result_browser_listTabs,
   'browser.openTab': v.result_browser_openTab,
   'browser.reloadTab': v.result_browser_reloadTab,
+  'clipboard.history': v.result_clipboard_history,
   'clipboard.read': v.result_clipboard_read,
   'clipboard.write': v.result_clipboard_write,
   'display.adjustBrightness': v.result_display_adjustBrightness,

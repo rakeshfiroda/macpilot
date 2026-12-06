@@ -68,8 +68,14 @@ describe('dashboard prefs', () => {
 
   it('moves widgets within bounds', () => {
     const w = defaultPrefs().widgets;
-    expect(moveWidget(w, 'scenes', -1).map((x) => x.id)[0]).toBe('scenes');
+    // Scenes are pinned first: they don't move, and nothing moves above them.
+    expect(moveWidget(w, 'scenes', 1)).toBe(w);
     expect(moveWidget(w, 'favorites', -1)).toBe(w);
+    expect(
+      moveWidget(w, 'nowPlaying', -1)
+        .map((x) => x.id)
+        .slice(0, 3),
+    ).toEqual(['scenes', 'nowPlaying', 'favorites']);
     expect(moveWidget(w, 'clipboard', 1)).toBe(w);
   });
 });

@@ -26,16 +26,19 @@ public struct SystemServices: Sendable {
     public let apps: AppsSystem
     public let browser: BrowserSystem
     public let clipboard: ClipboardSystem
+    public let clipboardHistory: ClipboardHistorySource
     public let urls: URLOpener
 
     public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem, browser: BrowserSystem,
-                clipboard: ClipboardSystem = NoClipboard(), urls: URLOpener = NoURLOpener()) {
+                clipboard: ClipboardSystem = NoClipboard(), urls: URLOpener = NoURLOpener(),
+                clipboardHistory: ClipboardHistorySource = NoClipboardHistory()) {
         self.power = power
         self.keys = keys
         self.monitor = monitor
         self.apps = apps
         self.browser = browser
         self.clipboard = clipboard
+        self.clipboardHistory = clipboardHistory
         self.urls = urls
     }
 }
@@ -44,11 +47,17 @@ public struct SystemServices: Sendable {
 public struct ClipboardPolicy: Equatable, Sendable {
     public var phonesCanSend: Bool
     public var phonesCanRead: Bool
+    /// Remember recent clipboard text in memory for phones (needs `phonesCanRead`). Off by default.
+    public var keepsHistory: Bool
 
-    public init(phonesCanSend: Bool = true, phonesCanRead: Bool = false) {
+    public init(phonesCanSend: Bool = true, phonesCanRead: Bool = false, keepsHistory: Bool = false) {
         self.phonesCanSend = phonesCanSend
         self.phonesCanRead = phonesCanRead
+        self.keepsHistory = keepsHistory
     }
+
+    /// Whether the history is recorded and can be sent.
+    public var historyOn: Bool { phonesCanRead && keepsHistory }
 }
 
 /// The most recent remote action, for the menu bar ("Recent remote action").

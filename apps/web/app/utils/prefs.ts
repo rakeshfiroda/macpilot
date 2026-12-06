@@ -3,8 +3,8 @@
  * user's favorites. Stored locally (utils/localData), so each phone keeps its own layout.
  */
 export const WIDGETS = [
-  'favorites',
   'scenes',
+  'favorites',
   'nowPlaying',
   'output',
   'actions',
@@ -61,6 +61,9 @@ export interface DashboardPrefs {
 export const MAX_FAVORITE_APPS = 8;
 const BUNDLE_ID = /^[A-Za-z0-9.-]{1,255}$/;
 
+/** Always first and not reorderable. */
+export const PINNED_WIDGET: WidgetId = 'scenes';
+
 export function defaultPrefs(): DashboardPrefs {
   return {
     widgets: WIDGETS.map((id) => ({ id, visible: true })),
@@ -99,6 +102,10 @@ export function normalizePrefs(raw: unknown): DashboardPrefs {
     widgets.splice(at, 0, { id, visible: true });
     seen.add(id);
   });
+
+  // Scenes are pinned first on Control (a row of one-tap buttons right under the Mac's name).
+  const si = widgets.findIndex((w) => w.id === PINNED_WIDGET);
+  if (si > 0) widgets.unshift(...widgets.splice(si, 1));
 
   const actions = Array.isArray(r.favoriteActions)
     ? [...new Set(r.favoriteActions)].filter((a): a is FavoriteActionId =>
@@ -141,6 +148,7 @@ export function moveWidget(
   const i = list.findIndex((w) => w.id === id);
   const j = i + by;
   if (i < 0 || j < 0 || j >= list.length) return list;
+  if (id === PINNED_WIDGET || list[j]!.id === PINNED_WIDGET) return list;
   const next = list.slice();
   [next[i], next[j]] = [next[j]!, next[i]!];
   return next;

@@ -60,6 +60,8 @@ export declare const payload_browser_openTab: ValidateFn;
 export declare const result_browser_openTab: ValidateFn;
 export declare const payload_browser_reloadTab: ValidateFn;
 export declare const result_browser_reloadTab: ValidateFn;
+export declare const payload_clipboard_history: ValidateFn;
+export declare const result_clipboard_history: ValidateFn;
 export declare const payload_clipboard_read: ValidateFn;
 export declare const result_clipboard_read: ValidateFn;
 export declare const payload_clipboard_write: ValidateFn;

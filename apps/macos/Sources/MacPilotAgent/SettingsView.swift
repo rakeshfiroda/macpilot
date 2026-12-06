@@ -219,6 +219,25 @@ private struct ClipboardSettings: View {
             } footer: {
                 Text("Off by default. When on, a paired phone can ask for the clipboard text, only when you tap Get on the phone. Items that password managers mark as private are never sent. The text is encrypted for that one request and is not stored or logged.")
             }
+            Section {
+                Toggle("Remember recent clipboard text for phones", isOn: Binding(get: { agent.clipboardPolicy.keepsHistory }, set: { on in
+                    var p = agent.clipboardPolicy
+                    p.keepsHistory = on
+                    agent.setClipboardPolicy(p)
+                }))
+                .disabled(!agent.clipboardPolicy.phonesCanRead)
+                if agent.clipboardPolicy.historyOn {
+                    LabeledContent("Remembered now") {
+                        HStack {
+                            Text("\(agent.clipboardHistoryCount) of 20")
+                                .monospacedDigit()
+                            Button("Clear") { agent.clearClipboardHistory() }
+                        }
+                    }
+                }
+            } footer: {
+                Text("Off by default; needs “Phones can read” above. MacPilot keeps your last 20 copied texts in memory only, so a phone can show them when you tap History. Never saved to disk or logged. Cleared when this Mac locks or sleeps, when MacPilot quits, and when you turn this off. Password-manager items are skipped.")
+            }
         }
         .formStyle(.grouped)
     }

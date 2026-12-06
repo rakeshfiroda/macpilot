@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Show, hide and reorder the Control tab's widgets. Changes apply immediately and are saved. */
-import { WIDGET_INFO, moveWidget, type WidgetId } from '~/utils/prefs';
+import { PINNED_WIDGET, WIDGET_INFO, moveWidget, type WidgetId } from '~/utils/prefs';
 
 const props = defineProps<{
   open: boolean;
@@ -9,6 +9,11 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ close: [] }>();
 const { prefs, update } = usePrefs(props.deviceId);
+/** The reorderable widgets (Scenes is pinned first and shown above the list). */
+const movable = computed(() => prefs.value.widgets.filter((w) => w.id !== PINNED_WIDGET));
+const scenesVisible = computed(
+  () => prefs.value.widgets.find((w) => w.id === PINNED_WIDGET)?.visible !== false,
+);
 
 function toggle(id: WidgetId) {
   update((p) => ({
@@ -120,6 +125,31 @@ function setHide(v: boolean) {
     description="Choose what the Control tab shows, and in what order."
     @close="emit('close')"
   >
+    <!-- Scenes are pinned first on Control: show/hide only. -->
+    <div
+      class="mb-3 flex min-h-14 items-center gap-3 rounded-[14px] bg-surface-2 pr-3 pl-3"
+      data-testid="customize-scenes"
+    >
+      <span
+        class="flex size-[30px] shrink-0 items-center justify-center rounded-lg bg-accent text-on-accent"
+        aria-hidden="true"
+      >
+        <MpIcon :name="WIDGET_INFO.scenes.icon" size="size-[18px]" />
+      </span>
+      <div class="min-w-0 flex-1">
+        <p class="truncate text-[16px]" :class="scenesVisible ? '' : 'text-text-3'">Scenes</p>
+        <p class="text-[13px] text-text-3">Always at the top</p>
+      </div>
+      <button
+        role="switch"
+        :aria-checked="scenesVisible"
+        aria-label="Show Scenes"
+        class="shrink-0"
+        @click="toggle('scenes')"
+      >
+        <MpToggle :on="scenesVisible" />
+      </button>
+    </div>
     <div ref="listWrap">
       <TransitionGroup
         tag="ul"
@@ -127,7 +157,7 @@ function setHide(v: boolean) {
         class="relative flex flex-col overflow-hidden rounded-[14px] bg-surface-2"
       >
         <li
-          v-for="(w, i) in prefs.widgets"
+          v-for="(w, i) in movable"
           :key="w.id"
           class="relative flex min-h-14 items-center gap-3 border-b border-border/60 bg-surface-2 pr-3 last:border-b-0"
           :class="dragging === w.id ? 'shadow-[0_8px_24px_rgb(0_0_0/0.35)]' : ''"
@@ -136,7 +166,7 @@ function setHide(v: boolean) {
             class="flex h-14 w-11 shrink-0 cursor-grab touch-none items-center justify-center text-text-3 active:cursor-grabbing"
             data-no-drag
             :aria-label="`Reorder ${WIDGET_INFO[w.id].title}. Use the arrow keys to move it.`"
-            :aria-description="`Position ${i + 1} of ${prefs.widgets.length}`"
+            :aria-description="`Position ${i + 1} of ${movable.length}`"
             @pointerdown="onGripDown($event, w.id, i)"
             @pointermove="onGripMove"
             @pointerup="onGripUp"

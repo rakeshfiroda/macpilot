@@ -732,6 +732,20 @@ export interface BrowserReloadTabResult {
 accepted: boolean
 }
 
+export interface ClipboardHistoryPayload {
+/**
+ * Phone's one-off P-256 ECDH public key, uncompressed, base64url.
+ */
+publicKey: string
+}
+
+export interface ClipboardHistoryResult {
+count: number
+publicKey?: string
+box?: string
+truncated?: boolean
+}
+
 export interface ClipboardReadPayload {
 /**
  * Phone's one-off P-256 ECDH public key, uncompressed, base64url.
@@ -992,6 +1006,7 @@ export interface CommandPayloads {
   'browser.listTabs': BrowserListTabsPayload;
   'browser.openTab': BrowserOpenTabPayload;
   'browser.reloadTab': BrowserReloadTabPayload;
+  'clipboard.history': ClipboardHistoryPayload;
   'clipboard.read': ClipboardReadPayload;
   'clipboard.write': ClipboardWritePayload;
   'display.adjustBrightness': DisplayAdjustBrightnessPayload;
@@ -1045,6 +1060,7 @@ export interface CommandResults {
   'browser.listTabs': BrowserListTabsResult;
   'browser.openTab': BrowserOpenTabResult;
   'browser.reloadTab': BrowserReloadTabResult;
+  'clipboard.history': ClipboardHistoryResult;
   'clipboard.read': ClipboardReadResult;
   'clipboard.write': ClipboardWriteResult;
   'display.adjustBrightness': DisplayAdjustBrightnessResult;

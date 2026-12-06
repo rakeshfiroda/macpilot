@@ -228,6 +228,7 @@ public enum StateMapping {
             "system.openURL": on,
             "clipboard.write": c.clipboard.phonesCanSend ? on : capability(supported: true, enabled: false, reason: "OFF_IN_MAC_SETTINGS"),
             "clipboard.read": c.clipboard.phonesCanRead ? on : capability(supported: true, enabled: false, reason: "OFF_IN_MAC_SETTINGS"),
+            "clipboard.history": c.clipboard.historyOn ? on : capability(supported: true, enabled: false, reason: "OFF_IN_MAC_SETTINGS"),
         ]
         var out = map.mapValues(gate)
         out["state.sync"] = on

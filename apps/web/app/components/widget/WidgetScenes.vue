@@ -61,6 +61,9 @@ watch(
   },
 );
 onBeforeUnmount(() => timer && clearTimeout(timer));
+const canCreate = computed(
+  () => cap.value.reason !== 'UNAVAILABLE_ON_PHONE' && (cap.value.enabled || !c.ready.value),
+);
 const error = computed(
   () =>
     a.scenes.value.map((s) => c.errors[`scene:${s.id}`]).find(Boolean) ??
@@ -85,46 +88,94 @@ const error = computed(
         {{ a.scenes.value.length ? 'Edit' : 'Schedules' }}
       </NuxtLink>
     </div>
-    <div v-if="a.scenes.value.length" class="grid grid-cols-2 gap-3">
-      <MpTile
-        v-for="scene in a.scenes.value"
-        :key="scene.id"
-        :title="scene.name"
-        :subtitle="subtitle(scene)"
-        :on="!!runningOf(scene.id)"
-        :pending="c.pending[`scene:${scene.id}`] || !!runningOf(scene.id)"
-        :disabled="!cap.enabled"
-        :note="cap.note"
-        :label="runningOf(scene.id) ? `Stop ${scene.name}` : `Run ${scene.name}`"
-        @press="press(scene)"
-      >
-        <template #icon><MpIcon :name="scene.icon" /></template>
-      </MpTile>
+    <!-- One-tap scene buttons in a row that scrolls sideways, bleeding to the screen edges. -->
+    <div
+      class="-mx-5 snap-x snap-mandatory overflow-x-auto overscroll-x-contain scroll-px-5 px-5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      <ul class="flex w-max gap-2.5" data-testid="scene-row">
+        <li v-for="scene in a.scenes.value" :key="scene.id" class="snap-start">
+          <button
+            type="button"
+            class="mp-press relative flex h-16 w-[152px] items-center gap-2.5 overflow-hidden rounded-2xl px-3 text-left transition-colors duration-200 disabled:opacity-40"
+            :class="runningOf(scene.id) ? 'bg-accent text-on-accent' : 'bg-surface'"
+            :disabled="!cap.enabled && !runningOf(scene.id)"
+            :aria-label="runningOf(scene.id) ? `Stop ${scene.name}` : `Run ${scene.name}`"
+            :aria-description="subtitle(scene)"
+            @click="press(scene)"
+          >
+            <span
+              class="flex size-9 shrink-0 items-center justify-center rounded-full transition-colors duration-200"
+              :class="runningOf(scene.id) ? 'bg-white/20' : 'bg-accent/15 text-accent'"
+              aria-hidden="true"
+            >
+              <span
+                v-if="c.pending[`scene:${scene.id}`]"
+                class="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+              />
+              <MpIcon v-else :name="scene.icon" size="size-[18px]" />
+            </span>
+            <span class="min-w-0">
+              <span class="block truncate text-[15px] leading-tight font-semibold">
+                {{ scene.name }}
+              </span>
+              <span
+                class="block truncate text-[12px]"
+                :class="runningOf(scene.id) ? 'text-on-accent/80' : 'text-text-3'"
+              >
+                {{
+                  runningOf(scene.id)
+                    ? `Step ${runningOf(scene.id)!.step} of ${runningOf(scene.id)!.of} · Stop`
+                    : c.pending[`scene:${scene.id}`]
+                      ? 'Starting…'
+                      : sceneSummary(scene)
+                }}
+              </span>
+            </span>
+            <!-- Progress of a running scene: grows step by step (transform only). -->
+            <span
+              v-if="runningOf(scene.id)"
+              class="absolute inset-x-0 bottom-0 h-[3px] origin-left bg-white/70 transition-transform duration-300 motion-reduce:transition-none"
+              :style="{
+                transform: `scaleX(${runningOf(scene.id)!.step / Math.max(1, runningOf(scene.id)!.of)})`,
+                transitionTimingFunction: 'var(--ease-out)',
+              }"
+              aria-hidden="true"
+            />
+          </button>
+        </li>
+        <li v-if="canCreate" class="snap-start">
+          <NuxtLink
+            :to="`${base}/scene`"
+            class="mp-press flex h-16 items-center gap-2.5 rounded-2xl border border-dashed border-border px-4 text-accent"
+            :class="a.scenes.value.length ? '' : 'w-[calc(100vw-2.5rem)] max-w-md'"
+          >
+            <span
+              class="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent/15"
+              aria-hidden="true"
+            >
+              <MpIcon name="plus" size="size-[18px]" />
+            </span>
+            <span class="min-w-0">
+              <span class="block text-[15px] leading-tight font-semibold">
+                {{ a.scenes.value.length ? 'New scene' : 'Create a scene' }}
+              </span>
+              <span v-if="!a.scenes.value.length" class="block truncate text-[12px] text-text-3">
+                Pause music, mute and lock in one tap
+              </span>
+            </span>
+          </NuxtLink>
+        </li>
+      </ul>
     </div>
-    <div v-else class="flex items-center gap-3 rounded-tile bg-surface p-4">
-      <span
-        class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-accent"
-        aria-hidden="true"
-      >
-        <MpIcon name="sparkles" />
-      </span>
-      <p class="min-w-0 flex-1 text-[15px] leading-snug text-text-2">
-        {{
-          cap.reason === 'UNAVAILABLE_ON_PHONE'
-            ? (a.loadError.value ?? cap.note)
-            : cap.reason === 'VERSION_INCOMPATIBLE'
-              ? 'Update MacPilot on the Mac to use scenes.'
-              : 'One tap runs several actions, like pausing music, muting and locking.'
-        }}
-      </p>
-      <NuxtLink
-        v-if="cap.reason !== 'UNAVAILABLE_ON_PHONE' && (cap.enabled || !c.ready.value)"
-        :to="`${base}/scene`"
-        class="mp-press inline-flex h-9 shrink-0 items-center rounded-full bg-accent px-4 text-[15px] font-semibold text-on-accent"
-      >
-        New
-      </NuxtLink>
-    </div>
+    <p v-if="c.ready.value && !cap.enabled" class="mt-2 px-1 text-[13px] text-text-3">
+      {{
+        cap.reason === 'UNAVAILABLE_ON_PHONE'
+          ? (a.loadError.value ?? cap.note)
+          : cap.reason === 'VERSION_INCOMPATIBLE'
+            ? 'Update MacPilot on the Mac to use scenes.'
+            : cap.note
+      }}
+    </p>
     <MpCollapse :show="!!notice || !!error" gap="pt-3">
       <UiNotice :tone="notice?.tone ?? 'danger'">{{ notice?.text ?? error }}</UiNotice>
     </MpCollapse>
