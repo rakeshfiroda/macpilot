@@ -28,7 +28,7 @@ Trust boundaries: (1) phone browser, (2) Vercel/Nitro, (3) Supabase, (4) Ably, (
 - **Remote Access Mode** holds a `PreventUserIdleSystemSleep` assertion only while enabled, connected,
   not paused, and within the battery/power limits; it expires on its own.
 - **Monitoring** samples only while a phone holds a 30 s lease; nothing is stored.
-- Command audit: the `command_audit` table exists, but nothing writes to it yet. When it is wired up it records type and outcome only, never payloads (e.g. which app was opened).
+- Command audit: phones report moderate- and high-risk commands to `command_audit` with a signed request (since Phase 4). Only the type and outcome are recorded, never payloads (e.g. which app was opened).
 
 ## Phase 3 browser access
 - **Path:** phone → Ably → agent → Unix socket → `MacPilotHost` → Chrome native messaging → extension.

@@ -296,6 +296,13 @@ final class AgentController: ObservableObject {
         }
     }
 
+    /// Before quitting. Returns whether a connection was closed (worth a moment to send).
+    func prepareToQuit() -> Bool {
+        let wasOnline = transport != nil
+        goOffline()
+        return wasOnline
+    }
+
     private func goOffline() {
         let automation = automation
         Task { await automation.stop() }
@@ -604,6 +611,12 @@ final class AgentController: ObservableObject {
     private func startClipboardHistory() {
         clipboardHistory.setEnabled(clipboardPolicy.historyOn)
         historyCountTimer?.invalidate()
+        historyCountTimer = nil
+        // The Settings count only changes while history is recording.
+        guard clipboardPolicy.historyOn else {
+            clipboardHistoryCount = clipboardHistory.count
+            return
+        }
         historyCountTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -639,7 +652,7 @@ final class AgentController: ObservableObject {
         UserDefaults.standard.set(policy.phonesCanSend, forKey: "clipboard.send")
         UserDefaults.standard.set(policy.phonesCanRead, forKey: "clipboard.read")
         UserDefaults.standard.set(policy.keepsHistory, forKey: "clipboard.history")
-        clipboardHistory.setEnabled(policy.historyOn)
+        startClipboardHistory()
         clipboardHistoryCount = clipboardHistory.count
         guard let router else { return }
         Task { publish(await router.setClipboardPolicy(policy)) }

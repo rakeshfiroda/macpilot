@@ -23,6 +23,7 @@ guard CommandLine.arguments.count >= 2, CommandLine.arguments[1] == LocalRules.e
 final class Relay: @unchecked Sendable {
     private let lock = NSLock()
     private var agentFD: Int32 = -1
+    private var failedConnects = 0
     private var lastHello: JSONValue?
     private var lastState: JSONValue?
     private let stdoutLock = NSLock()
@@ -69,13 +70,19 @@ final class Relay: @unchecked Sendable {
 
     func connect() {
         guard let fd = LocalSocket.connect() else {
-            scheduleConnect(after: 3)
+            // The app isn't running: wait longer each time (2, 4, 8, 16, then every 30 s).
+            lock.lock()
+            failedConnects += 1
+            let wait = min(30, 2 * pow(2, Double(min(failedConnects - 1, 4))))
+            lock.unlock()
+            scheduleConnect(after: wait)
             return
         }
         var on: Int32 = 1
         setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &on, socklen_t(MemoryLayout<Int32>.size))
         lock.lock()
         agentFD = fd
+        failedConnects = 0
         let replay = [lastHello, lastState].compactMap { $0 }
         lock.unlock()
         toExtension(["v": 1, "kind": "host", "agentConnected": true])

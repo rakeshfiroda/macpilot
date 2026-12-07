@@ -1,6 +1,6 @@
 # Implementation status
 
-Current phase: **Phase 1 (end-to-end volume control): web, API and Mac agent built; live round trip pending**
+Current state (2026-12-07): Phases 0–5 built; the core round trip, Phase 2 controls, music search/play and push are confirmed on the user's devices. See "Audit 2026-12-07" below for what is open.
 
 Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pending · ⛔ blocked
 
@@ -65,7 +65,7 @@ Legend: ✅ built and tested · 🟡 built, not yet tested end to end · ⏳ pen
 | Favorites: one-tap actions (lock, display off, play/pause, next, Remote Access 1 h, mute, YouTube Music) and up to 8 starred apps from the Apps tab | ✅ typecheck, unit (labels/capabilities). ⏳ device test |
 | Settings tab (replaces More): this Mac, Control tab options, command history, appearance (Dark/Light/System), connection diagnostics, this phone, install, account and sign-out | ✅ e2e (appearance kept after reload). ⏳ device test |
 | Command history: "This phone" (last 100, kept on the phone) and "All phones" (audited commands in `command_audit`, reported by phones with a signed request) | ✅ unit + API tests (auth, signature, other users, unknown types, stale times, idempotency, no payload stored). ⏳ device test |
-| Web Push notifications | ⏳ not in Phase 4 (spec §32) |
+| Web Push notifications | Built later, in Phase 5 part 2 (below) |
 
 ## Speed (2026-12-05, after "commands feel delayed")
 Causes found by reading the code (not yet measured on the user's devices): macOS App Nap on the
@@ -144,6 +144,27 @@ Two ordinary scenes, added with one tap from Control › Scenes (or Automations 
 | Mac: inside a scene, quitting an app that is already closed counts as done (a direct Quit from the phone still says "not running") | ✅ Swift test (CI) · ⏳ device |
 | External-monitor brightness at 100% (asked for): **not built**, see Known limitations | — |
 | Device test: Add Game Mode, run it, run Game Mode Off | ⏳ |
+
+## Audit 2026-12-07 (read-only review of the whole repository, then features chosen by the user)
+Confirmed findings:
+- **Removing a phone on the Mac never reaches the server.** The Mac refuses that phone's commands, but the phone can still get realtime tokens (it can read the Mac's state and presence) and notifications. There's no phone list or Remove button on the phone. **Open: not selected (deferred).**
+- **Link/pair code attempt limit isn't enforced** (`failed_attempts` is never incremented; per-user and per-IP rate limits still apply). **Open: deferred.**
+- **No general command time limit on the Mac, and quitting didn't leave presence.** Selected, batch 1.
+- **A 2 s timer ran even with clipboard history off, and the Chrome helper retried every 3 s without back-off.** Selected, batch 1.
+- **The CSP allowed `unsafe-inline` scripts.** Selected, batch 2.
+- **The Mac doesn't read the catalog's `capability`/`confirmation` fields.** Unsupported hardware still fails with UNSUPPORTED, every command needs a paired phone's signature, and confirmation happens on the phone. Low risk; no change.
+
+| Feature (user's catalogue) | Approval | Status |
+|---|---|---|
+| Mac command timeouts + clean quit (CMD-009, MAC-016) | APPROVED | batch 1 |
+| Trim background work, stale docs, unused `qrcode` (PERF-014) | APPROVED | batch 1 |
+| CSP without inline-script allowance (SEC-018) | APPROVED | batch 2 |
+| Restore previous volume (AUD-007), Dark/Light mode (DSP-010), battery health + top apps (MON-010/011/024), charging complete (PUSH-006), low storage / high CPU (ALERT-002/003) | APPROVED | batch 3 |
+| Artists/albums/playlists search (YTM-002..004), Play next / Add to queue (QUE-004/005), music sleep timer (MED-020) | APPROVED | batch 4 |
+| Server-side phone removal + phone list (PAIR-010/011, SEC-011) | DEFERRED | open |
+| Code attempt limit (PAIR-015) | DEFERRED | open |
+| Restart / Shut down (PWR-004/005), shuffle (MED-018), Mac offline notification (PUSH-004) | DEFERRED | not built |
+| Everything else in the catalogue (developer tools, remote desktop/input, files, AI, OAuth, passkeys, distribution signing) | NOT_REVIEWED | not built |
 
 ## Known limitations / decisions
 - Brightness of third-party external monitors is not offered (asked for in Game Mode, 2026-12-06). It needs DDC/CI through private macOS APIs, which this project does not use. MacPilot's brightness control covers the built-in display only.

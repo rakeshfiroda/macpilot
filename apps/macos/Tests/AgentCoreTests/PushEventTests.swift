@@ -72,3 +72,20 @@ final class PushEventTests: XCTestCase {
         XCTAssertTrue(r.shouldSend(scheduleId: "a", now: ApprovalReminder.intervalMs))
     }
 }
+
+final class TimeoutTests: XCTestCase {
+    func testSlowWorkGivesTheFallbackInTime() async {
+        let start = Date()
+        let v = await withTimeout(ms: 100, fallback: "timed out") {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            return "done"
+        }
+        XCTAssertEqual(v, "timed out")
+        XCTAssertLessThan(Date().timeIntervalSince(start), 1.5)
+    }
+
+    func testFastWorkReturnsItsValue() async {
+        let v = await withTimeout(ms: 2_000, fallback: 0) { 42 }
+        XCTAssertEqual(v, 42)
+    }
+}

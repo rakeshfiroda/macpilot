@@ -87,7 +87,13 @@ public final class MacPowerSystem: PowerSystem, @unchecked Sendable {
         } catch {
             throw SystemControlError.failed("Could not run pmset.")
         }
-        process.waitUntilExit()
+        // Bounded: pmset normally returns at once; a stuck one must not hold the command forever.
+        let deadline = Date().addingTimeInterval(5)
+        while process.isRunning && Date() < deadline { usleep(50_000) }
+        if process.isRunning {
+            process.terminate()
+            throw SystemControlError.failed("pmset did not finish in time.")
+        }
         guard process.terminationStatus == 0 else { throw SystemControlError.failed("pmset exited with \(process.terminationStatus).") }
     }
 

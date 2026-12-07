@@ -69,7 +69,7 @@ extension CommandRouter {
             return StepOutcome(ok: false, code: "NOT_ALLOWED", message: "This step is not allowed in a scene.")
         }
         if isPaused { return StepOutcome(ok: false, code: "REMOTE_ACCESS_PAUSED", message: "Remote access is paused on this Mac.") }
-        let out = await perform(id: UUID().uuidString.lowercased(), type: type, payload: payload, controllerId: "automation")
+        let out = await performBounded(id: UUID().uuidString.lowercased(), type: type, payload: payload, controllerId: "automation")
         if !out.state.isEmpty { await stateSink?(out.state) }
         guard let r = out.results.first else { return StepOutcome(ok: false, code: "INTERNAL_ERROR") }
         if r.status == .succeeded { return StepOutcome(ok: true, deferred: out.deferred) }

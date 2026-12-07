@@ -6,8 +6,19 @@ import SystemKit
 
 extension CommandRouter {
     func execute(_ cmd: VerifiedCommand) async -> RouterOutput {
-        await perform(id: cmd.envelope.commandId, type: cmd.type, payload: cmd.envelope.payload,
-                      controllerId: cmd.envelope.controllerId)
+        await performBounded(id: cmd.envelope.commandId, type: cmd.type, payload: cmd.envelope.payload,
+                             controllerId: cmd.envelope.controllerId)
+    }
+
+    /// `perform` with the command's time limit from the catalog. Work that is still running when
+    /// the limit passes is left to finish on its own; the phone is told the outcome is unknown.
+    func performBounded(id: String, type: CommandType, payload: [String: JSONValue], controllerId: String) async -> RouterOutput {
+        let ms = CommandCatalog.policies[type]?.timeoutMs ?? 10_000
+        let timedOut = RouterOutput(results: [result(id, .failed, error: CommandError(
+            code: "TIMED_OUT", message: "Your Mac didn't finish this in time. It may still complete.", retryable: false))])
+        return await withTimeout(ms: ms, fallback: timedOut) {
+            await self.perform(id: id, type: type, payload: payload, controllerId: controllerId)
+        }
     }
 
     /// Runs one typed command. Called for verified remote commands and for scene steps (which
