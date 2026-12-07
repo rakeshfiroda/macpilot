@@ -173,7 +173,7 @@ Confirmed findings:
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
   non-extractable controller key, so a stolen session token alone cannot control a Mac.
-- CSP still allows inline scripts (Nuxt's SPA bootstrap and the appearance script that runs before first paint); hashing them is an open hardening item.
+- CSP: inline scripts are allowed only by their SHA-256 hash, computed for each page as it is served (`server/plugins/csp.ts`; the repair page has its own). There is no `'unsafe-inline'` for scripts (since 2026-12-07); styles still allow inline (Vue's inline styles can't run code).
 - Dashboard layout, favorites and the phone's command list are stored on each phone, not synced between phones.
 - The account activity log is written by the phones from what they saw; the Mac does not sign these records.
 - Signing/notarization/Sparkle require an Apple Developer ID (not available yet).

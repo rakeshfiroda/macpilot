@@ -512,11 +512,33 @@ test('security headers on the app shell', async ({ request }) => {
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain(process.env.TEST_SUPABASE_URL!);
   expect(csp).not.toContain('unsafe-eval');
+  // Inline scripts are allowed only by their hash, never wholesale.
+  const scriptSrc = csp.split(';').find((d) => d.trim().startsWith('script-src'))!;
+  expect(scriptSrc).not.toContain('unsafe-inline');
+  expect(scriptSrc).toMatch(/'sha256-[A-Za-z0-9+/=]+'/);
   expect(r.headers()['x-frame-options']).toBe('DENY');
   // Never reused from a browser cache: an old copy points at build files that no longer exist.
   expect(r.headers()['cache-control']).toContain('no-store');
   const deep = await request.get('/devices/00000000-0000-4000-8000-000000000000');
   expect(deep.headers()['cache-control']).toContain('no-store');
+});
+
+test('no script is blocked by the security policy, and the theme applies before paint', async ({
+  page,
+}) => {
+  const blocked: string[] = [];
+  page.on('console', (m) => {
+    if (/Content Security Policy/i.test(m.text())) blocked.push(m.text());
+  });
+  page.on('pageerror', (e) => blocked.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('mp:appearance', 'light'));
+  for (const path of ['/login', '/', '/diag']) {
+    await page.goto(path);
+    await page.waitForLoadState('networkidle');
+  }
+  await expect(page.getByRole('heading').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.className)).toContain('light');
+  expect(blocked).toEqual([]);
 });
 
 test('repair page removes the service worker and its caches, then opens the app', async ({

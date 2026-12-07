@@ -27,9 +27,17 @@ const PAGE = `<!doctype html>
 })();
 </script></body></html>`;
 
+// Its one inline script is allowed by hash, like the app's pages (server/plugins/csp.ts).
+let policy: string | null = null;
+
 export default defineEventHandler((event) => {
+  policy ??= contentSecurityPolicy(
+    String(useRuntimeConfig().public.supabaseUrl ?? ''),
+    inlineScriptHashes(PAGE),
+  );
   setResponseHeaders(event, {
     'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': policy,
     // Also drop this site's HTTP cache where the browser supports it (keeps cookies and storage).
     'Clear-Site-Data': '"cache"',
     // Drop a Vercel deployment pin (Skew Protection cookie) so the newest build is served.
