@@ -33,6 +33,13 @@ public struct ProcessUsage: Equatable, Sendable {
 public enum TopAppsMath {
     public static let limit = 5
 
+    /// Higher CPU first, then more memory, then by name so the order is stable.
+    static func busier(_ a: TopApp, _ b: TopApp) -> Bool {
+        if a.cpuPercent != b.cpuPercent { return a.cpuPercent > b.cpuPercent }
+        if a.memoryBytes != b.memoryBytes { return a.memoryBytes > b.memoryBytes }
+        return a.name < b.name
+    }
+
     /// The outermost `.app` in the path names the app, so helpers inside Chrome or an Electron app
     /// count as that app. Anything else is shown by its executable name.
     public static func displayName(path: String) -> String {
@@ -58,12 +65,13 @@ public enum TopAppsMath {
             entry.memoryBytes += p.footprintBytes
             byName[name] = entry
         }
-        return byName.values
-            .map { var a = $0; a.cpuPercent = min(100, (a.cpuPercent * 10).rounded() / 10); return a }
-            .sorted { $0.cpuPercent != $1.cpuPercent ? $0.cpuPercent > $1.cpuPercent
-                : $0.memoryBytes != $1.memoryBytes ? $0.memoryBytes > $1.memoryBytes : $0.name < $1.name }
-            .prefix(limit)
-            .map { $0 }
+        var apps: [TopApp] = []
+        for var a in byName.values {
+            a.cpuPercent = min(100, (a.cpuPercent * 10).rounded() / 10)
+            apps.append(a)
+        }
+        apps.sort(by: busier)
+        return Array(apps.prefix(limit))
     }
 }
 
