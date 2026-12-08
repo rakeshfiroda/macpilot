@@ -53,7 +53,10 @@ final class LocalRulesTests: XCTestCase {
         XCTAssertFalse(LocalRules.allowedFromAgent(["v": 1, "kind": "request", "id": "a1", "op": "system.sleep", "params": [:]]))
         XCTAssertFalse(LocalRules.allowedFromAgent(["v": 1, "kind": "request", "id": "a1", "op": "apps.quit", "params": [:]]))
         XCTAssertFalse(LocalRules.allowedFromAgent(["v": 1, "kind": "request", "id": "a1", "op": "media.play"]))
-        XCTAssertEqual(LocalRules.operations.count, 18)
+        XCTAssertFalse(LocalRules.allowedFromAgent(["v": 1, "kind": "request", "id": "a1", "op": "media.sleepTimer", "params": ["action": "cancel"]]),
+                       "the sleep timer runs on the Mac, not in the extension")
+        XCTAssertTrue(LocalRules.allowedFromAgent(["v": 1, "kind": "request", "id": "a1", "op": "media.queueAdd", "params": ["trackId": "x", "position": "next"]]))
+        XCTAssertEqual(LocalRules.operations.count, 20)
     }
 
     func testExtensionOrigin() {

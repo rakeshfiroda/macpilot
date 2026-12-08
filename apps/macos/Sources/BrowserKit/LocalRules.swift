@@ -11,9 +11,12 @@ public enum LocalRules {
     public static let extensionId = "cadeejlfleghgclangpapabenpcbhkhb"
     public static var extensionOrigin: String { "chrome-extension://\(extensionId)/" }
 
-    /// Remote commands the extension carries out: media and browser commands only.
+    /// Remote commands the extension carries out: media and browser commands only, less the
+    /// ones the Mac runs itself (the sleep timer).
+    static let agentOnly: Set<String> = [CommandType.mediaSleepTimer.rawValue]
     public static let operations: Set<String> = Set(
-        CommandType.allCases.map(\.rawValue).filter { $0.hasPrefix("media.") || $0.hasPrefix("browser.") })
+        CommandType.allCases.map(\.rawValue)
+            .filter { ($0.hasPrefix("media.") || $0.hasPrefix("browser.")) && !agentOnly.contains($0) })
 
     static let idPattern = "^[A-Za-z0-9_-]{1,64}$"
 
