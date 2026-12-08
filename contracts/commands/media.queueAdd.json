@@ -1,0 +1,48 @@
+{
+  "type": "media.queueAdd",
+  "summary": "Add a search result to YouTube Music's queue, next or at the end.",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 12000,
+  "maxPayloadBytes": 200,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "trackId",
+      "position"
+    ],
+    "properties": {
+      "trackId": {
+        "type": "string",
+        "minLength": 6,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_-]+$"
+      },
+      "position": {
+        "enum": [
+          "next",
+          "end"
+        ],
+        "type": "string"
+      }
+    }
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "confirmed"
+    ],
+    "properties": {
+      "confirmed": {
+        "type": "boolean"
+      }
+    }
+  }
+}

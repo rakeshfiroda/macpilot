@@ -9,6 +9,66 @@ export interface Track {
   artworkUrl: string | null;
   durationSeconds: number | null;
   current?: boolean;
+  /** What the result is (newer Macs; absent means a song). */
+  kind?: ResultKind;
+}
+
+export type ResultKind = 'song' | 'video' | 'album' | 'artist' | 'playlist';
+export type SearchKind = 'all' | 'songs' | 'albums' | 'artists' | 'playlists';
+export type CollectionKind = 'album' | 'artist' | 'playlist';
+
+export const SEARCH_KINDS: readonly { value: SearchKind; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'songs', label: 'Songs' },
+  { value: 'albums', label: 'Albums' },
+  { value: 'artists', label: 'Artists' },
+  { value: 'playlists', label: 'Playlists' },
+];
+
+export function isCollection(t: Track): t is Track & { kind: CollectionKind } {
+  return t.kind === 'album' || t.kind === 'artist' || t.kind === 'playlist';
+}
+
+const GROUPS: readonly { title: string; kinds: readonly ResultKind[] }[] = [
+  { title: 'Songs', kinds: ['song', 'video'] },
+  { title: 'Albums', kinds: ['album'] },
+  { title: 'Artists', kinds: ['artist'] },
+  { title: 'Playlists', kinds: ['playlist'] },
+];
+
+/** Results in sections (Songs, Albums, Artists, Playlists), each in the order the Mac sent. */
+export function groupResults(items: readonly Track[]): { title: string; items: Track[] }[] {
+  return GROUPS.map((g) => ({
+    title: g.title,
+    items: items.filter((t) => g.kinds.includes(t.kind ?? 'song')),
+  })).filter((g) => g.items.length > 0);
+}
+
+export const KIND_LABEL: Record<ResultKind, string> = {
+  song: 'Song',
+  video: 'Video',
+  album: 'Album',
+  artist: 'Artist',
+  playlist: 'Playlist',
+};
+
+export type SleepTimerState = { endsAt: number | null; endOfTrack: boolean } | null | undefined;
+
+/** Options in the sleep timer sheet. */
+export const SLEEP_MINUTES = [5, 15, 30, 60] as const;
+
+/** "Sleep in 23 min", "Sleep in 45 s", "Pauses after this song", or null when off. */
+export function sleepTimerText(t: SleepTimerState, now: number): string | null {
+  if (!t) return null;
+  if (t.endOfTrack) return 'Pauses after this song';
+  if (t.endsAt == null) return null;
+  const left = Math.max(0, t.endsAt - now);
+  if (left < 60_000) return `Sleep in ${Math.ceil(left / 1000)} s`;
+  const min = Math.ceil(left / 60_000);
+  if (min < 60) return `Sleep in ${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return `Sleep in ${h} h${m ? ` ${m} min` : ''}`;
 }
 
 /**

@@ -1,8 +1,29 @@
 import type { InjectionKey } from 'vue';
 import type { DeviceControl } from './useDeviceControl';
 import { failureMessage } from './useDeviceControl';
-import { REPEAT_NEXT, addRecent, livePosition, mediaSetup, type Track } from '~/utils/media';
+import type { CommandOutcome } from '~/utils/deviceSession';
+import {
+  REPEAT_NEXT,
+  addRecent,
+  livePosition,
+  mediaSetup,
+  sleepTimerText,
+  type CollectionKind,
+  type Track,
+} from '~/utils/media';
 import { localKey, readLocal, writeLocal } from '~/utils/localData';
+
+/**
+ * A clearer message when the Mac app or the Chrome extension is older than the command
+ * (the new music commands need both updated), else the Mac's own message.
+ */
+export function musicFailure(o: CommandOutcome): string {
+  if (o.error?.code === 'UNKNOWN_COMMAND')
+    return 'Update MacPilot on the Mac (MacPilot menu › Update and Restart) to use this.';
+  if (o.error?.code === 'INVALID_REQUEST')
+    return 'Reload the MacPilot extension: on the Mac open MacPilot › Settings › Chrome › Show Extension Folder, then reload it in chrome://extensions.';
+  return failureMessage(o);
+}
 
 /**
  * Music state shared by the Music tab, the Now Playing sheet, the Up Next sheet, the mini
@@ -125,6 +146,68 @@ export function createMusic(c: DeviceControl, deviceId: string) {
     return cur >= 0 ? q.slice(cur + 1) : q;
   });
 
+  // ---- Albums, artists, playlists ---------------------------------------------------
+  /** Per result id: opening (waiting for the Mac), or navigating (the Mac opened its page). */
+  const opening = reactive<Record<string, 'opening' | 'navigating'>>({});
+  async function playCollection(t: Track & { kind: CollectionKind }) {
+    if (Object.values(opening).includes('opening')) return;
+    opening[t.id] = 'opening';
+    const o = await c.act('media.playCollection', 'media.playCollection', {
+      kind: t.kind,
+      id: t.id,
+    });
+    if (o.status === 'succeeded' && o.result?.status === 'navigating') {
+      // The page is loading on the Mac; playback starts when the user taps again there.
+      opening[t.id] = 'navigating';
+      setTimeout(() => delete opening[t.id], 6000);
+    } else {
+      delete opening[t.id];
+      if (o.status === 'succeeded') scheduleQueue(1500);
+      else c.errors['media.playCollection'] = musicFailure(o);
+    }
+  }
+
+  // ---- Play next / Add to queue -------------------------------------------------------
+  async function queueAdd(
+    t: Track,
+    position: 'next' | 'end',
+  ): Promise<{ ok: boolean; text: string }> {
+    const o = await c.act('media.queueAdd', 'media.queueAdd', { trackId: t.id, position });
+    if (o.status !== 'succeeded') return { ok: false, text: musicFailure(o) };
+    scheduleQueue(300);
+    const where = position === 'next' ? 'Plays next' : 'Added to Up Next';
+    return o.result?.confirmed === true
+      ? { ok: true, text: where }
+      : { ok: true, text: 'Sent to YouTube Music' };
+  }
+
+  // ---- Sleep timer (kept on the Mac) ------------------------------------------------
+  const sleepTimer = computed(() => c.state.value.media?.sleepTimer ?? null);
+  const sleepOpen = ref(false);
+  const sleepNow = ref(Date.now());
+  let sleepTick: ReturnType<typeof setInterval> | null = null;
+  watch(
+    () => sleepTimer.value?.endsAt ?? null,
+    (endsAt) => {
+      if (endsAt != null && !sleepTick)
+        sleepTick = setInterval(() => (sleepNow.value = Date.now()), 1000);
+      else if (endsAt == null && sleepTick) {
+        clearInterval(sleepTick);
+        sleepTick = null;
+      }
+      sleepNow.value = Date.now();
+    },
+    { immediate: true },
+  );
+  const sleepText = computed(() => sleepTimerText(sleepTimer.value, sleepNow.value));
+  function setSleepTimer(choice: number | 'endOfTrack' | 'cancel') {
+    const payload =
+      typeof choice === 'number'
+        ? ({ action: 'minutes', minutes: choice } as const)
+        : ({ action: choice } as const);
+    return c.act('media.sleepTimer', 'media.sleepTimer', payload);
+  }
+
   // ---- Recent searches (this phone only) ------------------------------------------
   const userId = useAuth().session.value?.userId ?? null;
   const recentKey = userId ? localKey(userId, deviceId, 'searches') : null;
@@ -144,6 +227,7 @@ export function createMusic(c: DeviceControl, deviceId: string) {
   function dispose() {
     if (tick) clearInterval(tick);
     if (queueTimer) clearTimeout(queueTimer);
+    if (sleepTick) clearInterval(sleepTick);
   }
 
   return {
@@ -173,6 +257,13 @@ export function createMusic(c: DeviceControl, deviceId: string) {
     queueError,
     loadQueue,
     upNext,
+    opening,
+    playCollection,
+    queueAdd,
+    sleepTimer,
+    sleepText,
+    sleepOpen,
+    setSleepTimer,
     recent,
     remember,
     playerOpen,

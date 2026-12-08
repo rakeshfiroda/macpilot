@@ -86,10 +86,10 @@ function queryAllOnce(scope: Scope, sel: string, fresh: boolean): Element[] {
   return out;
 }
 
-export function deepQueryAll(scope: Scope, sel: string): Element[] {
+export function deepQueryAll<T extends Element = Element>(scope: Scope, sel: string): T[] {
   const found = queryAllOnce(scope, sel, false);
-  if (found.length || cacheAge(scope) < 100) return found;
-  return queryAllOnce(scope, sel, true);
+  if (found.length || cacheAge(scope) < 100) return found as T[];
+  return queryAllOnce(scope, sel, true) as T[];
 }
 
 export function deepQuery<T extends Element = Element>(scope: Scope, sel: string): T | null {

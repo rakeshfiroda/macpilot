@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceState } from '@macpilot/protocol';
-import { formatTime, livePosition, mediaSetup, type MediaSession } from '../../app/utils/media';
+import { validators } from '@macpilot/protocol';
+import {
+  SEARCH_KINDS,
+  SLEEP_MINUTES,
+  formatTime,
+  groupResults,
+  isCollection,
+  livePosition,
+  mediaSetup,
+  sleepTimerText,
+  type MediaSession,
+  type Track,
+} from '../../app/utils/media';
 
 const playing: MediaSession = {
   status: 'ready',
@@ -56,5 +68,80 @@ describe('mediaSetup', () => {
       },
     });
     expect(s).toEqual({ kind: 'chrome', installed: false });
+  });
+});
+
+describe('search results by kind', () => {
+  const t = (id: string, kind?: Track['kind']): Track => ({
+    id,
+    title: id,
+    subtitle: '',
+    artworkUrl: null,
+    durationSeconds: null,
+    ...(kind ? { kind } : {}),
+  });
+  it('groups songs and videos, then albums, artists and playlists, keeping order', () => {
+    const g = groupResults([
+      t('al1', 'album'),
+      t('s1', 'song'),
+      t('ar1', 'artist'),
+      t('v1', 'video'),
+      t('p1', 'playlist'),
+      t('al2', 'album'),
+    ]);
+    expect(g.map((x) => [x.title, x.items.map((i) => i.id)])).toEqual([
+      ['Songs', ['s1', 'v1']],
+      ['Albums', ['al1', 'al2']],
+      ['Artists', ['ar1']],
+      ['Playlists', ['p1']],
+    ]);
+  });
+  it('treats results without a kind (older Macs) as songs', () => {
+    expect(groupResults([t('a'), t('b')])).toEqual([{ title: 'Songs', items: [t('a'), t('b')] }]);
+    expect(isCollection(t('a'))).toBe(false);
+    expect(isCollection(t('a', 'playlist'))).toBe(true);
+    expect(isCollection(t('a', 'video'))).toBe(false);
+  });
+  it('offers only search kinds the command accepts', () => {
+    for (const k of SEARCH_KINDS)
+      expect(validators.payload_media_search({ query: 'x', kind: k.value }), k.value).toBe(true);
+    expect(validators.payload_media_search({ query: 'x', kind: 'podcasts' })).toBe(false);
+  });
+});
+
+describe('sleep timer text', () => {
+  const now = 1_000_000;
+  it('is null when off', () => {
+    expect(sleepTimerText(null, now)).toBeNull();
+    expect(sleepTimerText(undefined, now)).toBeNull();
+  });
+  it('counts down in minutes, then seconds', () => {
+    expect(sleepTimerText({ endsAt: now + 23 * 60_000, endOfTrack: false }, now)).toBe(
+      'Sleep in 23 min',
+    );
+    expect(sleepTimerText({ endsAt: now + 22 * 60_000 + 1, endOfTrack: false }, now)).toBe(
+      'Sleep in 23 min',
+    );
+    expect(sleepTimerText({ endsAt: now + 45_000, endOfTrack: false }, now)).toBe('Sleep in 45 s');
+    expect(sleepTimerText({ endsAt: now - 5, endOfTrack: false }, now)).toBe('Sleep in 0 s');
+    expect(sleepTimerText({ endsAt: now + 90 * 60_000, endOfTrack: false }, now)).toBe(
+      'Sleep in 1 h 30 min',
+    );
+    expect(sleepTimerText({ endsAt: now + 120 * 60_000, endOfTrack: false }, now)).toBe(
+      'Sleep in 2 h',
+    );
+  });
+  it('says end of song', () => {
+    expect(sleepTimerText({ endsAt: null, endOfTrack: true }, now)).toBe('Pauses after this song');
+  });
+  it('offers minutes the Mac accepts', () => {
+    for (const m of SLEEP_MINUTES)
+      expect(
+        validators.payload_media_sleepTimer({ action: 'minutes', minutes: m }),
+        String(m),
+      ).toBe(true);
+    expect(validators.payload_media_sleepTimer({ action: 'endOfTrack' })).toBe(true);
+    expect(validators.payload_media_sleepTimer({ action: 'cancel' })).toBe(true);
+    expect(validators.payload_media_sleepTimer({ action: 'minutes', minutes: 241 })).toBe(false);
   });
 });

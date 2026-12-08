@@ -184,10 +184,29 @@ extension CommandRouter {
 
             case .mediaPlay, .mediaPause, .mediaToggle, .mediaNext, .mediaPrevious, .mediaSeek, .mediaSetVolume,
                  .mediaSetShuffle, .mediaSetRepeat, .mediaSearch, .mediaPlayTrack, .mediaGetQueue,
+                 .mediaPlayCollection, .mediaQueueAdd,
                  .browserListTabs, .browserOpenTab, .browserActivateTab, .browserReloadTab, .browserCloseTabs:
                 let r = try await system.browser.request(op: type.rawValue, params: p,
                                                          timeoutMs: Self.browserTimeout(type))
                 return RouterOutput(results: [result(id, .succeeded, result: r)])
+
+            case .mediaSleepTimer:
+                let now = clock()
+                switch p["action"]?.stringValue {
+                case "minutes":
+                    guard let m = p["minutes"]?.safeIntegerValue, (1 ... 240).contains(m) else {
+                        return invalid(id, "Choose 1 to 240 minutes.")
+                    }
+                    sleepTimer.set(minutes: Int(m), now: now)
+                case "endOfTrack":
+                    try sleepTimer.setEndOfTrack(session: system.browser.status().session, now: now)
+                case "cancel":
+                    sleepTimer.cancel()
+                default:
+                    return invalid(id, "Unknown sleep timer action.")
+                }
+                scheduleSleepTimer()
+                return await succeed(id, sleepTimer.result, changes: ["media.sleepTimer": sleepTimer.state])
 
             // MARK: Monitoring
             case .monitorSubscribe:
@@ -262,6 +281,9 @@ extension CommandRouter {
             return RouterOutput(results: [result(id, .rejected, error: Self.commandError(for: error))])
         } catch let error as ClipboardRefusal {
             return RouterOutput(results: [result(id, error == .off ? .rejected : .failed, error: Self.commandError(for: error))])
+        } catch is SleepTimer.Failure {
+            return RouterOutput(results: [result(id, .rejected, error: CommandError(
+                code: "NOTHING_PLAYING", message: "Nothing is playing in YouTube Music on the Mac.", retryable: false))])
         } catch is SealedReply.Failure {
             return invalid(id, "The phone's key is not valid.")
         } catch let error as SystemControlError {

@@ -159,8 +159,8 @@ Confirmed findings:
 | Mac command timeouts + clean quit (CMD-009, MAC-016) | APPROVED | built + tested (CI), on main; ⏳ device check |
 | Trim background work, stale docs, unused `qrcode` (PERF-014) | APPROVED | built + tested (CI), on main |
 | CSP without inline-script allowance (SEC-018) | APPROVED | built + tested (unit + e2e), on main; ⏳ Safari check |
-| Restore previous volume (AUD-007), Dark/Light mode (DSP-010), battery health + top apps (MON-010/011/024), charging complete (PUSH-006), low storage / high CPU (ALERT-002/003) | APPROVED | batch 3 |
-| Artists/albums/playlists search (YTM-002..004), Play next / Add to queue (QUE-004/005), music sleep timer (MED-020) | APPROVED | batch 4 |
+| Restore previous volume (AUD-007), Dark/Light mode (DSP-010), battery health + top apps (MON-010/011/024), charging complete (PUSH-006), low storage / high CPU (ALERT-002/003) | APPROVED | built + tested (Swift CI, unit, e2e), on main; ⏳ device check (Dark Mode needs one more update after the first, for the Automation entitlement) |
+| Artists/albums/playlists search (YTM-002..004), Play next / Add to queue (QUE-004/005), music sleep timer (MED-020) | APPROVED | built + tested (extension DOM fixtures, Swift CI, unit, e2e); extension 0.4.0; ⏳ device check on the real YouTube Music page |
 | Server-side phone removal + phone list (PAIR-010/011, SEC-011) | DEFERRED | open |
 | Code attempt limit (PAIR-015) | DEFERRED | open |
 | Restart / Shut down (PWR-004/005), shuffle (MED-018), Mac offline notification (PUSH-004) | DEFERRED | not built |
@@ -168,7 +168,7 @@ Confirmed findings:
 
 ## Known limitations / decisions
 - Brightness of third-party external monitors is not offered (asked for in Game Mode, 2026-12-06). It needs DDC/CI through private macOS APIs, which this project does not use. MacPilot's brightness control covers the built-in display only.
-- Commands have no execution timeout on the Mac side yet; the phone gives up after policy timeout + 4 s.
+- Each command has a time limit on the Mac (its catalog `timeoutMs`); past it the phone is told the result is unknown (`TIMED_OUT`), and work already started may still finish.
 - CI builds are ad hoc signed, so installing one by hand makes macOS ask again for Keychain and Accessibility access. Fix (2026-12-06): `apps/macos/scripts/update-mac-app.sh` downloads the latest successful CI build and re-signs it with a self-signed "MacPilot Local" code-signing certificate kept in the user's login keychain. The designated requirement then becomes `identifier "dev.macpilot.agent" and certificate leaf = …`, which stays the same across updates. It quits the app, moves the old copy to the Trash and opens the new one. ✅ Trial signing of the CI build verified on the user's Mac. ⏳ The first real update (the permissions are granted once more for the certificate-signed app, then should persist). `build-mac-app.sh` signs with `MACPILOT_SIGN_IDENTITY` when set.
 - QR scanning happens with the iPhone camera, which opens the pairing URL. There is no in-app scanner yet, so in the installed app the code is typed.
 - Supabase sessions are stored in localStorage (as supabase-js does). Commands also need the
@@ -186,6 +186,8 @@ Confirmed findings:
 
 - YouTube Music is driven through its own page (clicks and the search box), not an API. If YouTube changes the page, the extension reports `incompatible` and the selectors in `apps/extension/lib/ytm/selectors.ts` need an update.
 - Chrome may block playback that does not follow a click on the Mac (autoplay policy). MacPilot reports `AUTOPLAY_BLOCKED` instead of claiming playback started.
+- Albums, artists and playlists (extension 0.4.0) are recognised from the result's link (`browse/MPRE…`, `channel/UC…`, `playlist?list=…`). The filter chips and Play next / Add to queue are found by their **English** labels; another YouTube Music language gets a clear `LANGUAGE_UNSUPPORTED` error. If a result is no longer on screen, its page is opened on the Mac (`navigating`) and the phone says to tap again if it doesn't start. Play next / Add to queue reports "Sent to YouTube Music" when the queue can't be read back to confirm it. None of this has been checked on the real page yet; the selectors were written from the page's known structure.
+- The music sleep timer runs on the Mac in memory: it works with the phone closed, and quitting MacPilot clears it. "End of this song" pauses when the next song starts, so up to about a second of it may play.
 
 ## Manual verification still required
 - Phase 5 part 1 on the user's Mac and iPhone: run a scene, a time schedule, a battery or app trigger, Mac approval of a sleep schedule, clipboard send and read.

@@ -9,7 +9,14 @@ export interface SearchItem {
   subtitle: string;
   artworkUrl: string | null;
   durationSeconds: number | null;
+  /** Present only when the phone asked for kinds (newer phones). */
+  kind?: ResultKind;
 }
+
+export type ResultKind = 'song' | 'video' | 'album' | 'artist' | 'playlist';
+export type SearchKind = 'all' | 'songs' | 'albums' | 'artists' | 'playlists';
+/** Album, artist and playlist ids (browse, channel and list ids). */
+export const COLLECTION_ID = /^[A-Za-z0-9_-]{2,64}$/;
 
 /** Error with a code the phone can show (UPPER_SNAKE). */
 export class OpError extends Error {

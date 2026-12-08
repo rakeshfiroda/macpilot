@@ -1,6 +1,6 @@
 {
   "type": "media.search",
-  "summary": "Search the selected media player's catalog. Returns playable tracks.",
+  "summary": "Search the selected media player's catalog. Returns songs and, when asked, albums, artists and playlists.",
   "capability": "media.search",
   "risk": "low",
   "confirmation": "none",
@@ -18,6 +18,16 @@
         "type": "string",
         "minLength": 1,
         "maxLength": 200
+      },
+      "kind": {
+        "enum": [
+          "all",
+          "songs",
+          "albums",
+          "artists",
+          "playlists"
+        ],
+        "type": "string"
       }
     },
     "required": [
@@ -30,14 +40,14 @@
     "properties": {
       "results": {
         "type": "array",
-        "maxItems": 20,
+        "maxItems": 30,
         "items": {
           "type": "object",
           "additionalProperties": false,
           "properties": {
             "id": {
               "type": "string",
-              "minLength": 6,
+              "minLength": 2,
               "maxLength": 64,
               "pattern": "^[A-Za-z0-9_-]+$"
             },
@@ -64,6 +74,16 @@
               ],
               "minimum": 0,
               "maximum": 86400
+            },
+            "kind": {
+              "enum": [
+                "song",
+                "video",
+                "album",
+                "artist",
+                "playlist"
+              ],
+              "type": "string"
             }
           },
           "required": [

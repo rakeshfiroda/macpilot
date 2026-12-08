@@ -100,6 +100,9 @@ public actor CommandRouter {
     public internal(set) var clipboardPolicy: ClipboardPolicy
     /// Publishes state that changes outside a command (scene progress, schedules).
     var stateSink: (@Sendable ([StateMessage]) async -> Void)?
+    /// Music sleep timer (memory only) and the task that checks it.
+    var sleepTimer = SleepTimer()
+    var sleepTask: Task<Void, Never>?
 
     public static let monitorLeaseSeconds = 30
 
@@ -203,6 +206,7 @@ public actor CommandRouter {
         initial.merge(environmentChanges()) { a, _ in a }
         initial.merge(StateMapping.apps(system.apps.running())) { a, _ in a }
         initial.merge(StateMapping.browser(system.browser.status())) { a, _ in a }
+        initial["media.sleepTimer"] = sleepTimer.state
         initial.merge(StateMapping.monitor(nil, live: false, at: now)) { a, _ in a }
         await automation.configure(executor: { [weak self] type, payload in
             guard let self else { return StepOutcome(ok: false, code: "STOPPED") }
@@ -242,9 +246,48 @@ public actor CommandRouter {
     /// Re-reads Chrome and extension status and the now-playing session (extension events,
     /// Chrome launch or quit).
     public func refreshBrowser() async -> [StateMessage] {
-        let out = await publish(StateMapping.browser(system.browser.status()), now: clock())
+        var out = await publish(StateMapping.browser(system.browser.status()), now: clock())
         await automation.observe(automationContext())
+        out += await checkSleepTimer()
         return out
+    }
+
+    // MARK: - Music sleep timer
+
+    /// Pauses the music if the sleep timer is due, then clears it. Returns the state change.
+    func checkSleepTimer() async -> [StateMessage] {
+        guard sleepTimer.isSet else { return [] }
+        let now = clock()
+        guard sleepTimer.due(now: now, session: system.browser.status().session) else { return [] }
+        sleepTimer.cancel()
+        sleepTask?.cancel()
+        sleepTask = nil
+        // Best effort: if Chrome or the page is gone there is nothing playing to pause.
+        _ = try? await system.browser.request(op: CommandType.mediaPause.rawValue, params: [:],
+                                              timeoutMs: Self.browserTimeout(.mediaPause))
+        return await publish(["media.sleepTimer": .null], now: clock())
+    }
+
+    func sleepCheckDelay() -> Int64? { sleepTimer.nextCheckMs(now: clock()) }
+
+    func sleepTimerTick() async {
+        let messages = await checkSleepTimer()
+        if !messages.isEmpty, let sink = stateSink { await sink(messages) }
+    }
+
+    /// One task per timer: sleeps until the next check, then checks. Replaced on every change.
+    func scheduleSleepTimer() {
+        sleepTask?.cancel()
+        sleepTask = nil
+        guard sleepTimer.isSet else { return }
+        sleepTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, let wait = await self.sleepCheckDelay() else { return }
+                try? await Task.sleep(nanoseconds: UInt64(max(50, wait)) * 1_000_000)
+                if Task.isCancelled { return }
+                await self.sleepTimerTick()
+            }
+        }
     }
 
     /// Re-reads permissions and displays (slow timer; there is no Accessibility change notification).

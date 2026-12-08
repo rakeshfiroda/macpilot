@@ -566,6 +566,33 @@
               "maxLength": 300
             }
           }
+        },
+        "sleepTimer": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "endsAt",
+                "endOfTrack"
+              ],
+              "properties": {
+                "endsAt": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "endOfTrack": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
         }
       }
     },

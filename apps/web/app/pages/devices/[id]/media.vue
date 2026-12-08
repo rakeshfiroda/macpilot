@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { setupSteps, type Track } from '~/utils/media';
+import {
+  SEARCH_KINDS,
+  groupResults,
+  isCollection,
+  setupSteps,
+  type SearchKind,
+  type Track,
+} from '~/utils/media';
 
 const c = useDevice();
 const m = useMusic();
@@ -47,18 +54,42 @@ watch(searching, (s) => {
 });
 onBeforeUnmount(() => skeletonTimer && clearTimeout(skeletonTimer));
 const searchInput = ref<HTMLInputElement | null>(null);
+const kind = ref<SearchKind>('all');
+/** This Mac answers only songs (older MacPilot): the kind chips are hidden. */
+const songsOnly = ref(false);
+const searchNote = ref<string | null>(null);
 async function search(q = query.value) {
   const t = q.trim();
   if (!t || searching.value) return;
   query.value = t;
   searchInput.value?.blur();
   m.remember(t);
-  const o = await c.act('media.search', 'media.search', { query: t.slice(0, 200) });
+  searchNote.value = null;
+  const base = { query: t.slice(0, 200) };
+  let o = await c.act(
+    'media.search',
+    'media.search',
+    songsOnly.value ? base : { ...base, kind: kind.value },
+  );
+  if (!songsOnly.value && o.status !== 'succeeded' && o.error?.code === 'INVALID_PAYLOAD') {
+    // An older Mac doesn't know `kind`: search songs the old way and say why.
+    songsOnly.value = true;
+    o = await c.act('media.search', 'media.search', base);
+    searchNote.value =
+      'Update MacPilot on the Mac (MacPilot menu › Update and Restart) to also find albums, artists and playlists.';
+  }
   if (o.status === 'succeeded') {
     results.value = (o.result?.results as Track[] | undefined) ?? [];
     searchedFor.value = t;
+    // Results without kinds come from an older extension: songs only.
+    if (!songsOnly.value && results.value.length && results.value.every((r) => !r.kind))
+      searchNote.value =
+        'Reload the MacPilot extension in Chrome on the Mac to also find albums, artists and playlists.';
   }
 }
+watch(kind, () => {
+  if (searchedFor.value) void search(searchedFor.value);
+});
 function clearSearch() {
   query.value = '';
   results.value = null;
@@ -66,11 +97,34 @@ function clearSearch() {
   searchInput.value?.blur();
 }
 const active = computed(() => focused.value || results.value !== null || !!query.value);
-const top = computed(() => results.value?.[0] ?? null);
-const rest = computed(() => results.value?.slice(1) ?? []);
+const top = computed(() => (kind.value === 'all' ? (results.value?.[0] ?? null) : null));
+const groups = computed(() =>
+  groupResults(kind.value === 'all' ? (results.value?.slice(1) ?? []) : (results.value ?? [])),
+);
+const nothingFound = computed(
+  () =>
+    ({
+      all: 'Nothing found',
+      songs: 'No songs found',
+      albums: 'No albums found',
+      artists: 'No artists found',
+      playlists: 'No playlists found',
+    })[kind.value],
+);
+const sheetTrack = ref<Track | null>(null);
+function tapResult(t: Track) {
+  if (isCollection(t)) void m.playCollection(t);
+  else void m.playTrack(t);
+}
+const busy = computed(
+  () => m.starting.value !== null || Object.values(m.opening).includes('opening'),
+);
 
 const error = computed(
-  () => ['media.playTrack', 'media.open'].map((k) => c.errors[k]).find(Boolean) ?? null,
+  () =>
+    ['media.playTrack', 'media.playCollection', 'media.open']
+      .map((k) => c.errors[k])
+      .find(Boolean) ?? null,
 );
 </script>
 
@@ -174,6 +228,14 @@ const error = computed(
       <p v-if="!searchCap.enabled && searchCap.note" class="-mt-2 px-1 text-[13px] text-text-2">
         {{ searchCap.note }}
       </p>
+      <MpSegmented
+        v-if="active && !songsOnly"
+        v-model="kind"
+        :options="SEARCH_KINDS"
+        label="Show"
+        data-testid="search-kinds"
+      />
+      <p v-if="searchNote" class="-mt-1 px-1 text-[13px] text-text-2">{{ searchNote }}</p>
       <p v-if="error" class="px-1 text-[14px] text-danger" role="alert">{{ error }}</p>
 
       <!-- Recent searches (this phone only) -->
@@ -217,56 +279,103 @@ const error = computed(
       <!-- Results -->
       <template v-else-if="results !== null">
         <p v-if="!results.length" class="px-1 text-[15px] text-text-2">
-          No songs found for “{{ searchedFor }}”.
+          {{ nothingFound }} for “{{ searchedFor }}”.
         </p>
         <template v-else>
           <section v-if="top" aria-label="Top result">
             <p class="mb-1.5 px-1 text-[13px] text-text-2">Top result</p>
-            <button
-              class="mp-press flex w-full items-center gap-3.5 rounded-tile bg-surface p-3 text-left disabled:opacity-50"
-              :disabled="
-                !m.control.value.enabled ||
-                (m.starting.value !== null && m.starting.value.id !== top.id)
-              "
-              :aria-label="`Play ${top.title} on your Mac`"
-              @click="m.playTrack(top)"
-            >
-              <MpArtwork :src="top.artworkUrl" size="size-16" rounded="rounded-[10px]" />
-              <span class="min-w-0 flex-1">
-                <span
-                  class="block truncate text-[17px] font-semibold"
-                  :class="m.starting.value?.id === top.id ? 'text-accent' : ''"
-                  >{{ top.title }}</span
-                >
-                <span class="block truncate text-[14px] text-text-2">
-                  {{ m.starting.value?.id === top.id ? 'Starting on your Mac…' : top.subtitle }}
-                </span>
-              </span>
-              <span
-                class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
-                aria-hidden="true"
+            <div class="flex items-center gap-1 rounded-tile bg-surface pr-1">
+              <button
+                class="mp-press flex min-w-0 flex-1 items-center gap-3.5 p-3 text-left disabled:opacity-50"
+                :disabled="
+                  !m.control.value.enabled ||
+                  (busy && m.starting.value?.id !== top.id && !m.opening[top.id])
+                "
+                :aria-label="`${top.kind === 'artist' ? 'Shuffle' : 'Play'} ${top.title} on your Mac`"
+                @click="tapResult(top)"
               >
-                <MpIcon name="play" size="size-[18px] translate-x-px" />
-              </span>
-            </button>
+                <MpArtwork
+                  :src="top.artworkUrl"
+                  size="size-16"
+                  :rounded="top.kind === 'artist' ? 'rounded-full' : 'rounded-[10px]'"
+                />
+                <span class="min-w-0 flex-1">
+                  <span
+                    class="block truncate text-[17px] font-semibold"
+                    :class="
+                      m.starting.value?.id === top.id || m.opening[top.id] ? 'text-accent' : ''
+                    "
+                    >{{ top.title }}</span
+                  >
+                  <span class="block truncate text-[14px] text-text-2">
+                    {{
+                      m.starting.value?.id === top.id
+                        ? 'Starting on your Mac…'
+                        : m.opening[top.id] === 'opening'
+                          ? 'Opening on your Mac…'
+                          : m.opening[top.id] === 'navigating'
+                            ? 'Opening on the Mac. Tap again if it doesn’t start.'
+                            : top.subtitle
+                    }}
+                  </span>
+                </span>
+                <span
+                  class="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent"
+                  aria-hidden="true"
+                >
+                  <MpIcon
+                    :name="top.kind === 'artist' ? 'shuffle' : 'play'"
+                    size="size-[18px] translate-x-px"
+                  />
+                </span>
+              </button>
+              <button
+                v-if="!isCollection(top)"
+                class="mp-press flex size-11 shrink-0 items-center justify-center rounded-full text-text-2"
+                :aria-label="`More for ${top.title}`"
+                @click="sheetTrack = top"
+              >
+                <MpIcon name="more" size="size-5" />
+              </button>
+            </div>
           </section>
-          <section v-if="rest.length" aria-label="Songs">
-            <p class="mb-1.5 px-1 text-[13px] text-text-2">Songs</p>
+          <section v-for="g in groups" :key="g.title" :aria-label="g.title">
+            <p class="mb-1.5 px-1 text-[13px] text-text-2">{{ g.title }}</p>
             <ul
               class="overflow-hidden rounded-tile bg-surface"
               :class="searching ? 'opacity-60' : ''"
             >
-              <li v-for="t in rest" :key="t.id" class="border-b border-border/50 last:border-0">
-                <MpTrackRow
+              <li
+                v-for="t in g.items"
+                :key="t.id"
+                class="flex items-center border-b border-border/50 last:border-0"
+              >
+                <MpCollectionRow
+                  v-if="isCollection(t)"
+                  class="min-w-0 flex-1"
                   :track="t"
-                  :pending="m.starting.value?.id === t.id"
-                  :playing="m.isCurrent(t) && m.playing.value"
-                  :disabled="
-                    !m.control.value.enabled ||
-                    (m.starting.value !== null && m.starting.value.id !== t.id)
-                  "
-                  @play="m.playTrack(t)"
+                  :state="m.opening[t.id]"
+                  :disabled="!m.control.value.enabled || (busy && !m.opening[t.id])"
+                  @play="m.playCollection(t)"
                 />
+                <template v-else>
+                  <MpTrackRow
+                    class="min-w-0 flex-1"
+                    :track="t"
+                    :pending="m.starting.value?.id === t.id"
+                    :playing="m.isCurrent(t) && m.playing.value"
+                    :disabled="!m.control.value.enabled || (busy && m.starting.value?.id !== t.id)"
+                    @play="m.playTrack(t)"
+                  />
+                  <button
+                    class="mp-press flex size-11 shrink-0 items-center justify-center rounded-full text-text-2"
+                    :aria-label="`More for ${t.title}`"
+                    data-testid="result-more"
+                    @click="sheetTrack = t"
+                  >
+                    <MpIcon name="more" size="size-5" />
+                  </button>
+                </template>
               </li>
             </ul>
           </section>
@@ -353,5 +462,6 @@ const error = computed(
         </p>
       </template>
     </template>
+    <MpResultSheet :track="sheetTrack" @close="sheetTrack = null" />
   </div>
 </template>

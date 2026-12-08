@@ -10,7 +10,7 @@ import type { Pick } from './dom';
  * `ytmusic-wiz-player-controls` + `ytmusic-track-info` (seen 2026-12-05). The newer controls are
  * found by their accessible labels, so they keep working if class names change.
  */
-export const SELECTORS_VERSION = '2026.12.3';
+export const SELECTORS_VERSION = '2026.12.4';
 
 const BAR = 'ytmusic-player-bar';
 const WIZ = 'ytmusic-wiz-player-controls';
@@ -69,6 +69,21 @@ export const S = {
   searchPage: 'ytmusic-search-page',
   resultRows: 'ytmusic-card-shelf-renderer, ytmusic-responsive-list-item-renderer',
   rowLink: 'a[href*="watch?v="]',
+  /** Album (browse/MPRE…), artist (channel/UC…, browse/UC…) and playlist (playlist?list=…, browse/VL…) links. */
+  collectionLink: 'a[href*="browse/"], a[href*="channel/"], a[href*="playlist?list="]',
+  /** The ⋮ button on a result row. */
+  rowMenu:
+    'ytmusic-menu-renderer button, ytmusic-menu-renderer yt-icon-button, [aria-label="Action menu" i], [aria-label*="more actions" i]',
+  /** Entries of the open ⋮ menu (matched by their English text). */
+  menuItems:
+    'ytmusic-menu-service-item-renderer, ytmusic-menu-navigation-item-renderer, ytmusic-toggle-menu-service-item-renderer, tp-yt-paper-listbox [role="menuitem"]',
+  /** Search filter chips (Songs, Albums, Artists, …). */
+  chips: 'ytmusic-chip-cloud-chip-renderer',
+  /** Header of an album, artist or playlist page. */
+  pageHeader:
+    'ytmusic-responsive-header-renderer, ytmusic-immersive-header-renderer, ytmusic-detail-header-renderer, ytmusic-visual-header-renderer, ytmusic-editable-playlist-detail-header-renderer',
+  headerPlay:
+    'button[aria-label^="Shuffle" i], button[aria-label^="Play" i], [role="button"][aria-label^="Play" i], ytmusic-play-button-renderer',
   rowTitle: '.title-column .title, .title',
   rowSecondary: '.secondary-flex-columns, .subtitle',
   rowPlay: 'ytmusic-play-button-renderer',

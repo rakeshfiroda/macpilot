@@ -184,15 +184,36 @@ const status = computed(() => {
           <MpIcon name="speaker" size="size-4 shrink-0" />
           <span class="truncate">{{ outputName }}</span>
         </button>
-        <button
-          class="mp-press flex size-11 items-center justify-center rounded-full disabled:opacity-30"
-          :disabled="!m.isReady.value"
-          aria-label="Up Next"
-          @click="m.queueOpen.value = true"
-        >
-          <MpIcon name="queue" size="size-[22px]" />
-        </button>
+        <div class="flex items-center">
+          <button
+            class="mp-press flex size-11 items-center justify-center rounded-full disabled:opacity-30"
+            :class="m.sleepTimer.value ? 'bg-text/15 text-text' : 'text-text-2'"
+            :disabled="!m.isReady.value"
+            :aria-label="
+              m.sleepText.value ? `Sleep timer: ${m.sleepText.value}. Change` : 'Sleep timer'
+            "
+            data-testid="sleep-button"
+            @click="m.sleepOpen.value = true"
+          >
+            <MpIcon name="moon" size="size-5" />
+          </button>
+          <button
+            class="mp-press flex size-11 items-center justify-center rounded-full disabled:opacity-30"
+            :disabled="!m.isReady.value"
+            aria-label="Up Next"
+            @click="m.queueOpen.value = true"
+          >
+            <MpIcon name="queue" size="size-[22px]" />
+          </button>
+        </div>
       </div>
+      <p
+        v-if="m.sleepText.value"
+        class="mt-2 flex items-center justify-center gap-1.5 text-[13px] text-text-2 tabular-nums"
+        role="status"
+      >
+        <MpIcon name="moon" size="size-3.5" />{{ m.sleepText.value }}
+      </p>
 
       <div class="mt-auto pt-6 text-center">
         <p v-if="error" class="text-[13px] text-danger" role="alert">{{ error }}</p>
@@ -218,5 +239,6 @@ const status = computed(() => {
     </div>
     <MpOutputPicker :open="picking" scope="output" @close="picking = false" />
     <MpUpNext />
+    <MpSleepTimerSheet />
   </MpSheet>
 </template>

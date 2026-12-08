@@ -44,13 +44,16 @@ public enum CommandType: String, Sendable, CaseIterable, Codable {
     case mediaOpenPlayer = "media.openPlayer"
     case mediaPause = "media.pause"
     case mediaPlay = "media.play"
+    case mediaPlayCollection = "media.playCollection"
     case mediaPlayTrack = "media.playTrack"
     case mediaPrevious = "media.previous"
+    case mediaQueueAdd = "media.queueAdd"
     case mediaSearch = "media.search"
     case mediaSeek = "media.seek"
     case mediaSetRepeat = "media.setRepeat"
     case mediaSetShuffle = "media.setShuffle"
     case mediaSetVolume = "media.setVolume"
+    case mediaSleepTimer = "media.sleepTimer"
     case mediaToggle = "media.toggle"
     case monitorSubscribe = "monitor.subscribe"
     case monitorUnsubscribe = "monitor.unsubscribe"
@@ -121,13 +124,16 @@ public enum CommandCatalog {
         .mediaOpenPlayer: CommandPolicy(type: .mediaOpenPlayer, capability: "media.open", risk: .moderate, confirmation: .none, timeoutMs: 15000, maxPayloadBytes: 200, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
         .mediaPause: CommandPolicy(type: .mediaPause, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .mediaPlay: CommandPolicy(type: .mediaPlay, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaPlayCollection: CommandPolicy(type: .mediaPlayCollection, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 20000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
         .mediaPlayTrack: CommandPolicy(type: .mediaPlayTrack, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 15000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
         .mediaPrevious: CommandPolicy(type: .mediaPrevious, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
+        .mediaQueueAdd: CommandPolicy(type: .mediaQueueAdd, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 12000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
         .mediaSearch: CommandPolicy(type: .mediaSearch, capability: "media.search", risk: .low, confirmation: .none, timeoutMs: 15000, maxPayloadBytes: 600, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .mediaSeek: CommandPolicy(type: .mediaSeek, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .mediaSetRepeat: CommandPolicy(type: .mediaSetRepeat, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .mediaSetShuffle: CommandPolicy(type: .mediaSetShuffle, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .mediaSetVolume: CommandPolicy(type: .mediaSetVolume, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .mediaSleepTimer: CommandPolicy(type: .mediaSleepTimer, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 100, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .mediaToggle: CommandPolicy(type: .mediaToggle, capability: "media.control", risk: .low, confirmation: .none, timeoutMs: 5000, maxPayloadBytes: 200, idempotent: false, retry: .never, audit: .none, cancellable: false),
         .monitorSubscribe: CommandPolicy(type: .monitorSubscribe, capability: "monitor.live", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 48, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .monitorUnsubscribe: CommandPolicy(type: .monitorUnsubscribe, capability: "monitor.live", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
@@ -180,13 +186,16 @@ public enum CommandCatalog {
         .mediaOpenPlayer: .object(properties: [:], required: []),
         .mediaPause: .object(properties: [:], required: []),
         .mediaPlay: .object(properties: [:], required: []),
+        .mediaPlayCollection: .object(properties: ["id": .string(minLength: 2, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$", enumValues: nil), "kind": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["album","artist","playlist"])], required: ["kind","id"]),
         .mediaPlayTrack: .object(properties: ["trackId": .string(minLength: 6, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$", enumValues: nil)], required: ["trackId"]),
         .mediaPrevious: .object(properties: [:], required: []),
-        .mediaSearch: .object(properties: ["query": .string(minLength: 1, maxLength: 200, pattern: nil, enumValues: nil)], required: ["query"]),
+        .mediaQueueAdd: .object(properties: ["position": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["next","end"]), "trackId": .string(minLength: 6, maxLength: 64, pattern: "^[A-Za-z0-9_-]+$", enumValues: nil)], required: ["trackId","position"]),
+        .mediaSearch: .object(properties: ["kind": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["all","songs","albums","artists","playlists"]), "query": .string(minLength: 1, maxLength: 200, pattern: nil, enumValues: nil)], required: ["query"]),
         .mediaSeek: .object(properties: ["positionSeconds": .integer(minimum: 0, maximum: 86400)], required: ["positionSeconds"]),
         .mediaSetRepeat: .object(properties: ["mode": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["off","all","one"])], required: ["mode"]),
         .mediaSetShuffle: .object(properties: ["enabled": .boolean], required: ["enabled"]),
         .mediaSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
+        .mediaSleepTimer: .object(properties: ["action": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["minutes","endOfTrack","cancel"]), "minutes": .integer(minimum: 1, maximum: 240)], required: ["action"]),
         .mediaToggle: .object(properties: [:], required: []),
         .monitorSubscribe: .object(properties: ["intervalMs": .integer(minimum: 1000, maximum: 10000)], required: []),
         .monitorUnsubscribe: .object(properties: [:], required: []),

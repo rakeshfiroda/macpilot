@@ -1,0 +1,55 @@
+{
+  "type": "media.sleepTimer",
+  "summary": "Pause the music after some minutes or at the end of the current song (kept on the Mac until it fires or MacPilot quits).",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 100,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "action"
+    ],
+    "properties": {
+      "action": {
+        "enum": [
+          "minutes",
+          "endOfTrack",
+          "cancel"
+        ],
+        "type": "string"
+      },
+      "minutes": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 240
+      }
+    }
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "endsAt",
+      "endOfTrack"
+    ],
+    "properties": {
+      "endsAt": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0
+      },
+      "endOfTrack": {
+        "type": "boolean"
+      }
+    }
+  }
+}

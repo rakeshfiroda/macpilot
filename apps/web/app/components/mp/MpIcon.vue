@@ -89,6 +89,9 @@ const paths: Record<string, string[]> = {
   pause: ['M6 4h4v16H6zM14 4h4v16h-4z'],
   'pause-solid': ['M6.5 4.5h3.5v15H6.5zM14 4.5h3.5v15H14z'],
   play: ['M7 4.5v15l12.5-7.5z'],
+  'play-next': ['M4 6h11', 'M4 12h7', 'M4 18h7', 'M15 13l6 3.5-6 3.5z'],
+  'queue-add': ['M4 6h12', 'M4 12h12', 'M4 18h8', 'M18 15v6', 'M15 18h6'],
+  shuffle: ['M16 3h5v5', 'M4 20L21 3', 'M21 16v5h-5', 'M15 15l6 6', 'M4 4l5 5'],
   next: ['M4.5 5.5v13L14 12z', 'M18.5 5.5v13'],
   previous: ['M19.5 5.5v13L10 12z', 'M5.5 5.5v13'],
   repeat: [

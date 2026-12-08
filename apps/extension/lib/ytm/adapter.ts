@@ -1,4 +1,12 @@
-import { OpError, TRACK_ID, type MediaSession, type SearchItem } from '../types';
+import {
+  COLLECTION_ID,
+  OpError,
+  TRACK_ID,
+  type MediaSession,
+  type ResultKind,
+  type SearchItem,
+  type SearchKind,
+} from '../types';
 import {
   deepQuery,
   deepQueryAll,
@@ -213,9 +221,22 @@ function outline(env: PageEnv): Array<Record<string, string>> {
   return out;
 }
 
+const PAGE_SPECIFIC = new Set<string>([
+  'collectionLink',
+  'rowMenu',
+  'menuItems',
+  'chips',
+  'pageHeader',
+  'headerPlay',
+]);
+
 export function diagnose(env: PageEnv): Record<string, unknown> {
   const found: Record<string, boolean> = {};
-  for (const k of Object.keys(S) as Array<keyof typeof S>) found[k] = q(env, k) != null;
+  for (const k of Object.keys(S) as Array<keyof typeof S>) {
+    // Present only on some pages or while a menu is open; counted below instead.
+    if (PAGE_SPECIFIC.has(k)) continue;
+    found[k] = q(env, k) != null;
+  }
   const atDocument = (sel: string) => env.doc.querySelector(sel) != null;
   const rowTags: Record<string, number> = {};
   for (const r of resultRows(q(env, 'searchPage') ?? env.doc))
@@ -233,6 +254,9 @@ export function diagnose(env: PageEnv): Record<string, unknown> {
       video: atDocument('video'),
     },
     searchRowTags: rowTags,
+    collectionLinks: deepQueryAll(env.doc, S.collectionLink).length,
+    menuButtons: deepQueryAll(env.doc, S.rowMenu).length,
+    chips: deepQueryAll(env.doc, S.chips).length,
     controls: outline(env),
     ...structure(env.doc),
   };
@@ -311,14 +335,16 @@ function linkRow(link: Element): Element {
   return custom ?? el;
 }
 
-/** Result rows: the known renderers, or rows derived from song links when those are not found. */
-export function resultRows(root: Scope): Element[] {
-  const known = deepQueryAll(root, S.resultRows).filter((r) => deepQuery(r, S.rowLink));
+/** Result rows: the known renderers, or rows derived from song links when those are not found.
+ * With `collections`, rows that link to an album, artist or playlist count too. */
+export function resultRows(root: Scope, collections = false): Element[] {
+  const linkSel = collections ? `${S.rowLink}, ${S.collectionLink}` : S.rowLink;
+  const known = deepQueryAll(root, S.resultRows).filter((r) => deepQuery(r, linkSel));
   if (known.length) return known;
   const rows: Element[] = [];
   const seen = new Set<Element>();
-  for (const a of deepQueryAll(root, S.rowLink)) {
-    if (!videoIdFromHref(a.getAttribute('href'))) continue;
+  for (const a of deepQueryAll(root, linkSel)) {
+    if (!linkTarget(a.getAttribute('href'))) continue;
     const r = linkRow(a);
     if (!seen.has(r)) {
       seen.add(r);
@@ -328,21 +354,84 @@ export function resultRows(root: Scope): Element[] {
   return rows;
 }
 
-export function scrapeResults(env: PageEnv, max = 20): SearchItem[] {
+/** What a link points at: a song or video (watch), an album, an artist or a playlist. */
+export function linkTarget(
+  href: string | null | undefined,
+): { kind: 'track' | 'album' | 'artist' | 'playlist'; id: string } | null {
+  if (!href) return null;
+  let u: URL;
+  try {
+    u = new URL(href, 'https://music.youtube.com/');
+  } catch {
+    return null;
+  }
+  if (u.pathname === '/watch') {
+    const id = u.searchParams.get('v');
+    return id && TRACK_ID.test(id) ? { kind: 'track', id } : null;
+  }
+  if (u.pathname === '/playlist') {
+    const id = u.searchParams.get('list');
+    return id && COLLECTION_ID.test(id) ? { kind: 'playlist', id } : null;
+  }
+  const m = /^\/(browse|channel)\/([^/?#]+)$/.exec(u.pathname);
+  if (!m || !COLLECTION_ID.test(m[2]!)) return null;
+  const id = m[2]!;
+  if (m[1] === 'channel' || id.startsWith('UC')) return { kind: 'artist', id };
+  if (id.startsWith('MPRE')) return { kind: 'album', id };
+  if (id.startsWith('VL')) return { kind: 'playlist', id };
+  return null;
+}
+
+/** The link that names the row: the one in its title, else its first song link, else its first
+ * album/artist/playlist link (song rows also link to their artist, which must not win). */
+function primaryLink(row: Element, collections: boolean): HTMLAnchorElement | null {
+  const inTitle = deepQueryAll<HTMLAnchorElement>(row, S.rowTitle)
+    .flatMap((t) =>
+      t.localName === 'a' ? [t as HTMLAnchorElement] : deepQueryAll<HTMLAnchorElement>(t, 'a'),
+    )
+    .find((a) => linkTarget(a.getAttribute('href')));
+  if (inTitle && (collections || linkTarget(inTitle.getAttribute('href'))?.kind === 'track'))
+    return inTitle;
+  const song = deepQuery<HTMLAnchorElement>(row, S.rowLink);
+  if (song && videoIdFromHref(song.getAttribute('href'))) return song;
+  if (!collections) return null;
+  return (
+    deepQueryAll<HTMLAnchorElement>(row, S.collectionLink).find((a) =>
+      linkTarget(a.getAttribute('href')),
+    ) ?? null
+  );
+}
+
+const KIND_OF: Record<SearchKind, ResultKind[]> = {
+  all: ['song', 'video', 'album', 'artist', 'playlist'],
+  songs: ['song', 'video'],
+  albums: ['album'],
+  artists: ['artist'],
+  playlists: ['playlist'],
+};
+
+/**
+ * Search results as shown. Without `kind` (older phones) only songs are returned, without a
+ * kind field, exactly as before. With `kind`, albums, artists and playlists are included and each
+ * item says what it is.
+ */
+export function scrapeResults(env: PageEnv, max = 20, kind?: SearchKind): SearchItem[] {
   const root = q(env, 'searchPage') ?? env.doc;
+  const collections = kind !== undefined;
+  const allowed = new Set(KIND_OF[kind ?? 'songs']);
   const out: SearchItem[] = [];
   const seen = new Set<string>();
-  for (const row of resultRows(root)) {
-    const link = deepQuery<HTMLAnchorElement>(row, S.rowLink);
-    const id = videoIdFromHref(link?.getAttribute('href'));
-    if (!id || seen.has(id)) continue;
-    const title = text(row, S.rowTitle) ?? clip(link?.textContent);
+  for (const row of resultRows(root, collections)) {
+    const link = primaryLink(row, collections);
+    const target = linkTarget(link?.getAttribute('href'));
+    if (!link || !target || seen.has(target.id)) continue;
+    const title = text(row, S.rowTitle) ?? clip(link.textContent);
     if (!title) continue;
     const secondary =
       clip(deepQuery(row, S.rowSecondary)?.textContent) ??
       clip((row.textContent ?? '').replace(title, '').replace(/^\s*•\s*/, '')) ??
       '';
-    const durText = lastDuration(clip(row.textContent) ?? '');
+    const durText = target.kind === 'track' ? lastDuration(clip(row.textContent) ?? '') : null;
     const subtitle =
       clip(
         secondary
@@ -350,14 +439,19 @@ export function scrapeResults(env: PageEnv, max = 20): SearchItem[] {
           .replace(/\s*•\s*$/, '')
           .trim(),
       ) ?? '';
-    seen.add(id);
-    out.push({
-      id,
+    const itemKind: ResultKind =
+      target.kind === 'track' ? (/^\s*Video\b/.test(subtitle) ? 'video' : 'song') : target.kind;
+    if (!allowed.has(itemKind)) continue;
+    seen.add(target.id);
+    const item: SearchItem = {
+      id: target.id,
       title,
       subtitle,
       artworkUrl: rowArtwork(row),
       durationSeconds: parseDuration(durText),
-    });
+    };
+    if (collections) item.kind = itemKind;
+    out.push(item);
     if (out.length >= max) break;
   }
   return out;
@@ -500,10 +594,19 @@ function currentQuery(env: PageEnv): string | null {
   }
 }
 
-async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
+const CHIP_LABELS: Record<Exclude<SearchKind, 'all'>, RegExp> = {
+  songs: /^songs$/i,
+  albums: /^albums$/i,
+  artists: /^artists$/i,
+  playlists: /^(community |featured )?playlists$/i,
+};
+
+async function search(env: PageEnv, query: string, kind?: SearchKind): Promise<SearchItem[]> {
   requireLoaded(env);
+  const max = kind === undefined ? 20 : 30;
+  const scrape = (n = max) => scrapeResults(env, n, kind === undefined ? undefined : 'all');
   const input = must<HTMLInputElement>(env, 'searchInput');
-  const before = scrapeResults(env, 3)
+  const before = scrape(3)
     .map((r) => r.id)
     .join(',');
   const sameQuery = currentQuery(env) === query;
@@ -525,7 +628,7 @@ async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
     env,
     () => {
       if (currentQuery(env) !== query) return false;
-      const ids = scrapeResults(env, 3).map((r) => r.id);
+      const ids = scrape(3).map((r) => r.id);
       return ids.length > 0 && (sameQuery || ids.join(',') !== before);
     },
     8000,
@@ -535,12 +638,32 @@ async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
     if (currentQuery(env) === query) return [];
     throw new OpError('SEARCH_FAILED', 'YouTube Music did not show search results.');
   }
+  // One kind asked for: use YouTube Music's own filter chip when there is one, so the list is
+  // complete; otherwise (or if it doesn't switch) filter the mixed results.
+  if (kind && kind !== 'all') {
+    const chip = deepQueryAll<HTMLElement>(env.doc, S.chips).find((c) =>
+      CHIP_LABELS[kind].test((c.textContent ?? '').trim()),
+    );
+    if (chip) {
+      chip.click();
+      const want = new Set(KIND_OF[kind]);
+      await waitFor(
+        env,
+        () => {
+          const first = scrapeResults(env, 3, 'all');
+          return first.length > 0 && first.every((r) => r.kind && want.has(r.kind));
+        },
+        5000,
+        150,
+      );
+    }
+  }
   // Rows render in batches; wait until the count settles briefly.
   let count = -1;
   await waitFor(
     env,
     () => {
-      const n = scrapeResults(env).length;
+      const n = scrape().length;
       const stable = n === count;
       count = n;
       return stable;
@@ -548,7 +671,7 @@ async function search(env: PageEnv, query: string): Promise<SearchItem[]> {
     1500,
     200,
   );
-  return scrapeResults(env);
+  return scrapeResults(env, max, kind);
 }
 
 function titleMatches(env: PageEnv, expected: string | null): boolean {
@@ -610,6 +733,111 @@ async function playTrack(env: PageEnv, trackId: string): Promise<'started' | 'na
   return 'started';
 }
 
+/** The result row (search page) whose naming link points at `id`. */
+function rowFor(env: PageEnv, id: string): { row: Element; link: HTMLAnchorElement } | null {
+  const root = q(env, 'searchPage') ?? env.doc;
+  for (const row of resultRows(root, true)) {
+    const link = primaryLink(row, true);
+    if (link && linkTarget(link.getAttribute('href'))?.id === id) return { row, link };
+  }
+  return null;
+}
+
+function collectionUrl(kind: 'album' | 'artist' | 'playlist', id: string): string {
+  const base = 'https://music.youtube.com/';
+  if (kind === 'playlist' && !id.startsWith('VL'))
+    return `${base}playlist?list=${encodeURIComponent(id)}`;
+  if (kind === 'artist') return `${base}channel/${encodeURIComponent(id)}`;
+  return `${base}browse/${encodeURIComponent(id)}`;
+}
+
+/** The Play button (Shuffle for artists) in the header of the page that is open now. */
+function headerPlay(env: PageEnv, kind: 'album' | 'artist' | 'playlist'): HTMLElement | null {
+  for (const header of deepQueryAll(env.doc, S.pageHeader)) {
+    const buttons = deepQueryAll<HTMLElement>(header, S.headerPlay);
+    const label = (b: HTMLElement) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim();
+    const pick =
+      (kind === 'artist' ? buttons.find((b) => /^shuffle/i.test(label(b))) : undefined) ??
+      buttons.find((b) => /^play/i.test(label(b))) ??
+      buttons.find((b) => b.localName === 'ytmusic-play-button-renderer');
+    if (pick) return pick;
+  }
+  return null;
+}
+
+async function playCollection(
+  env: PageEnv,
+  kind: 'album' | 'artist' | 'playlist',
+  id: string,
+): Promise<'started' | 'navigating'> {
+  requireLoaded(env);
+  const found = rowFor(env, id);
+  if (!found) {
+    // Not on screen: open its page. The page reloads, so the result shows in the next update.
+    const url = collectionUrl(kind, id);
+    setTimeout(() => env.win.location.assign(url), 50);
+    return 'navigating';
+  }
+  // Clicking the link opens the page inside YouTube Music, so this script keeps running.
+  found.link.click();
+  let button: HTMLElement | null = null;
+  const opened = await waitFor(
+    env,
+    () => env.win.location.href.includes(id) && (button = headerPlay(env, kind)) !== null,
+    8000,
+    150,
+  );
+  if (!opened || !button) {
+    throw new OpError(
+      'PAGE_INCOMPATIBLE',
+      `MacPilot could not find the Play button on the ${kind} page. Update MacPilot.`,
+    );
+  }
+  (button as HTMLElement).click();
+  await ensurePlaying(env, 4000);
+  return 'started';
+}
+
+const MENU_LABEL = { next: 'Play next', end: 'Add to queue' } as const;
+
+function visibleMenuItems(env: PageEnv): HTMLElement[] {
+  return deepQueryAll<HTMLElement>(env.doc, S.menuItems).filter(
+    (el) => !el.closest('[hidden], [aria-hidden="true"]'),
+  );
+}
+
+async function queueAdd(env: PageEnv, trackId: string, position: 'next' | 'end'): Promise<boolean> {
+  requireLoaded(env);
+  const found = rowFor(env, trackId);
+  if (!found) {
+    throw new OpError('TRACK_NOT_FOUND', 'That song is no longer on screen. Search again.');
+  }
+  const menu = deepQuery<HTMLElement>(found.row, S.rowMenu);
+  if (!menu) {
+    throw new OpError(
+      'PAGE_INCOMPATIBLE',
+      'MacPilot could not find the song’s menu. Update MacPilot.',
+    );
+  }
+  const before = queueItems(env).length;
+  menu.click();
+  if (!(await waitFor(env, () => visibleMenuItems(env).length > 0, 2500, 100))) {
+    throw new OpError('PAGE_INCOMPATIBLE', 'The song’s menu did not open. Update MacPilot.');
+  }
+  const label = MENU_LABEL[position];
+  const item = visibleMenuItems(env).find((el) => (el.textContent ?? '').trim() === label);
+  if (!item) {
+    env.doc.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    throw new OpError(
+      'LANGUAGE_UNSUPPORTED',
+      'Play next and Add to queue work when YouTube Music is in English.',
+    );
+  }
+  // The clickable part may be an inner element; clicks bubble to the item's handler either way.
+  (deepQuery<HTMLElement>(item, 'tp-yt-paper-item, a, button') ?? item).click();
+  return waitFor(env, () => queueItems(env).length > before, 3000, 150);
+}
+
 // ---------- dispatch ----------
 
 function num(params: Record<string, unknown>, key: string, min: number, max: number): number {
@@ -661,7 +889,28 @@ export async function runOp(
       if (typeof query !== 'string' || query.trim().length === 0 || query.length > 200) {
         throw new OpError('INVALID_PARAMS', 'Search text is empty or too long.');
       }
-      return { results: await search(env, query.trim()) };
+      const kind = params.kind;
+      if (kind !== undefined && !(typeof kind === 'string' && kind in KIND_OF))
+        throw new OpError('INVALID_PARAMS', 'Unknown result kind.');
+      return { results: await search(env, query.trim(), kind as SearchKind | undefined) };
+    }
+    case 'media.playCollection': {
+      const kind = params.kind;
+      const id = params.id;
+      if (kind !== 'album' && kind !== 'artist' && kind !== 'playlist')
+        throw new OpError('INVALID_PARAMS', 'Unknown collection kind.');
+      if (typeof id !== 'string' || !COLLECTION_ID.test(id))
+        throw new OpError('INVALID_PARAMS', 'Invalid album, artist or playlist.');
+      return { status: await playCollection(env, kind, id) };
+    }
+    case 'media.queueAdd': {
+      const id = params.trackId;
+      const position = params.position;
+      if (typeof id !== 'string' || !TRACK_ID.test(id))
+        throw new OpError('INVALID_PARAMS', 'Invalid track.');
+      if (position !== 'next' && position !== 'end')
+        throw new OpError('INVALID_PARAMS', 'Choose next or end.');
+      return { confirmed: await queueAdd(env, id, position) };
     }
     case 'media.playTrack': {
       const id = params.trackId;

@@ -362,6 +362,39 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   );
   await page.goto(`/devices/${deviceId}`);
   await expect(page.getByRole('button', { name: 'Open Safari' })).toBeVisible();
+
+  // Music from the last known state (Mac offline): the player opens, the moon button opens the
+  // sleep timer, and every choice waits for the Mac.
+  await page.evaluate(
+    ([u, d]) =>
+      localStorage.setItem(
+        `mp:u:${u}:${d}:state`,
+        JSON.stringify({
+          savedAt: Date.now(),
+          state: {
+            browser: { chromeRunning: true, extensionConnected: true },
+            media: {
+              session: {
+                status: 'ready',
+                title: 'Yellow',
+                artist: 'Coldplay',
+                playing: false,
+                positionSeconds: 10,
+                durationSeconds: 266,
+              },
+            },
+          },
+        }),
+      ),
+    [userId, deviceId],
+  );
+  await page.goto(`/devices/${deviceId}/media`);
+  await page.getByRole('button', { name: /Now playing: Yellow/ }).click();
+  await page.getByTestId('sleep-button').click();
+  await expect(page.getByRole('heading', { name: 'Sleep timer' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '15 minutes' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'End of this song' })).toBeDisabled();
+  await page.keyboard.press('Escape');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('mp:diag') ?? ''), { timeout: 5000 })
     .toContain('device: +600 ms');

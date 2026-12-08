@@ -118,3 +118,70 @@ export function ctl(resolve: (chain: string[]) => Element | null) {
     art: () => (wiz ? resolve(['ytmusic-track-info', 'img']) : bar('img')) as HTMLElement,
   };
 }
+
+/** An album, artist or playlist result: its title links to the collection's page. */
+export function collectionRow(href: string, title: string, secondary: string) {
+  if (current === 'wiz') {
+    return `
+  <div class="row-x">
+    <img src="https://lh3.googleusercontent.com/c=w60-h60" />
+    <a href="${href}">${title}</a>
+    <span>${secondary}</span>
+  </div>`;
+  }
+  return `
+  <ytmusic-responsive-list-item-renderer>
+    <img src="https://lh3.googleusercontent.com/c=w60-h60" />
+    <div class="title-column"><yt-formatted-string class="title"><a href="${href}">${title}</a></yt-formatted-string></div>
+    <div class="secondary-flex-columns">${secondary}</div>
+  </ytmusic-responsive-list-item-renderer>`;
+}
+
+/** A song row that also links to its artist, as YouTube Music's song rows do. */
+export function songRowWithArtist(id: string, title: string, artist: string) {
+  if (current === 'wiz') {
+    return `
+  <div class="row-x">
+    <img src="https://lh3.googleusercontent.com/${id}=w60-h60" />
+    <a href="watch?v=${id}">${title}</a>
+    <span>Song • <a href="channel/UCartist0001">${artist}</a></span>
+    <span>3:00</span>
+  </div>`;
+  }
+  return `
+  <ytmusic-responsive-list-item-renderer>
+    <img src="https://lh3.googleusercontent.com/${id}=w60-h60" />
+    <div class="title-column"><yt-formatted-string class="title"><a href="watch?v=${id}">${title}</a></yt-formatted-string></div>
+    <div class="secondary-flex-columns">Song • <a href="channel/UCartist0001">${artist}</a></div>
+    <div class="fixed-columns">3:00</div>
+  </ytmusic-responsive-list-item-renderer>`;
+}
+
+/** Search filter chips, as on the results page. */
+export const CHIPS = ['Songs', 'Videos', 'Albums', 'Artists', 'Community playlists']
+  .map((c) => `<ytmusic-chip-cloud-chip-renderer>${c}</ytmusic-chip-cloud-chip-renderer>`)
+  .join('');
+
+/** The ⋮ menu of a row; `items` are the entries the popup shows once it opens. */
+export function rowMenu() {
+  return `<ytmusic-menu-renderer><button aria-label="Action menu"></button></ytmusic-menu-renderer>`;
+}
+
+/** The popup YouTube Music shows at document level once a ⋮ menu opens. */
+export function menuPopup(items: string[]) {
+  return `<ytmusic-menu-popup-renderer><tp-yt-paper-listbox>${items
+    .map(
+      (t) =>
+        `<ytmusic-menu-service-item-renderer><tp-yt-paper-item>${t}</tp-yt-paper-item></ytmusic-menu-service-item-renderer>`,
+    )
+    .join('')}</tp-yt-paper-listbox></ytmusic-menu-popup-renderer>`;
+}
+
+/** An album/artist/playlist page header with its Play (and Shuffle) buttons. */
+export function collectionHeader(withShuffle = false) {
+  return `<ytmusic-responsive-header-renderer>
+    <h2>Header</h2>
+    ${withShuffle ? '<button aria-label="Shuffle"></button>' : ''}
+    <button aria-label="Play all"></button>
+  </ytmusic-responsive-header-renderer>`;
+}

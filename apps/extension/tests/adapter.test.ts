@@ -4,6 +4,7 @@ import {
   INCOMPATIBLE_AFTER_MS,
   clip,
   diagnose,
+  linkTarget,
   parseDuration,
   readRepeat,
   readSession,
@@ -14,7 +15,18 @@ import {
   type PageEnv,
 } from '../lib/ytm/adapter';
 import { deepQuery, deepQueryAll, invalidateShadowCache, resolve } from '../lib/ytm/dom';
-import { ctl as layout, mount, resultRow, type Mode } from './fixtures/ytm';
+import {
+  CHIPS,
+  collectionHeader,
+  collectionRow,
+  ctl as layout,
+  menuPopup,
+  mount,
+  resultRow,
+  rowMenu,
+  songRowWithArtist,
+  type Mode,
+} from './fixtures/ytm';
 
 /** Test lookups that see through shadow roots ('ytmusic-player-bar x' crosses the bar's root). */
 function $<T extends Element = HTMLElement>(sel: string): T {
@@ -412,6 +424,267 @@ describe.each<Mode>(['light', 'shadow', 'closed', 'wiz'])('%s DOM', (mode) => {
       expect(d.path).toBe('/');
       const json = JSON.stringify(d);
       for (const t of ['Song One', 'Artist A', 'Third']) expect(json).not.toContain(t);
+    });
+  });
+  describe('albums, artists and playlists', () => {
+    const MIXED = () =>
+      songRowWithArtist('aaaaaaaaaaa', 'Yellow', 'Coldplay') +
+      resultRow('vvvvvvvvvvv', 'Yellow (Live)', 'Video • Coldplay', '4:30') +
+      collectionRow('browse/MPREb_album01', 'Parachutes', 'Album • Coldplay • 2000') +
+      collectionRow('channel/UCartist0001', 'Coldplay', 'Artist • 30M subscribers') +
+      collectionRow('playlist?list=PLmix0001', 'This Is Coldplay', 'Playlist • YouTube Music') +
+      collectionRow('browse/VLPLother01', 'Coldplay Hits', 'Playlist • Someone');
+
+    function answer(rows: string, chipRows?: Record<string, string>) {
+      $('#input')!.addEventListener('keydown', (e) => {
+        if ((e as KeyboardEvent).key !== 'Enter') return;
+        const q = ($('#input') as HTMLInputElement).value;
+        setUrl(`/search?q=${encodeURIComponent(q)}`);
+        $('ytmusic-search-page')!.innerHTML = (chipRows ? CHIPS : '') + rows;
+        if (!chipRows) return;
+        for (const chip of $$('ytmusic-chip-cloud-chip-renderer')) {
+          chip.addEventListener('click', () => {
+            const label = chip.textContent ?? '';
+            $('ytmusic-search-page')!.innerHTML = CHIPS + (chipRows[label] ?? '');
+          });
+        }
+      });
+    }
+
+    it('classifies links', () => {
+      expect(linkTarget('watch?v=aaaaaaaaaaa&list=RD')).toEqual({
+        kind: 'track',
+        id: 'aaaaaaaaaaa',
+      });
+      expect(linkTarget('browse/MPREb_x1')).toEqual({ kind: 'album', id: 'MPREb_x1' });
+      expect(linkTarget('channel/UCabc')).toEqual({ kind: 'artist', id: 'UCabc' });
+      expect(linkTarget('browse/UCabc')).toEqual({ kind: 'artist', id: 'UCabc' });
+      expect(linkTarget('playlist?list=PLx')).toEqual({ kind: 'playlist', id: 'PLx' });
+      expect(linkTarget('browse/VLPLx')).toEqual({ kind: 'playlist', id: 'VLPLx' });
+      expect(linkTarget('browse/FEmusic_home')).toBeNull();
+      expect(linkTarget('playlist?list=bad id')).toBeNull();
+      expect(linkTarget('https://evil.example/browse/MPREb_x1')).toEqual({
+        kind: 'album',
+        id: 'MPREb_x1',
+      });
+    });
+
+    it('returns every kind, labelled, when a kind is asked for', async () => {
+      answer(MIXED());
+      const r = (await runOp(env, 'media.search', { query: 'coldplay', kind: 'all' })) as {
+        results: Array<{ id: string; kind: string; title: string; durationSeconds: number | null }>;
+      };
+      expect(r.results.map((x) => [x.kind, x.id])).toEqual([
+        ['song', 'aaaaaaaaaaa'],
+        ['video', 'vvvvvvvvvvv'],
+        ['album', 'MPREb_album01'],
+        ['artist', 'UCartist0001'],
+        ['playlist', 'PLmix0001'],
+        ['playlist', 'VLPLother01'],
+      ]);
+      // The song's artist link doesn't turn the song row into an artist.
+      expect(r.results[0]).toMatchObject({ title: 'Yellow', durationSeconds: 180 });
+      expect(r.results[2]).toMatchObject({ title: 'Parachutes', durationSeconds: null });
+    });
+
+    it('keeps the old songs-only answer when no kind is given', async () => {
+      answer(MIXED());
+      const r = (await runOp(env, 'media.search', { query: 'coldplay' })) as {
+        results: Array<Record<string, unknown>>;
+      };
+      expect(r.results.map((x) => x.id)).toEqual(['aaaaaaaaaaa', 'vvvvvvvvvvv']);
+      expect(r.results.every((x) => !('kind' in x))).toBe(true);
+    });
+
+    it('uses the filter chip for one kind', async () => {
+      const albums = Array.from({ length: 25 }, (_, i) =>
+        collectionRow(`browse/MPREb_a${String(i).padStart(3, '0')}`, `Album ${i}`, 'Album • X'),
+      ).join('');
+      answer(MIXED(), { Albums: albums });
+      const r = (await runOp(env, 'media.search', { query: 'coldplay', kind: 'albums' })) as {
+        results: Array<{ kind: string }>;
+      };
+      expect(r.results).toHaveLength(25);
+      expect(r.results.every((x) => x.kind === 'album')).toBe(true);
+    });
+
+    it('filters the mixed results when there is no chip', async () => {
+      answer(MIXED());
+      const r = (await runOp(env, 'media.search', { query: 'coldplay', kind: 'playlists' })) as {
+        results: Array<{ id: string }>;
+      };
+      expect(r.results.map((x) => x.id)).toEqual(['PLmix0001', 'VLPLother01']);
+    });
+
+    it('caps mixed results at 30 and rejects unknown kinds', async () => {
+      $('ytmusic-search-page')!.innerHTML = Array.from({ length: 40 }, (_, i) =>
+        collectionRow(`browse/MPREb_${String(i).padStart(4, '0')}`, `A${i}`, 'Album'),
+      ).join('');
+      expect(scrapeResults(env, 30, 'all')).toHaveLength(30);
+      await expect(
+        runOp(env, 'media.search', { query: 'x', kind: 'podcasts' }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    });
+
+    it('opens an album on screen and presses its Play button', async () => {
+      $('ytmusic-search-page')!.innerHTML = MIXED();
+      const link = deepQueryAll(document, 'a').find((a) =>
+        a.getAttribute('href')?.includes('MPREb_album01'),
+      )!;
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        setUrl('/browse/MPREb_album01');
+        $('ytmusic-search-page')!.innerHTML = collectionHeader();
+        $('[aria-label="Play all"]')!.addEventListener('click', () => {
+          paused = false;
+        });
+      });
+      await expect(
+        runOp(env, 'media.playCollection', { kind: 'album', id: 'MPREb_album01' }),
+      ).resolves.toEqual({ status: 'started' });
+      expect(paused).toBe(false);
+    });
+
+    it('shuffles an artist', async () => {
+      $('ytmusic-search-page')!.innerHTML = MIXED();
+      // The artist's own row (song rows link to the artist too).
+      const link = deepQueryAll(document, 'a')
+        .filter((a) => a.getAttribute('href') === 'channel/UCartist0001')
+        .at(-1)!;
+      let shuffled = false;
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        setUrl('/channel/UCartist0001');
+        $('ytmusic-search-page')!.innerHTML = collectionHeader(true);
+        $('[aria-label="Shuffle"]')!.addEventListener('click', () => {
+          shuffled = true;
+          paused = false;
+        });
+      });
+      await expect(
+        runOp(env, 'media.playCollection', { kind: 'artist', id: 'UCartist0001' }),
+      ).resolves.toEqual({ status: 'started' });
+      expect(shuffled).toBe(true);
+    });
+
+    it('says when the page has no Play button', async () => {
+      $('ytmusic-search-page')!.innerHTML = MIXED();
+      const link = deepQueryAll(document, 'a').find((a) =>
+        a.getAttribute('href')?.includes('PLmix0001'),
+      )!;
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        setUrl('/playlist?list=PLmix0001');
+      });
+      await expect(
+        runOp(env, 'media.playCollection', { kind: 'playlist', id: 'PLmix0001' }),
+      ).rejects.toMatchObject({ code: 'PAGE_INCOMPATIBLE' });
+    });
+
+    it('opens the page when the result is no longer on screen', async () => {
+      vi.useFakeTimers();
+      const assign = vi.fn();
+      const win = { location: { href: 'https://music.youtube.com/', assign } };
+      const e2 = { ...env, win: win as unknown as Window };
+      try {
+        await expect(
+          runOp(e2, 'media.playCollection', { kind: 'playlist', id: 'PLmix0001' }),
+        ).resolves.toEqual({ status: 'navigating' });
+        vi.advanceTimersByTime(100);
+        expect(assign).toHaveBeenCalledWith('https://music.youtube.com/playlist?list=PLmix0001');
+        await runOp(e2, 'media.playCollection', { kind: 'album', id: 'MPREb_x' });
+        await runOp(e2, 'media.playCollection', { kind: 'artist', id: 'UCx' });
+        await runOp(e2, 'media.playCollection', { kind: 'playlist', id: 'VLPLx' });
+        vi.advanceTimersByTime(100);
+        expect(assign.mock.calls.slice(1).map((c) => c[0])).toEqual([
+          'https://music.youtube.com/browse/MPREb_x',
+          'https://music.youtube.com/channel/UCx',
+          'https://music.youtube.com/browse/VLPLx',
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('validates collection params', async () => {
+      await expect(
+        runOp(env, 'media.playCollection', { kind: 'song', id: 'MPREb_x' }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+      await expect(
+        runOp(env, 'media.playCollection', { kind: 'album', id: '../x' }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
+    });
+  });
+
+  describe('play next / add to queue', () => {
+    function songWithMenu(items: string[], onPick?: (label: string) => void) {
+      $('ytmusic-search-page')!.innerHTML = resultRow('ccccccccccc', 'Third', 'Artist Z');
+      const row = deepQueryAll(document, 'a').find((a) =>
+        a.getAttribute('href')?.includes('ccccccccccc'),
+      )!.parentElement!;
+      (row.closest('ytmusic-responsive-list-item-renderer') ?? row).insertAdjacentHTML(
+        'beforeend',
+        rowMenu(),
+      );
+      $('[aria-label="Action menu"]')!.addEventListener('click', () => {
+        document.body.insertAdjacentHTML('beforeend', menuPopup(items));
+        for (const it of Array.from(document.querySelectorAll('tp-yt-paper-item'))) {
+          it.addEventListener('click', () => {
+            onPick?.(it.textContent ?? '');
+            document.querySelector('ytmusic-menu-popup-renderer')?.remove();
+          });
+        }
+      });
+    }
+    const queueLen = () => $$('ytmusic-player-queue-item').length;
+    function addToQueue() {
+      $('ytmusic-player-queue')!.insertAdjacentHTML(
+        'beforeend',
+        '<ytmusic-player-queue-item><div class="song-info"><span class="song-title">Third</span></div></ytmusic-player-queue-item>',
+      );
+    }
+
+    it('clicks Play next and confirms from the queue', async () => {
+      const picked: string[] = [];
+      songWithMenu(['Start radio', 'Play next', 'Add to queue'], (l) => {
+        picked.push(l);
+        addToQueue();
+      });
+      const before = queueLen();
+      await expect(
+        runOp(env, 'media.queueAdd', { trackId: 'ccccccccccc', position: 'next' }),
+      ).resolves.toEqual({ confirmed: true });
+      expect(picked).toEqual(['Play next']);
+      expect(queueLen()).toBe(before + 1);
+    });
+
+    it('reports unconfirmed when the queue does not change', async () => {
+      const picked: string[] = [];
+      songWithMenu(['Play next', 'Add to queue'], (l) => picked.push(l));
+      await expect(
+        runOp(env, 'media.queueAdd', { trackId: 'ccccccccccc', position: 'end' }),
+      ).resolves.toEqual({ confirmed: false });
+      expect(picked).toEqual(['Add to queue']);
+    });
+
+    it('refuses menus in another language', async () => {
+      songWithMenu(['Lire ensuite', 'Ajouter à la file d’attente']);
+      await expect(
+        runOp(env, 'media.queueAdd', { trackId: 'ccccccccccc', position: 'next' }),
+      ).rejects.toMatchObject({ code: 'LANGUAGE_UNSUPPORTED' });
+    });
+
+    it('needs the song on screen and its menu', async () => {
+      await expect(
+        runOp(env, 'media.queueAdd', { trackId: 'ddddddddddd', position: 'next' }),
+      ).rejects.toMatchObject({ code: 'TRACK_NOT_FOUND' });
+      $('ytmusic-search-page')!.innerHTML = resultRow('ccccccccccc', 'Third', 'Artist Z');
+      await expect(
+        runOp(env, 'media.queueAdd', { trackId: 'ccccccccccc', position: 'next' }),
+      ).rejects.toMatchObject({ code: 'PAGE_INCOMPATIBLE' });
+      await expect(
+        runOp(env, 'media.queueAdd', { trackId: 'ccccccccccc', position: 'top' }),
+      ).rejects.toMatchObject({ code: 'INVALID_PARAMS' });
     });
   });
 });

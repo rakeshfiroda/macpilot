@@ -1,0 +1,53 @@
+{
+  "type": "media.playCollection",
+  "summary": "Play an album, artist or playlist from search results on the Mac.",
+  "capability": "media.control",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 20000,
+  "maxPayloadBytes": 200,
+  "idempotent": false,
+  "retry": "never",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "kind",
+      "id"
+    ],
+    "properties": {
+      "kind": {
+        "enum": [
+          "album",
+          "artist",
+          "playlist"
+        ],
+        "type": "string"
+      },
+      "id": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 64,
+        "pattern": "^[A-Za-z0-9_-]+$"
+      }
+    }
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "status"
+    ],
+    "properties": {
+      "status": {
+        "enum": [
+          "started",
+          "navigating"
+        ],
+        "type": "string"
+      }
+    }
+  }
+}

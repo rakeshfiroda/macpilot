@@ -210,6 +210,10 @@ search?: boolean
 }
 message?: (string | null)
 }
+sleepTimer?: (null | {
+endsAt: (number | null)
+endOfTrack: boolean
+})
 }
 browser?: {
 chromeRunning?: boolean
@@ -261,7 +265,7 @@ session: Session
 v: 1
 kind: "request"
 id: string
-op: ("browser.activateTab" | "browser.closeTabs" | "browser.listTabs" | "browser.openTab" | "browser.reloadTab" | "media.getQueue" | "media.next" | "media.openPlayer" | "media.pause" | "media.play" | "media.playTrack" | "media.previous" | "media.search" | "media.seek" | "media.setRepeat" | "media.setShuffle" | "media.setVolume" | "media.toggle")
+op: ("browser.activateTab" | "browser.closeTabs" | "browser.listTabs" | "browser.openTab" | "browser.reloadTab" | "media.getQueue" | "media.next" | "media.openPlayer" | "media.pause" | "media.play" | "media.playCollection" | "media.playTrack" | "media.previous" | "media.queueAdd" | "media.search" | "media.seek" | "media.setRepeat" | "media.setShuffle" | "media.setVolume" | "media.toggle")
 params: {
 
 }
@@ -872,6 +876,15 @@ export interface MediaPlayResult {
 accepted: boolean
 }
 
+export interface MediaPlayCollectionPayload {
+kind: ("album" | "artist" | "playlist")
+id: string
+}
+
+export interface MediaPlayCollectionResult {
+status: ("started" | "navigating")
+}
+
 export interface MediaPlayTrackPayload {
 trackId: string
 }
@@ -888,13 +901,23 @@ export interface MediaPreviousResult {
 accepted: boolean
 }
 
+export interface MediaQueueAddPayload {
+trackId: string
+position: ("next" | "end")
+}
+
+export interface MediaQueueAddResult {
+confirmed: boolean
+}
+
 export interface MediaSearchPayload {
 query: string
+kind?: ("all" | "songs" | "albums" | "artists" | "playlists")
 }
 
 export interface MediaSearchResult {
 /**
- * @maxItems 20
+ * @maxItems 30
  */
 results: {
 id: string
@@ -902,6 +925,7 @@ title: string
 subtitle: string
 artworkUrl: (string | null)
 durationSeconds: (number | null)
+kind?: ("song" | "video" | "album" | "artist" | "playlist")
 }[]
 }
 
@@ -935,6 +959,16 @@ volume: number
 
 export interface MediaSetVolumeResult {
 accepted: boolean
+}
+
+export interface MediaSleepTimerPayload {
+action: ("minutes" | "endOfTrack" | "cancel")
+minutes?: number
+}
+
+export interface MediaSleepTimerResult {
+endsAt: (number | null)
+endOfTrack: boolean
 }
 
 export interface MediaTogglePayload {
@@ -1063,13 +1097,16 @@ export interface CommandPayloads {
   'media.openPlayer': MediaOpenPlayerPayload;
   'media.pause': MediaPausePayload;
   'media.play': MediaPlayPayload;
+  'media.playCollection': MediaPlayCollectionPayload;
   'media.playTrack': MediaPlayTrackPayload;
   'media.previous': MediaPreviousPayload;
+  'media.queueAdd': MediaQueueAddPayload;
   'media.search': MediaSearchPayload;
   'media.seek': MediaSeekPayload;
   'media.setRepeat': MediaSetRepeatPayload;
   'media.setShuffle': MediaSetShufflePayload;
   'media.setVolume': MediaSetVolumePayload;
+  'media.sleepTimer': MediaSleepTimerPayload;
   'media.toggle': MediaTogglePayload;
   'monitor.subscribe': MonitorSubscribePayload;
   'monitor.unsubscribe': MonitorUnsubscribePayload;
@@ -1120,13 +1157,16 @@ export interface CommandResults {
   'media.openPlayer': MediaOpenPlayerResult;
   'media.pause': MediaPauseResult;
   'media.play': MediaPlayResult;
+  'media.playCollection': MediaPlayCollectionResult;
   'media.playTrack': MediaPlayTrackResult;
   'media.previous': MediaPreviousResult;
+  'media.queueAdd': MediaQueueAddResult;
   'media.search': MediaSearchResult;
   'media.seek': MediaSeekResult;
   'media.setRepeat': MediaSetRepeatResult;
   'media.setShuffle': MediaSetShuffleResult;
   'media.setVolume': MediaSetVolumeResult;
+  'media.sleepTimer': MediaSleepTimerResult;
   'media.toggle': MediaToggleResult;
   'monitor.subscribe': MonitorSubscribeResult;
   'monitor.unsubscribe': MonitorUnsubscribeResult;
