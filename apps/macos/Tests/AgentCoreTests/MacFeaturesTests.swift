@@ -1,4 +1,5 @@
 import AgentCore
+import AudioKit
 import Foundation
 import ProtocolKit
 import SecurityKit
