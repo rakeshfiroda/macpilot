@@ -1,4 +1,5 @@
 import Foundation
+import IOKit
 import IOKit.ps
 import IOKit.pwr_mgt
 
@@ -14,6 +15,7 @@ public final class MacPowerSystem: PowerSystem, @unchecked Sendable {
     private var onChange: (@Sendable () -> Void)?
     private var runLoopSource: CFRunLoopSource?
     private var thermalObserver: NSObjectProtocol?
+    private var health: (at: Date, percent: Int?, cycles: Int?)?
 
     public init() {}
 
@@ -32,12 +34,35 @@ public final class MacPowerSystem: PowerSystem, @unchecked Sendable {
                   let max = desc[kIOPSMaxCapacityKey] as? Int, max > 0 else { continue }
             let plugged = desc[kIOPSPowerSourceStateKey] as? String == kIOPSACPowerValue
             let minutes = (desc[kIOPSTimeToEmptyKey] as? Int).flatMap { $0 > 0 && !plugged ? $0 : nil }
+            let health = cachedHealth()
             return BatteryStatus(percent: Swift.max(0, Swift.min(100, current * 100 / max)),
                                  charging: desc[kIOPSIsChargingKey] as? Bool ?? false,
                                  pluggedIn: plugged,
-                                 minutesRemaining: minutes)
+                                 minutesRemaining: minutes,
+                                 healthPercent: health.healthPercent,
+                                 cycleCount: health.cycleCount)
         }
         return nil
+    }
+
+    /// Battery wear changes over weeks, so the registry is read at most every 10 minutes.
+    private func cachedHealth() -> (healthPercent: Int?, cycleCount: Int?) {
+        lock.lock()
+        defer { lock.unlock() }
+        let now = Date()
+        if let h = health, now.timeIntervalSince(h.at) < 600 { return (h.percent, h.cycles) }
+        var percent: Int?, cycles: Int?
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching("AppleSmartBattery"))
+        if service != 0 {
+            defer { IOObjectRelease(service) }
+            var props: Unmanaged<CFMutableDictionary>?
+            if IORegistryEntryCreateCFProperties(service, &props, kCFAllocatorDefault, 0) == KERN_SUCCESS,
+               let dict = props?.takeRetainedValue() as? [String: Any] {
+                (percent, cycles) = BatteryHealth.parse(dict)
+            }
+        }
+        health = (now, percent, cycles)
+        return (percent, cycles)
     }
 
     public func thermalState() -> ThermalLevel {

@@ -40,6 +40,18 @@ function toggleMic() {
   const want = !micMuted.value;
   void c.actIntent('input.mute', want, want ? 'audio.input.mute' : 'audio.input.unmute', {});
 }
+// Dark Mode: the Mac follows macOS's own switch; the tile shows the requested mode at once.
+const appearanceCap = computed(() => c.cap('display.appearance'));
+const dark = computed(
+  () =>
+    (c.intents.appearance as boolean | undefined) ??
+    (c.state.value.display?.appearance ? c.state.value.display.appearance === 'dark' : null),
+);
+function toggleAppearance() {
+  if (dark.value === null || c.pending.appearance) return;
+  const want = !dark.value;
+  void c.actIntent('appearance', want, 'system.setAppearance', { mode: want ? 'dark' : 'light' });
+}
 const lockCap = computed(() => c.cap('system.lock'));
 const displayCap = computed(() => c.cap('display.sleep'));
 const sleepCap = computed(() => c.cap('system.sleep'));
@@ -63,6 +75,7 @@ async function displayOff() {
 const tileError = computed(
   () =>
     c.errors['input.mute'] ??
+    c.errors.appearance ??
     c.errors.lock ??
     c.errors.display ??
     c.errors.keepAwake ??
@@ -108,6 +121,19 @@ const tileError = computed(
               <MpIcon :key="micMuted ? 'off' : 'on'" :name="micMuted ? 'mic-off' : 'mic'" />
             </Transition>
           </template>
+        </MpTile>
+        <MpTile
+          :title="dark ? 'Dark Mode' : 'Light Mode'"
+          :subtitle="dark === null ? 'Appearance' : dark ? 'Tap for Light' : 'Tap for Dark'"
+          :on="dark === true"
+          :pending="c.pending.appearance"
+          :disabled="!appearanceCap.enabled || dark === null"
+          :note="appearanceCap.note"
+          :label="dark ? 'Switch the Mac to Light Mode' : 'Switch the Mac to Dark Mode'"
+          data-testid="tile-appearance"
+          @press="toggleAppearance"
+        >
+          <template #icon><MpIcon name="appearance" /></template>
         </MpTile>
         <MpTile
           title="Lock Screen"

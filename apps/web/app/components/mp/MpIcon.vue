@@ -121,6 +121,10 @@ const paths: Record<string, string[]> = {
   queue: ['M4 6h12M4 12h12M4 18h8', 'M21 18V9', 'M19 18a2 2 0 1 0 0 .01'],
   eye: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
   refresh: ['M21 12a9 9 0 1 1-2.6-6.4L21 8', 'M21 3v5h-5'],
+  // Half-filled circle: Dark / Light mode.
+  appearance: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 3v18', 'M12 7h3.5M12 11h4.8M12 15h4.2'],
+  // Bookmark over a level: "remember the volume".
+  'speaker-save': ['M4 9v6h4l5 4V5L8 9H4z', 'M17 4h4v7l-2-1.5L17 11z'],
   list: ['M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01'],
   external: [
     'M15 3h6v6',

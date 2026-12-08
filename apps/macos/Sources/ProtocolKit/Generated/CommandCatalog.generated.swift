@@ -17,6 +17,8 @@ public enum CommandType: String, Sendable, CaseIterable, Codable {
     case audioInputSetVolume = "audio.input.setVolume"
     case audioInputUnmute = "audio.input.unmute"
     case audioOutputMute = "audio.output.mute"
+    case audioOutputRestoreVolume = "audio.output.restoreVolume"
+    case audioOutputSaveVolume = "audio.output.saveVolume"
     case audioOutputSelectDevice = "audio.output.selectDevice"
     case audioOutputSetVolume = "audio.output.setVolume"
     case audioOutputUnmute = "audio.output.unmute"
@@ -57,6 +59,7 @@ public enum CommandType: String, Sendable, CaseIterable, Codable {
     case systemKeepAwake = "system.keepAwake"
     case systemLock = "system.lock"
     case systemOpenURL = "system.openURL"
+    case systemSetAppearance = "system.setAppearance"
     case systemSleep = "system.sleep"
 }
 
@@ -91,6 +94,8 @@ public enum CommandCatalog {
         .audioInputSetVolume: CommandPolicy(type: .audioInputSetVolume, capability: "audio.input.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 64, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioInputUnmute: CommandPolicy(type: .audioInputUnmute, capability: "audio.input.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputMute: CommandPolicy(type: .audioOutputMute, capability: "audio.output.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .audioOutputRestoreVolume: CommandPolicy(type: .audioOutputRestoreVolume, capability: "audio.output.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
+        .audioOutputSaveVolume: CommandPolicy(type: .audioOutputSaveVolume, capability: "audio.output.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputSelectDevice: CommandPolicy(type: .audioOutputSelectDevice, capability: "audio.output.select", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 320, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputSetVolume: CommandPolicy(type: .audioOutputSetVolume, capability: "audio.output.volume", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 64, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .audioOutputUnmute: CommandPolicy(type: .audioOutputUnmute, capability: "audio.output.mute", risk: .low, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 16, idempotent: true, retry: .safe, audit: .none, cancellable: false),
@@ -131,6 +136,7 @@ public enum CommandCatalog {
         .systemKeepAwake: CommandPolicy(type: .systemKeepAwake, capability: "system.keepAwake", risk: .moderate, confirmation: .none, timeoutMs: 3000, maxPayloadBytes: 160, idempotent: true, retry: .safe, audit: .metadata, cancellable: false),
         .systemLock: CommandPolicy(type: .systemLock, capability: "system.lock", risk: .moderate, confirmation: .none, timeoutMs: 4000, maxPayloadBytes: 16, idempotent: true, retry: .never, audit: .metadata, cancellable: false),
         .systemOpenURL: CommandPolicy(type: .systemOpenURL, capability: "system.openURL", risk: .moderate, confirmation: .none, timeoutMs: 4000, maxPayloadBytes: 2300, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
+        .systemSetAppearance: CommandPolicy(type: .systemSetAppearance, capability: "display.appearance", risk: .low, confirmation: .none, timeoutMs: 8000, maxPayloadBytes: 64, idempotent: true, retry: .safe, audit: .none, cancellable: false),
         .systemSleep: CommandPolicy(type: .systemSleep, capability: "system.sleep", risk: .high, confirmation: .phone, timeoutMs: 5000, maxPayloadBytes: 16, idempotent: false, retry: .never, audit: .metadata, cancellable: false),
     ]
 
@@ -147,6 +153,8 @@ public enum CommandCatalog {
         .audioInputSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
         .audioInputUnmute: .object(properties: [:], required: []),
         .audioOutputMute: .object(properties: [:], required: []),
+        .audioOutputRestoreVolume: .object(properties: [:], required: []),
+        .audioOutputSaveVolume: .object(properties: [:], required: []),
         .audioOutputSelectDevice: .object(properties: ["deviceId": .string(minLength: 1, maxLength: 256, pattern: nil, enumValues: nil)], required: ["deviceId"]),
         .audioOutputSetVolume: .object(properties: ["volume": .integer(minimum: 0, maximum: 100)], required: ["volume"]),
         .audioOutputUnmute: .object(properties: [:], required: []),
@@ -155,7 +163,7 @@ public enum CommandCatalog {
         .automationDeleteSchedule: .object(properties: ["baseRevision": .integer(minimum: 0, maximum: 2147483647), "id": .string(minLength: nil, maxLength: nil, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", enumValues: nil)], required: ["id","baseRevision"]),
         .automationExecute: .object(properties: ["confirmed": .boolean, "sceneId": .string(minLength: nil, maxLength: nil, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", enumValues: nil)], required: ["sceneId"]),
         .automationList: .object(properties: [:], required: []),
-        .automationSaveScene: .object(properties: ["baseRevision": .integer(minimum: 0, maximum: 2147483647), "scene": .object(properties: ["icon": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["sparkles","moon","sun","cup","music","film","briefcase","code","home","lock","bolt","star","gamepad"]), "id": .string(minLength: nil, maxLength: nil, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", enumValues: nil), "name": .string(minLength: 1, maxLength: 40, pattern: nil, enumValues: nil), "steps": .array(items: .object(properties: ["continueOnError": .boolean, "payload": .anyObject(maxProperties: 6), "type": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["audio.output.setVolume","audio.output.mute","audio.output.unmute","audio.output.selectDevice","audio.input.setVolume","audio.input.mute","audio.input.unmute","audio.input.selectDevice","media.play","media.pause","media.toggle","media.next","media.previous","media.openPlayer","display.adjustBrightness","display.sleep","system.lock","system.keepAwake","system.sleep","system.openURL","apps.launch","apps.activate","apps.quit","automation.wait"])], required: ["type","payload"]), minItems: 1, maxItems: 12, uniqueItems: false)], required: ["id","name","icon","steps"])], required: ["scene","baseRevision"]),
+        .automationSaveScene: .object(properties: ["baseRevision": .integer(minimum: 0, maximum: 2147483647), "scene": .object(properties: ["icon": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["sparkles","moon","sun","cup","music","film","briefcase","code","home","lock","bolt","star","gamepad"]), "id": .string(minLength: nil, maxLength: nil, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", enumValues: nil), "name": .string(minLength: 1, maxLength: 40, pattern: nil, enumValues: nil), "steps": .array(items: .object(properties: ["continueOnError": .boolean, "payload": .anyObject(maxProperties: 6), "type": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["audio.output.setVolume","audio.output.mute","audio.output.unmute","audio.output.selectDevice","audio.output.saveVolume","audio.output.restoreVolume","audio.input.setVolume","audio.input.mute","audio.input.unmute","audio.input.selectDevice","media.play","media.pause","media.toggle","media.next","media.previous","media.openPlayer","display.adjustBrightness","display.sleep","system.lock","system.keepAwake","system.sleep","system.openURL","system.setAppearance","apps.launch","apps.activate","apps.quit","automation.wait"])], required: ["type","payload"]), minItems: 1, maxItems: 12, uniqueItems: false)], required: ["id","name","icon","steps"])], required: ["scene","baseRevision"]),
         .automationSaveSchedule: .object(properties: ["baseRevision": .integer(minimum: 0, maximum: 2147483647), "schedule": .object(properties: ["conditions": .object(properties: ["appRunning": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil), "betweenEnd": .string(minLength: nil, maxLength: nil, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", enumValues: nil), "betweenStart": .string(minLength: nil, maxLength: nil, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", enumValues: nil), "mediaPlaying": .boolean, "minBattery": .integer(minimum: 5, maximum: 100), "onlyWhileCharging": .boolean], required: []), "cooldownMinutes": .integer(minimum: 1, maximum: 1440), "enabled": .boolean, "id": .string(minLength: nil, maxLength: nil, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", enumValues: nil), "missed": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["skip","runOnWake"]), "name": .string(minLength: 0, maxLength: 40, pattern: nil, enumValues: nil), "sceneId": .string(minLength: nil, maxLength: nil, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", enumValues: nil), "trigger": .object(properties: ["at": .string(minLength: nil, maxLength: nil, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$", enumValues: nil), "batteryBelow": .integer(minimum: 5, maximum: 95), "bundleId": .string(minLength: 1, maxLength: 255, pattern: "^[A-Za-z0-9.-]+$", enumValues: nil), "charging": .boolean, "date": .string(minLength: nil, maxLength: nil, pattern: "^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$", enumValues: nil), "days": .array(items: .integer(minimum: 0, maximum: 6), minItems: nil, maxItems: 7, uniqueItems: true), "kind": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["time","battery","charging","appLaunched","appQuit","wake"]), "timeZone": .string(minLength: 1, maxLength: 64, pattern: "^[A-Za-z0-9_+/-]+$", enumValues: nil)], required: ["kind"])], required: ["id","sceneId","enabled","trigger","missed","cooldownMinutes"])], required: ["schedule","baseRevision"]),
         .browserActivateTab: .object(properties: ["tabId": .integer(minimum: 0, maximum: 2147483647)], required: ["tabId"]),
         .browserCloseTabs: .object(properties: ["tabIds": .array(items: .integer(minimum: 0, maximum: 2147483647), minItems: 1, maxItems: 50, uniqueItems: true)], required: ["tabIds"]),
@@ -187,6 +195,7 @@ public enum CommandCatalog {
         .systemKeepAwake: .object(properties: ["durationMinutes": .integer(minimum: 1, maximum: 1440), "enabled": .boolean, "minBatteryPercent": .integer(minimum: 5, maximum: 100), "onlyWhileCharging": .boolean], required: ["enabled"]),
         .systemLock: .object(properties: [:], required: []),
         .systemOpenURL: .object(properties: ["url": .string(minLength: 8, maxLength: 2048, pattern: "^https?://[^\\s]+$", enumValues: nil)], required: ["url"]),
+        .systemSetAppearance: .object(properties: ["mode": .string(minLength: nil, maxLength: nil, pattern: nil, enumValues: ["dark","light"])], required: ["mode"]),
         .systemSleep: .object(properties: [:], required: []),
     ]
 }

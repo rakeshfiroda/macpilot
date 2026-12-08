@@ -24,6 +24,13 @@ export const MacEvent = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('automation.approvalNeeded'), schedule: label }),
   z.object({ type: z.literal('battery.low'), percent: z.number().int().min(0).max(100) }),
+  z.object({ type: z.literal('battery.charged'), percent: z.number().int().min(0).max(100) }),
+  z.object({
+    type: z.literal('system.highCPU'),
+    percent: z.number().int().min(0).max(100),
+    minutes: z.number().int().min(1).max(120),
+  }),
+  z.object({ type: z.literal('system.lowStorage'), freeGB: z.number().int().min(0).max(100_000) }),
   z.object({
     type: z.literal('security.commandRefused'),
     reason: z.enum(['BAD_SIGNATURE', 'REPLAYED', 'UNTRUSTED_CONTROLLER', 'EXPIRED']),
@@ -105,6 +112,33 @@ export function messageFor(
         url: `${base}/power`,
         tag: `battery:${mac.id}`,
         urgency: event.percent <= 10 ? 'high' : 'normal',
+      };
+    case 'battery.charged':
+      return {
+        category: 'battery',
+        title: `${mac.name} is charged to ${event.percent}%`,
+        body: 'You can unplug it now.',
+        url: `${base}/power`,
+        tag: `battery:${mac.id}`,
+        urgency: 'normal',
+      };
+    case 'system.highCPU':
+      return {
+        category: 'battery',
+        title: `${mac.name} has been busy for ${event.minutes} minutes`,
+        body: `The processor averaged ${event.percent}%. Open Monitor to see which apps are using it.`,
+        url: `${base}/monitor`,
+        tag: `cpu:${mac.id}`,
+        urgency: 'normal',
+      };
+    case 'system.lowStorage':
+      return {
+        category: 'battery',
+        title: `${mac.name} is low on storage`,
+        body: `Only ${event.freeGB} GB is free. macOS may slow down or stop updating when the disk is nearly full.`,
+        url: `${base}/monitor`,
+        tag: `storage:${mac.id}`,
+        urgency: 'normal',
       };
     case 'security.commandRefused':
       return {

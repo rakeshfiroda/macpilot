@@ -24,6 +24,8 @@ const actions = computed(() =>
         icon: muted ? 'mic-off' : 'mic',
       });
     }
+    if (id === 'darkMode' && c.intents.appearance !== undefined)
+      info.label = c.intents.appearance === true ? 'Light Mode' : 'Dark Mode';
     if (id === 'mute' && c.intents['output.mute'] !== undefined) {
       const muted = c.intents['output.mute'] === true;
       Object.assign(info, {
@@ -85,6 +87,14 @@ async function run(id: FavoriteActionId) {
           {},
         );
       }
+      case 'darkMode': {
+        // Same intent key as the Dark Mode tile, so both show the requested mode at once.
+        const dark =
+          (c.intents.appearance as boolean | undefined) ?? s.display?.appearance === 'dark';
+        return c.actIntent('appearance', !dark, 'system.setAppearance', {
+          mode: dark ? 'light' : 'dark',
+        });
+      }
       case 'youtube':
         return c.act(k, 'media.openPlayer', {});
     }
@@ -98,6 +108,11 @@ function tileState(id: FavoriteActionId) {
     const muted =
       (c.intents['output.mute'] as boolean | undefined) ?? c.state.value.audio?.output?.muted;
     return { pending: c.pending['output.mute'] === true, on: muted === true };
+  }
+  if (id === 'darkMode') {
+    const dark =
+      (c.intents.appearance as boolean | undefined) ?? c.state.value.display?.appearance === 'dark';
+    return { pending: c.pending.appearance === true, on: dark };
   }
   if (id === 'micMute') {
     const muted =

@@ -115,6 +115,27 @@ const limits = [10, 20, 50] as const;
     </section>
     <UiNotice v-else-if="c.ready.value" tone="info">This Mac has no battery.</UiNotice>
 
+    <MpGroup
+      v-if="battery && (battery.healthPercent != null || battery.cycleCount != null)"
+      footer="Health is the battery's full charge compared with when it was new, as the battery reports it."
+      data-testid="battery-health"
+    >
+      <MpRow
+        v-if="battery.healthPercent != null"
+        label="Battery health"
+        :value="`${battery.healthPercent}%`"
+        icon="battery"
+        icon-bg="#34c759"
+      />
+      <MpRow
+        v-if="battery.cycleCount != null"
+        label="Charge cycles"
+        :value="String(battery.cycleCount)"
+        icon="refresh"
+        icon-bg="#8e8e93"
+      />
+    </MpGroup>
+
     <MpGroup>
       <MpRow
         label="Temperature"

@@ -119,6 +119,11 @@ percent?: number
 charging?: boolean
 pluggedIn?: boolean
 minutesRemaining?: (number | null)
+/**
+ * Full-charge capacity as a percentage of design capacity, read from the battery's own registry entry.
+ */
+healthPercent?: (number | null)
+cycleCount?: (number | null)
 })
 thermalState?: ("nominal" | "fair" | "serious" | "critical")
 keepAwake?: {
@@ -144,6 +149,16 @@ freeBytes?: number
 totalBytes?: number
 }
 uptimeSeconds?: (number | null)
+/**
+ * The busiest apps of the signed-in user, helpers counted with their app. Sampled only while a phone watches Monitor.
+ * 
+ * @maxItems 5
+ */
+topApps?: {
+name: string
+cpuPercent: number
+memoryBytes: number
+}[]
 }
 apps?: {
 /**
@@ -160,6 +175,10 @@ accessibility?: boolean
 }
 display?: {
 hasBuiltIn?: boolean
+/**
+ * macOS appearance, followed live.
+ */
+appearance?: ("dark" | "light")
 }
 capabilities?: CapabilityMap
 media?: {
@@ -426,6 +445,24 @@ export interface AudioOutputMuteResult {
 muted: boolean
 }
 
+export interface AudioOutputRestoreVolumePayload {
+
+}
+
+export interface AudioOutputRestoreVolumeResult {
+volume: number
+muted: boolean
+}
+
+export interface AudioOutputSaveVolumePayload {
+
+}
+
+export interface AudioOutputSaveVolumeResult {
+volume: number
+muted: boolean
+}
+
 export interface AudioOutputSelectDevicePayload {
 deviceId: string
 }
@@ -503,7 +540,7 @@ icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "c
  * @maxItems 12
  */
 steps: [{
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -512,7 +549,7 @@ payload: {
 }
 continueOnError?: boolean
 }, ...({
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -605,7 +642,7 @@ icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "c
  * @maxItems 12
  */
 steps: [{
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -614,7 +651,7 @@ payload: {
 }
 continueOnError?: boolean
 }, ...({
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -971,6 +1008,14 @@ export interface SystemOpenURLResult {
 opened: boolean
 }
 
+export interface SystemSetAppearancePayload {
+mode: ("dark" | "light")
+}
+
+export interface SystemSetAppearanceResult {
+mode: ("dark" | "light")
+}
+
 export interface SystemSleepPayload {
 
 }
@@ -991,6 +1036,8 @@ export interface CommandPayloads {
   'audio.input.setVolume': AudioInputSetVolumePayload;
   'audio.input.unmute': AudioInputUnmutePayload;
   'audio.output.mute': AudioOutputMutePayload;
+  'audio.output.restoreVolume': AudioOutputRestoreVolumePayload;
+  'audio.output.saveVolume': AudioOutputSaveVolumePayload;
   'audio.output.selectDevice': AudioOutputSelectDevicePayload;
   'audio.output.setVolume': AudioOutputSetVolumePayload;
   'audio.output.unmute': AudioOutputUnmutePayload;
@@ -1031,6 +1078,7 @@ export interface CommandPayloads {
   'system.keepAwake': SystemKeepAwakePayload;
   'system.lock': SystemLockPayload;
   'system.openURL': SystemOpenURLPayload;
+  'system.setAppearance': SystemSetAppearancePayload;
   'system.sleep': SystemSleepPayload;
 }
 export interface CommandResults {
@@ -1045,6 +1093,8 @@ export interface CommandResults {
   'audio.input.setVolume': AudioInputSetVolumeResult;
   'audio.input.unmute': AudioInputUnmuteResult;
   'audio.output.mute': AudioOutputMuteResult;
+  'audio.output.restoreVolume': AudioOutputRestoreVolumeResult;
+  'audio.output.saveVolume': AudioOutputSaveVolumeResult;
   'audio.output.selectDevice': AudioOutputSelectDeviceResult;
   'audio.output.setVolume': AudioOutputSetVolumeResult;
   'audio.output.unmute': AudioOutputUnmuteResult;
@@ -1085,6 +1135,7 @@ export interface CommandResults {
   'system.keepAwake': SystemKeepAwakeResult;
   'system.lock': SystemLockResult;
   'system.openURL': SystemOpenURLResult;
+  'system.setAppearance': SystemSetAppearanceResult;
   'system.sleep': SystemSleepResult;
 }
 export type CommandType = keyof CommandPayloads;

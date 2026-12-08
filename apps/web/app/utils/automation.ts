@@ -40,7 +40,8 @@ export type StepEditor =
   | 'direction'
   | 'keepAwake'
   | 'outputDevice'
-  | 'inputDevice';
+  | 'inputDevice'
+  | 'appearance';
 
 export interface StepKind {
   type: StepType;
@@ -89,6 +90,24 @@ export const STEP_KINDS: readonly StepKind[] = [
     editor: 'outputDevice',
     defaults: { deviceId: '' },
     capability: 'audio.output.select',
+  },
+  {
+    type: 'audio.output.saveVolume',
+    group: 'Sound',
+    title: 'Remember the volume',
+    icon: 'speaker-save',
+    editor: 'none',
+    defaults: {},
+    capability: 'audio.output.volume',
+  },
+  {
+    type: 'audio.output.restoreVolume',
+    group: 'Sound',
+    title: 'Restore the remembered volume',
+    icon: 'refresh',
+    editor: 'none',
+    defaults: {},
+    capability: 'audio.output.volume',
   },
   {
     type: 'audio.input.setVolume',
@@ -188,6 +207,15 @@ export const STEP_KINDS: readonly StepKind[] = [
     editor: 'direction',
     defaults: { direction: 'down' },
     capability: 'display.brightness',
+  },
+  {
+    type: 'system.setAppearance',
+    group: 'Mac',
+    title: 'Dark or Light Mode',
+    icon: 'appearance',
+    editor: 'appearance',
+    defaults: { mode: 'dark' },
+    capability: 'display.appearance',
   },
   {
     type: 'system.keepAwake',
@@ -301,6 +329,8 @@ export function stepText(
       }
     case 'automation.wait':
       return `Wait ${p.seconds} s`;
+    case 'system.setAppearance':
+      return p.mode === 'light' ? 'Turn on Light Mode' : 'Turn on Dark Mode';
     case 'audio.output.selectDevice':
       return 'Switch sound output';
     case 'audio.input.selectDevice':
@@ -425,6 +455,7 @@ export const GAME_MODE_PRESETS: ReadonlyArray<{
     name: GAME_MODE_NAME,
     icon: 'gamepad',
     steps: [
+      { type: 'audio.output.saveVolume', payload: {}, continueOnError: true },
       { type: 'apps.quit', payload: { bundleId: GAME_APPS.chrome }, continueOnError: true },
       { type: 'apps.quit', payload: { bundleId: GAME_APPS.claude }, continueOnError: true },
       { type: 'apps.quit', payload: { bundleId: GAME_APPS.vscode }, continueOnError: true },
@@ -441,10 +472,21 @@ export const GAME_MODE_PRESETS: ReadonlyArray<{
       { type: 'apps.launch', payload: { bundleId: GAME_APPS.chrome }, continueOnError: true },
       { type: 'apps.launch', payload: { bundleId: GAME_APPS.claude }, continueOnError: true },
       { type: 'apps.launch', payload: { bundleId: GAME_APPS.vscode }, continueOnError: true },
-      { type: 'audio.output.setVolume', payload: { volume: 50 } },
+      { type: 'audio.output.restoreVolume', payload: {} },
     ],
   },
 ];
+
+/** Steps an older Mac app (before the remembered volume) accepts in place of the new ones. */
+export function legacyGameModeSteps(steps: readonly SceneStep[]): SceneStep[] {
+  return steps.flatMap((s): SceneStep[] =>
+    s.type === 'audio.output.saveVolume'
+      ? []
+      : s.type === 'audio.output.restoreVolume'
+        ? [{ type: 'audio.output.setVolume', payload: { volume: 50 } }]
+        : [s],
+  );
+}
 
 /** Names for the apps in the presets, for when the Mac's app list hasn't loaded. */
 export const GAME_APP_NAMES: Record<string, string> = {
@@ -461,12 +503,16 @@ export const hasGameMode = (scenes: readonly Scene[]) =>
 export function gameModeScenes(
   icon: Scene['icon'] = 'gamepad',
   makeId: () => string = newId,
+  legacy = false,
 ): Scene[] {
   return GAME_MODE_PRESETS.map((p) => ({
     id: makeId(),
     name: p.name,
     icon,
-    steps: p.steps.map((st) => ({ ...st, payload: { ...st.payload } })),
+    steps: (legacy ? legacyGameModeSteps(p.steps) : p.steps).map((st) => ({
+      ...st,
+      payload: { ...st.payload },
+    })),
   }));
 }
 

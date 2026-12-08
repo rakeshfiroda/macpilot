@@ -11,8 +11,9 @@ export const PUSH_KINDS = [
   },
   {
     id: 'battery',
-    label: 'Low battery',
-    detail: 'The Mac drops below its battery threshold and isn’t charging.',
+    label: 'Battery & Mac health',
+    detail:
+      'Low battery, charged, a long stretch of high processor use, or low storage (each can be switched off on the Mac).',
     icon: 'battery',
     iconBg: '#34c759',
   },

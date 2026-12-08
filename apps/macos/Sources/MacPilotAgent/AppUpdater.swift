@@ -210,8 +210,11 @@ final class AppUpdater: ObservableObject {
         do {
             try run("/usr/bin/codesign", ["--force", "--sign", identity, "--options", "runtime", "--timestamp=none",
                                           "--identifier", "dev.macpilot.host", host])
+            // Builds that ship entitlements (Apple Events for Dark Mode) keep them when re-signed.
+            let entitlements = app.appendingPathComponent("Contents/Resources/MacPilot.entitlements")
+            let extra = FileManager.default.fileExists(atPath: entitlements.path) ? ["--entitlements", entitlements.path] : []
             try run("/usr/bin/codesign", ["--force", "--sign", identity, "--options", "runtime", "--timestamp=none",
-                                          "--identifier", "dev.macpilot.agent", app.path])
+                                          "--identifier", "dev.macpilot.agent"] + extra + [app.path])
             try run("/usr/bin/codesign", ["--verify", "--strict", app.path])
         } catch UpdateError.install(let detail) {
             throw UpdateError.signingFailed(detail)

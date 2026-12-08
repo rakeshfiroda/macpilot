@@ -191,6 +191,22 @@
                     "null"
                   ],
                   "minimum": 0
+                },
+                "healthPercent": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 150,
+                  "description": "Full-charge capacity as a percentage of design capacity, read from the battery's own registry entry."
+                },
+                "cycleCount": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
                 }
               }
             }
@@ -312,6 +328,35 @@
             "null"
           ],
           "minimum": 0
+        },
+        "topApps": {
+          "type": "array",
+          "maxItems": 5,
+          "description": "The busiest apps of the signed-in user, helpers counted with their app. Sampled only while a phone watches Monitor.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "cpuPercent",
+              "memoryBytes"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "cpuPercent": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "memoryBytes": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
         }
       }
     },
@@ -362,6 +407,13 @@
       "properties": {
         "hasBuiltIn": {
           "type": "boolean"
+        },
+        "appearance": {
+          "enum": [
+            "dark",
+            "light"
+          ],
+          "description": "macOS appearance, followed live."
         }
       }
     },

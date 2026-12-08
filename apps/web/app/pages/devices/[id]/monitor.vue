@@ -12,6 +12,10 @@ const cap = computed(() => c.cap('monitor.live'));
 const battery = computed(() => c.state.value.power?.battery ?? null);
 const thermal = computed(() => c.state.value.power?.thermalState ?? null);
 
+// Older Mac apps don't send topApps; the card then stays hidden.
+const topApps = computed(() => (live.value ? (m.value?.topApps ?? null) : null));
+const cpuText = (p: number) => (p < 0.1 ? '<0.1%' : `${p >= 10 ? Math.round(p) : p.toFixed(1)}%`);
+
 const memPct = computed(() => {
   const x = m.value?.memory;
   return x?.totalBytes ? Math.round(((x.usedBytes ?? 0) / x.totalBytes) * 100) : null;
@@ -108,6 +112,26 @@ const statusText = computed(() =>
         </span>
       </div>
     </div>
+
+    <MpGroup
+      v-if="topApps"
+      title="Busiest apps"
+      footer="Your apps only, with their helpers counted together. Processor share of the whole Mac."
+      data-testid="top-apps"
+    >
+      <p v-if="!topApps.length" class="px-4 py-3 text-[15px] text-text-2">Measuring…</p>
+      <div
+        v-for="a in topApps"
+        :key="a.name"
+        class="flex min-h-11 items-center gap-3 px-4 py-2 text-[15px]"
+      >
+        <span class="min-w-0 flex-1 truncate">{{ a.name }}</span>
+        <span class="w-14 text-right text-text-2 tabular-nums">{{
+          formatBytes(a.memoryBytes)
+        }}</span>
+        <span class="w-14 text-right font-semibold tabular-nums">{{ cpuText(a.cpuPercent) }}</span>
+      </div>
+    </MpGroup>
 
     <MpGroup>
       <MpRow

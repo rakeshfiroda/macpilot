@@ -1,0 +1,21 @@
+{
+  "type": "audio.output.saveVolume",
+  "summary": "Remember the current output volume and mute state, so a later step can put them back.",
+  "capability": "audio.output.volume",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": { "type": "object", "additionalProperties": false, "properties": {} },
+  "result": {
+    "type": "object", "additionalProperties": false, "required": ["volume", "muted"],
+    "properties": {
+      "volume": { "type": "integer", "minimum": 0, "maximum": 100 },
+      "muted": { "type": "boolean" }
+    }
+  }
+}

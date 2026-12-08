@@ -27,6 +27,8 @@ mkdir -p "$OUT/Contents/MacOS" "$OUT/Contents/Resources"
 cp "$BIN" "$OUT/Contents/MacOS/MacPilot"
 # Chrome native messaging host; the agent only accepts connections from this exact file.
 cp "$BIN_DIR/MacPilotHost" "$OUT/Contents/MacOS/MacPilotHost"
+# Shipped inside the app so the in-app updater re-signs updates with the same entitlements.
+cp MacPilot.entitlements "$OUT/Contents/Resources/MacPilot.entitlements"
 if [ -f "$EXT/manifest.json" ]; then
   cp -R "$EXT" "$OUT/Contents/Resources/ChromeExtension"
 else
@@ -49,6 +51,7 @@ cat > "$OUT/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>MacPilot switches Dark Mode on and off when you ask from your phone.</string>
 </dict>
 </plist>
 PLIST

@@ -28,10 +28,16 @@ public struct SystemServices: Sendable {
     public let clipboard: ClipboardSystem
     public let clipboardHistory: ClipboardHistorySource
     public let urls: URLOpener
+    public let appearance: AppearanceSystem
+    public let savedVolume: SavedVolumeStore
 
     public init(power: PowerSystem, keys: KeyEventSystem, monitor: MonitorSystem, apps: AppsSystem, browser: BrowserSystem,
                 clipboard: ClipboardSystem = NoClipboard(), urls: URLOpener = NoURLOpener(),
-                clipboardHistory: ClipboardHistorySource = NoClipboardHistory()) {
+                clipboardHistory: ClipboardHistorySource = NoClipboardHistory(),
+                appearance: AppearanceSystem = NoAppearance(),
+                savedVolume: SavedVolumeStore = MemorySavedVolumeStore()) {
+        self.appearance = appearance
+        self.savedVolume = savedVolume
         self.power = power
         self.keys = keys
         self.monitor = monitor
@@ -135,7 +141,19 @@ public actor CommandRouter {
         CapabilityInputs(output: audio.status(.output), input: audio.status(.input),
                          accessibility: system.keys.accessibilityTrusted(),
                          hasBuiltInDisplay: system.keys.hasBuiltInDisplay(), paused: isPaused,
-                         browser: system.browser.status(), clipboard: clipboardPolicy)
+                         browser: system.browser.status(), clipboard: clipboardPolicy,
+                         appearance: system.appearance.availability())
+    }
+
+    /// `expected` covers the moment right after a change, before macOS has written the new value.
+    func appearanceChanges(expected: Appearance? = nil) -> [String: JSONValue] {
+        guard let mode = expected ?? system.appearance.current() else { return [:] }
+        return ["display.appearance": .string(mode.rawValue)]
+    }
+
+    /// Called when the Mac's appearance changes (from the Mac itself or a command).
+    public func refreshAppearance() async -> [StateMessage] {
+        await publish(appearanceChanges(), now: clock())
     }
 
     func audioChanges() -> [String: JSONValue] {
@@ -159,8 +177,10 @@ public actor CommandRouter {
     }
 
     func environmentChanges() -> [String: JSONValue] {
-        StateMapping.environment(accessibility: system.keys.accessibilityTrusted(),
-                                 hasBuiltInDisplay: system.keys.hasBuiltInDisplay())
+        var out = StateMapping.environment(accessibility: system.keys.accessibilityTrusted(),
+                                           hasBuiltInDisplay: system.keys.hasBuiltInDisplay())
+        out.merge(appearanceChanges()) { a, _ in a }
+        return out
     }
 
     /// Publishes `changes` and, if the capability map changed, a new snapshot.

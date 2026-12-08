@@ -51,6 +51,10 @@ const direction = computed({
   get: () => (p.value.direction === 'up' ? 'up' : 'down') as 'up' | 'down',
   set: (v: 'up' | 'down') => set('direction', v),
 });
+const mode = computed({
+  get: () => (p.value.mode === 'light' ? 'light' : 'dark') as 'dark' | 'light',
+  set: (v: 'dark' | 'light') => set('mode', v),
+});
 const seconds = computed(() => Number(p.value.seconds) || 1);
 const urlInvalid = computed(
   () =>
@@ -162,6 +166,16 @@ const field =
       :options="[
         { value: 'down', label: 'Down' },
         { value: 'up', label: 'Up' },
+      ]"
+    />
+
+    <MpSegmented
+      v-else-if="kind.editor === 'appearance'"
+      v-model="mode"
+      label="Appearance"
+      :options="[
+        { value: 'dark', label: 'Dark' },
+        { value: 'light', label: 'Light' },
       ]"
     />
 

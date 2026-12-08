@@ -162,6 +162,7 @@ public enum AutomationRules {
     /// tab closing, the automation commands themselves (no nested scenes).
     public static let stepTypes: Set<String> = [
         "audio.output.setVolume", "audio.output.mute", "audio.output.unmute", "audio.output.selectDevice",
+        "audio.output.saveVolume", "audio.output.restoreVolume", "system.setAppearance",
         "audio.input.setVolume", "audio.input.mute", "audio.input.unmute", "audio.input.selectDevice",
         "media.play", "media.pause", "media.toggle", "media.next", "media.previous", "media.openPlayer",
         "display.adjustBrightness", "display.sleep", "system.lock", "system.keepAwake", "system.sleep", "system.openURL",

@@ -63,6 +63,15 @@ final class AgentController: ObservableObject {
     @Published private(set) var batteryNotifyBelow: Int = UserDefaults.standard.object(forKey: "notify.batteryBelow") as? Int
         ?? BatteryAlert.defaultThreshold
     private lazy var batteryAlert = BatteryAlert(threshold: batteryNotifyBelow)
+    /// Charge level that sends "charged" (0 = off), and the two Mac health alerts.
+    @Published private(set) var chargedNotifyAt: Int = UserDefaults.standard.object(forKey: "notify.chargedAt") as? Int
+        ?? ChargedAlert.defaultTarget
+    @Published private(set) var highCPUNotify: Bool = UserDefaults.standard.object(forKey: "notify.highCPU") as? Bool ?? true
+    @Published private(set) var lowStorageNotify: Bool = UserDefaults.standard.object(forKey: "notify.lowStorage") as? Bool ?? true
+    private lazy var chargedAlert = ChargedAlert(target: chargedNotifyAt)
+    private lazy var highCPUAlert = HighCPUAlert(enabled: highCPUNotify)
+    private lazy var lowStorageAlert = LowStorageAlert(enabled: lowStorageNotify)
+    private var slowTicks = 0
     private var refusals = RefusalCoalescer()
     private var historyCountTimer: Timer?
 
@@ -71,6 +80,8 @@ final class AgentController: ObservableObject {
     private let clipboard = MacClipboardSystem()
     private let clipboardHistory = MacClipboardHistory()
     private let urlOpener = MacURLOpener()
+    private let appearance = MacAppearanceSystem()
+    private let savedVolume = DefaultsSavedVolumeStore()
 
     private let secrets: SecretStore = KeychainSecretStore()
     private var key: DeviceKey?
@@ -91,7 +102,8 @@ final class AgentController: ObservableObject {
     private var responsiveActivity: NSObjectProtocol?
     private var system: SystemServices {
         SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: chrome,
-                       clipboard: clipboard, urls: urlOpener, clipboardHistory: clipboardHistory)
+                       clipboard: clipboard, urls: urlOpener, clipboardHistory: clipboardHistory,
+                       appearance: appearance, savedVolume: savedVolume)
     }
     private var monitorTimer: Timer?
     private var slowTimer: Timer?
@@ -131,6 +143,12 @@ final class AgentController: ObservableObject {
             Task { @MainActor [weak self] in await self?.powerChanged() }
         }
         startBrowserLink()
+        appearance.startObserving { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let router = self?.router else { return }
+                self?.publish(await router.refreshAppearance())
+            }
+        }
         apps.startObserving { [weak self] in
             Task { @MainActor [weak self] in self?.appsChanged() }
         }
@@ -342,6 +360,7 @@ final class AgentController: ObservableObject {
     private func powerChanged() async {
         battery = power.battery()
         if let percent = batteryAlert.observe(battery) { report(.batteryLow(percent: percent)) }
+        if let percent = chargedAlert.observe(battery) { report(.batteryCharged(percent: percent)) }
         guard let router else { return }
         publish(await router.refreshPower())
         await syncFromRouter()
@@ -461,7 +480,14 @@ final class AgentController: ObservableObject {
     }
 
     private func slowTick() async {
-        if let pending = refusals.flush(now: currentTimeMillis()) { report(pending) }
+        let now = currentTimeMillis()
+        if let pending = refusals.flush(now: now) { report(pending) }
+        // One cheap host_statistics read a minute; the disk every 10 minutes.
+        if let event = highCPUAlert.observe(minuteAverage: monitor.cpuAverageSinceLastCheck(), now: now) { report(event) }
+        if slowTicks % 10 == 0, let event = lowStorageAlert.observe(freeBytes: monitor.diskFreeBytes().map { Int64(clamping: $0) }, now: now) {
+            report(event)
+        }
+        slowTicks += 1
         accessibilityTrusted = keys.accessibilityTrusted()
         builtInDisplay = keys.refreshDisplays()
         await powerChanged()
@@ -489,6 +515,7 @@ final class AgentController: ObservableObject {
         monitorTimer?.invalidate()
         monitorTimer = nil
         monitorLive = false
+        monitor.resetTopApps()
     }
 
     private func monitorTick() async {
@@ -645,6 +672,24 @@ final class AgentController: ObservableObject {
         batteryNotifyBelow = value
         UserDefaults.standard.set(value, forKey: "notify.batteryBelow")
         batteryAlert = BatteryAlert(threshold: value)
+    }
+
+    func setChargedNotifyAt(_ value: Int) {
+        chargedNotifyAt = value
+        UserDefaults.standard.set(value, forKey: "notify.chargedAt")
+        chargedAlert = ChargedAlert(target: value)
+    }
+
+    func setHighCPUNotify(_ on: Bool) {
+        highCPUNotify = on
+        UserDefaults.standard.set(on, forKey: "notify.highCPU")
+        highCPUAlert.enabled = on
+    }
+
+    func setLowStorageNotify(_ on: Bool) {
+        lowStorageNotify = on
+        UserDefaults.standard.set(on, forKey: "notify.lowStorage")
+        lowStorageAlert.enabled = on
     }
 
     func setClipboardPolicy(_ policy: ClipboardPolicy) {

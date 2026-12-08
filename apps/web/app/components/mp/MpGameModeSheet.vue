@@ -18,8 +18,8 @@ const missing = (scenes: Scene[]) =>
     (s) => !a.scenes.value.some((x) => x.name.trim().toLowerCase() === s.name.toLowerCase()),
   );
 
-async function saveAll(icon: Scene['icon']) {
-  for (const s of missing(gameModeScenes(icon))) {
+async function saveAll(icon: Scene['icon'], legacy = false) {
+  for (const s of missing(gameModeScenes(icon, undefined, legacy))) {
     const o = await a.saveScene(s);
     if (o.status !== 'succeeded') return o;
   }
@@ -32,8 +32,9 @@ async function add() {
   error.value = '';
   try {
     let failed = await saveAll('gamepad');
-    // A Mac app from before the gamepad icon refuses it; the same scenes with a bolt still work.
-    if (failed?.error?.code === 'INVALID_PAYLOAD') failed = await saveAll('bolt');
+    // An older Mac app refuses the gamepad icon or the remembered-volume steps; the same scenes
+    // with a bolt and a fixed volume still work there.
+    if (failed?.error?.code === 'INVALID_PAYLOAD') failed = await saveAll('bolt', true);
     if (failed) error.value = failureMessage(failed);
     else emit('done');
   } finally {

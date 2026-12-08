@@ -42,6 +42,37 @@ extension CommandRouter {
                 try audio.setMuted(mute, scope: scope)
                 return await succeed(id, ["muted": .bool(audio.status(scope).muted ?? mute)], changes: audioChanges())
 
+            case .audioOutputSaveVolume:
+                let status = audio.status(.output)
+                guard status.hasDevice, let volume = status.volume else { throw AudioError.volumeNotSettable }
+                let saved = SavedVolume(volume: volume, muted: status.muted ?? false)
+                system.savedVolume.save(saved)
+                return RouterOutput(results: [result(id, .succeeded, result: ["volume": .number(Double(saved.volume)), "muted": .bool(saved.muted)])])
+
+            case .audioOutputRestoreVolume:
+                guard let saved = system.savedVolume.load() else { throw SystemControlError.nothingSaved }
+                guard audio.status(.output).volumeSettable else { throw AudioError.volumeNotSettable }
+                // Level first, then mute, so restoring "muted at 40" doesn't blast at 40 for a moment.
+                if saved.muted, audio.status(.output).muteSettable { try audio.setMuted(true, scope: .output) }
+                try audio.setVolume(saved.volume, scope: .output)
+                if !saved.muted, audio.status(.output).muteSettable { try audio.setMuted(false, scope: .output) }
+                let status = audio.status(.output)
+                return await succeed(id, ["volume": .number(Double(status.volume ?? saved.volume)),
+                                          "muted": .bool(status.muted ?? saved.muted)], changes: audioChanges())
+
+            case .systemSetAppearance:
+                guard let raw = p["mode"]?.stringValue, let mode = Appearance(rawValue: raw) else { return invalid(id, "Choose dark or light.") }
+                guard system.appearance.availability() != .unavailable else { throw SystemControlError.unsupported }
+                do {
+                    try system.appearance.set(mode)
+                } catch let error as SystemControlError {
+                    // A refusal changes the capability map (PERMISSION_REQUIRED), so publish it too.
+                    var out = RouterOutput(results: [result(id, Self.status(for: error), error: Self.commandError(for: error))])
+                    out.state = await publish(appearanceChanges(), now: clock())
+                    return out
+                }
+                return await succeed(id, ["mode": .string(mode.rawValue)], changes: appearanceChanges(expected: mode))
+
             case .audioOutputSelectDevice, .audioInputSelectDevice:
                 let scope: AudioScope = type == .audioOutputSelectDevice ? .output : .input
                 guard let uid = p["deviceId"]?.stringValue else { return invalid(id, "Missing device.") }
@@ -297,8 +328,9 @@ extension CommandRouter {
 
     static func status(for error: SystemControlError) -> CommandStatus {
         switch error {
-        case .accessibilityRequired: return .permissionDenied
+        case .accessibilityRequired, .automationDenied: return .permissionDenied
         case .unsupported: return .unsupported
+        case .nothingSaved: return .rejected
         case .appNotFound, .appNotRunning, .protectedApp: return .rejected
         case .failed: return .failed
         }
@@ -309,6 +341,14 @@ extension CommandRouter {
         case .accessibilityRequired:
             return CommandError(code: "PERMISSION_REQUIRED",
                                 message: "Allow MacPilot in System Settings › Privacy & Security › Accessibility on the Mac.",
+                                retryable: false)
+        case .automationDenied:
+            return CommandError(code: "PERMISSION_REQUIRED",
+                                message: "Allow MacPilot to control System Events in System Settings › Privacy & Security › Automation on the Mac.",
+                                retryable: false)
+        case .nothingSaved:
+            return CommandError(code: "NOTHING_SAVED",
+                                message: "No volume has been remembered yet. Add a “Remember the volume” step before this one.",
                                 retryable: false)
         case .unsupported:
             return CommandError(code: "UNSUPPORTED", message: "This Mac does not support that.", retryable: false)

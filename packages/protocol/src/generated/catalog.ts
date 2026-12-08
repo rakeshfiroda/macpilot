@@ -152,6 +152,30 @@ export const COMMAND_CATALOG: Readonly<Record<CommandType, CommandPolicy>> = Obj
     "audit": "none",
     "cancellable": false
   },
+  "audio.output.restoreVolume": {
+    "type": "audio.output.restoreVolume",
+    "capability": "audio.output.volume",
+    "risk": "low",
+    "confirmation": "none",
+    "timeoutMs": 3000,
+    "maxPayloadBytes": 16,
+    "idempotent": true,
+    "retry": "safe",
+    "audit": "none",
+    "cancellable": false
+  },
+  "audio.output.saveVolume": {
+    "type": "audio.output.saveVolume",
+    "capability": "audio.output.volume",
+    "risk": "low",
+    "confirmation": "none",
+    "timeoutMs": 3000,
+    "maxPayloadBytes": 16,
+    "idempotent": true,
+    "retry": "safe",
+    "audit": "none",
+    "cancellable": false
+  },
   "audio.output.selectDevice": {
     "type": "audio.output.selectDevice",
     "capability": "audio.output.select",
@@ -632,6 +656,18 @@ export const COMMAND_CATALOG: Readonly<Record<CommandType, CommandPolicy>> = Obj
     "audit": "metadata",
     "cancellable": false
   },
+  "system.setAppearance": {
+    "type": "system.setAppearance",
+    "capability": "display.appearance",
+    "risk": "low",
+    "confirmation": "none",
+    "timeoutMs": 8000,
+    "maxPayloadBytes": 64,
+    "idempotent": true,
+    "retry": "safe",
+    "audit": "none",
+    "cancellable": false
+  },
   "system.sleep": {
     "type": "system.sleep",
     "capability": "system.sleep",
@@ -658,6 +694,8 @@ export const PAYLOAD_VALIDATORS = {
   'audio.input.setVolume': v.payload_audio_input_setVolume,
   'audio.input.unmute': v.payload_audio_input_unmute,
   'audio.output.mute': v.payload_audio_output_mute,
+  'audio.output.restoreVolume': v.payload_audio_output_restoreVolume,
+  'audio.output.saveVolume': v.payload_audio_output_saveVolume,
   'audio.output.selectDevice': v.payload_audio_output_selectDevice,
   'audio.output.setVolume': v.payload_audio_output_setVolume,
   'audio.output.unmute': v.payload_audio_output_unmute,
@@ -698,6 +736,7 @@ export const PAYLOAD_VALIDATORS = {
   'system.keepAwake': v.payload_system_keepAwake,
   'system.lock': v.payload_system_lock,
   'system.openURL': v.payload_system_openURL,
+  'system.setAppearance': v.payload_system_setAppearance,
   'system.sleep': v.payload_system_sleep,
 } as const satisfies Record<CommandType, v.ValidateFn>;
 
@@ -713,6 +752,8 @@ export const RESULT_VALIDATORS = {
   'audio.input.setVolume': v.result_audio_input_setVolume,
   'audio.input.unmute': v.result_audio_input_unmute,
   'audio.output.mute': v.result_audio_output_mute,
+  'audio.output.restoreVolume': v.result_audio_output_restoreVolume,
+  'audio.output.saveVolume': v.result_audio_output_saveVolume,
   'audio.output.selectDevice': v.result_audio_output_selectDevice,
   'audio.output.setVolume': v.result_audio_output_setVolume,
   'audio.output.unmute': v.result_audio_output_unmute,
@@ -753,5 +794,6 @@ export const RESULT_VALIDATORS = {
   'system.keepAwake': v.result_system_keepAwake,
   'system.lock': v.result_system_lock,
   'system.openURL': v.result_system_openURL,
+  'system.setAppearance': v.result_system_setAppearance,
   'system.sleep': v.result_system_sleep,
 } as const satisfies Record<CommandType, v.ValidateFn>;

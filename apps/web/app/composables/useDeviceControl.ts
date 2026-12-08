@@ -200,7 +200,11 @@ export function useDeviceControl(deviceId: string, opts: { startGate?: Promise<v
     if (!c)
       return { enabled: false, note: 'Update MacPilot on the Mac', reason: 'VERSION_INCOMPATIBLE' };
     if (c.enabled) return { enabled: true, note: null };
-    return { enabled: false, note: REASONS[c.reason ?? ''] ?? 'Unavailable', reason: c.reason };
+    const note =
+      name === 'display.appearance' && c.reason === 'PERMISSION_REQUIRED'
+        ? 'Allow in Privacy & Security › Automation on the Mac'
+        : (REASONS[c.reason ?? ''] ?? 'Unavailable');
+    return { enabled: false, note, reason: c.reason };
   }
 
   // --- Discrete actions: one pending flag and one error per key --------------

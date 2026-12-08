@@ -6,8 +6,24 @@ import Foundation
 public final class MacMonitorSystem: MonitorSystem, @unchecked Sendable {
     private let lock = NSLock()
     private var previousTicks: (busy: UInt64, total: UInt64)?
+    /// Separate from the live sampling above, so the once-a-minute alert check and a phone
+    /// watching Monitor don't shorten each other's measuring window.
+    private var alertTicks: (busy: UInt64, total: UInt64)?
+    private let topApps = TopAppsSampler()
 
     public init() {}
+
+    /// Average CPU since the previous call of this method (nil on the first call).
+    public func cpuAverageSinceLastCheck() -> Int? {
+        guard let now = cpuTicks() else { return nil }
+        lock.lock()
+        defer { lock.unlock() }
+        let previous = alertTicks
+        alertTicks = now
+        return Self.percent(from: previous, to: now)
+    }
+
+    public func diskFreeBytes() -> UInt64? { diskUsage()?.free }
 
     public func sample() -> MonitorSample {
         let memory = memoryUsage()
@@ -19,10 +35,14 @@ public final class MacMonitorSystem: MonitorSystem, @unchecked Sendable {
             memoryPressure: memoryPressure(),
             diskFreeBytes: disk?.free,
             diskTotalBytes: disk?.total,
-            uptimeSeconds: Int(ProcessInfo.processInfo.systemUptime))
+            uptimeSeconds: Int(ProcessInfo.processInfo.systemUptime),
+            topApps: topApps.sample())
     }
 
-    private func cpuPercent() -> Int? {
+    /// Called when a phone stops watching, so the next watch doesn't average CPU over the gap.
+    public func resetTopApps() { topApps.reset() }
+
+    private func cpuTicks() -> (busy: UInt64, total: UInt64)? {
         var info = host_cpu_load_info_data_t()
         var count = mach_msg_type_number_t(MemoryLayout<host_cpu_load_info_data_t>.size / MemoryLayout<integer_t>.size)
         let result = withUnsafeMutablePointer(to: &info) {
@@ -34,15 +54,22 @@ public final class MacMonitorSystem: MonitorSystem, @unchecked Sendable {
         let user = UInt64(info.cpu_ticks.0), system = UInt64(info.cpu_ticks.1)
         let idle = UInt64(info.cpu_ticks.2), nice = UInt64(info.cpu_ticks.3)
         let busy = user + system + nice
-        let total = busy + idle
+        return (busy, busy + idle)
+    }
 
+    private static func percent(from previous: (busy: UInt64, total: UInt64)?, to now: (busy: UInt64, total: UInt64)) -> Int? {
+        guard let previous, now.total > previous.total else { return nil }
+        let percent = Double(now.busy &- previous.busy) / Double(now.total - previous.total) * 100
+        return max(0, min(100, Int(percent.rounded())))
+    }
+
+    private func cpuPercent() -> Int? {
+        guard let now = cpuTicks() else { return nil }
         lock.lock()
         defer { lock.unlock() }
         let previous = previousTicks
-        previousTicks = (busy, total)
-        guard let previous, total > previous.total else { return nil }
-        let percent = Double(busy &- previous.busy) / Double(total - previous.total) * 100
-        return max(0, min(100, Int(percent.rounded())))
+        previousTicks = now
+        return Self.percent(from: previous, to: now)
     }
 
     /// "Used" as Activity Monitor counts it: app (active + inactive anonymous ≈ internal) + wired + compressed.

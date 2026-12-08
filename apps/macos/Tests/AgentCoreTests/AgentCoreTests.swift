@@ -126,13 +126,32 @@ final class FakeBrowser: BrowserSystem, @unchecked Sendable {
     func launchChrome(url: URL) throws { launched.append(url) }
 }
 
+final class FakeAppearance: AppearanceSystem, @unchecked Sendable {
+    var mode: Appearance = .light
+    var denied = false
+    var sets: [Appearance] = []
+    func current() -> Appearance? { mode }
+    func availability() -> AppearanceAvailability { denied ? .permissionRequired : .ready }
+    func set(_ mode: Appearance) throws {
+        sets.append(mode)
+        if denied { throw SystemControlError.automationDenied }
+        self.mode = mode
+    }
+    func startObserving(_ onChange: @escaping @Sendable () -> Void) {}
+}
+
 struct FakeSystem {
     let power = FakePower()
     let keys = FakeKeys()
     let monitor = FakeMonitor()
     let apps = FakeApps()
     let browser = FakeBrowser()
-    var services: SystemServices { SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: browser) }
+    let appearance = FakeAppearance()
+    let savedVolume = MemorySavedVolumeStore()
+    var services: SystemServices {
+        SystemServices(power: power, keys: keys, monitor: monitor, apps: apps, browser: browser,
+                       appearance: appearance, savedVolume: savedVolume)
+    }
 }
 
 /// Builds signed commands the way the phone does.

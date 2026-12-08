@@ -13,11 +13,14 @@ public struct CapabilityInputs: Equatable, Sendable {
     public var paused: Bool
     public var browser: BrowserStatus
     public var clipboard: ClipboardPolicy
+    public var appearance: AppearanceAvailability
 
     public init(output: AudioEndpointStatus, input: AudioEndpointStatus, accessibility: Bool,
                 hasBuiltInDisplay: Bool, paused: Bool,
                 browser: BrowserStatus = BrowserStatus(chromeInstalled: false, chromeRunning: false, extensionConnected: false),
-                clipboard: ClipboardPolicy = ClipboardPolicy()) {
+                clipboard: ClipboardPolicy = ClipboardPolicy(),
+                appearance: AppearanceAvailability = .unavailable) {
+        self.appearance = appearance
         self.browser = browser
         self.clipboard = clipboard
         self.output = output
@@ -73,6 +76,8 @@ public enum StateMapping {
                 "charging": .bool($0.charging),
                 "pluggedIn": .bool($0.pluggedIn),
                 "minutesRemaining": int($0.minutesRemaining),
+                "healthPercent": int($0.healthPercent),
+                "cycleCount": int($0.cycleCount),
             ])
         } ?? .null
         let s = keepAwake.settings
@@ -102,6 +107,13 @@ public enum StateMapping {
                 "pressure": .string(m.memoryPressure),
             ]),
             "monitor.uptimeSeconds": .number(Double(m.uptimeSeconds)),
+            "monitor.topApps": .array(m.topApps.prefix(5).map {
+                .object([
+                    "name": .string(String($0.name.unicodeScalars.prefix(120))),
+                    "cpuPercent": .number(min(100, max(0, $0.cpuPercent))),
+                    "memoryBytes": .number(Double($0.memoryBytes)),
+                ])
+            }),
         ]
         if let free = m.diskFreeBytes, let total = m.diskTotalBytes {
             out["monitor.disk"] = .object(["freeBytes": .number(Double(free)), "totalBytes": .number(Double(total))])
@@ -214,6 +226,9 @@ public enum StateMapping {
             "system.keepAwake": on,
             "display.sleep": on,
             "display.brightness": brightness,
+            "display.appearance": c.appearance == .ready ? on
+                : c.appearance == .permissionRequired ? capability(supported: true, enabled: false, reason: "PERMISSION_REQUIRED")
+                : capability(supported: false, enabled: false, reason: "UNSUPPORTED_OS"),
             "apps.list": on,
             "apps.launch": on,
             "apps.quit": on,

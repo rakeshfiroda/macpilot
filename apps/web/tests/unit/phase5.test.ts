@@ -220,9 +220,20 @@ describe('Game Mode', async () => {
     expect(new Set(gameModeScenes().map((s) => s.id)).size).toBe(2);
   });
 
-  it('does what the user asked: quits Chrome, Claude and VS Code, opens Steam, volume 90%', () => {
+  it('falls back to a fixed volume on a Mac app from before the remembered volume', () => {
+    const [on, off] = gameModeScenes('bolt', undefined, true);
+    expect(on!.steps.some((s) => s.type.startsWith('audio.output.saveVolume'))).toBe(false);
+    expect(off!.steps.at(-1)).toEqual({
+      type: 'audio.output.setVolume',
+      payload: { volume: 50 },
+    });
+    for (const s of [on!, off!]) expect(sceneProblems(s)).toEqual([]);
+  });
+
+  it('does what the user asked: remembers the volume, quits Chrome, Claude and VS Code, opens Steam, volume 90%, and puts the volume back', () => {
     const [on, off] = gameModeScenes();
     expect(on!.steps.map((s) => stepText(s))).toEqual([
+      'Remember the volume',
       'Quit Google Chrome',
       'Quit Claude',
       'Quit Visual Studio Code',
@@ -230,14 +241,15 @@ describe('Game Mode', async () => {
       expect.stringMatching(/unmute/i),
       expect.stringMatching(/90/),
     ]);
-    expect(on!.steps.slice(0, 3).every((s) => s.continueOnError)).toBe(true);
+    expect(on!.steps.slice(0, 4).every((s) => s.continueOnError)).toBe(true);
     expect(off!.steps.map((s) => s.type)).toEqual([
       'apps.quit',
       'apps.launch',
       'apps.launch',
       'apps.launch',
-      'audio.output.setVolume',
+      'audio.output.restoreVolume',
     ]);
+    expect(stepText(off!.steps.at(-1)!)).toBe('Restore the remembered volume');
   });
 
   it('is offered until a scene named Game Mode exists', () => {

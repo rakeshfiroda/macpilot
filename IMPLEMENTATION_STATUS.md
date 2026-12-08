@@ -156,9 +156,9 @@ Confirmed findings:
 
 | Feature (user's catalogue) | Approval | Status |
 |---|---|---|
-| Mac command timeouts + clean quit (CMD-009, MAC-016) | APPROVED | batch 1 |
-| Trim background work, stale docs, unused `qrcode` (PERF-014) | APPROVED | batch 1 |
-| CSP without inline-script allowance (SEC-018) | APPROVED | batch 2 |
+| Mac command timeouts + clean quit (CMD-009, MAC-016) | APPROVED | built + tested (CI), on main; ⏳ device check |
+| Trim background work, stale docs, unused `qrcode` (PERF-014) | APPROVED | built + tested (CI), on main |
+| CSP without inline-script allowance (SEC-018) | APPROVED | built + tested (unit + e2e), on main; ⏳ Safari check |
 | Restore previous volume (AUD-007), Dark/Light mode (DSP-010), battery health + top apps (MON-010/011/024), charging complete (PUSH-006), low storage / high CPU (ALERT-002/003) | APPROVED | batch 3 |
 | Artists/albums/playlists search (YTM-002..004), Play next / Add to queue (QUE-004/005), music sleep timer (MED-020) | APPROVED | batch 4 |
 | Server-side phone removal + phone list (PAIR-010/011, SEC-011) | DEFERRED | open |

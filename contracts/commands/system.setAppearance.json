@@ -1,0 +1,21 @@
+{
+  "type": "system.setAppearance",
+  "summary": "Switch macOS between Dark and Light appearance.",
+  "capability": "display.appearance",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 8000,
+  "maxPayloadBytes": 64,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object", "additionalProperties": false, "required": ["mode"],
+    "properties": { "mode": { "type": "string", "enum": ["dark", "light"] } }
+  },
+  "result": {
+    "type": "object", "additionalProperties": false, "required": ["mode"],
+    "properties": { "mode": { "type": "string", "enum": ["dark", "light"] } }
+  }
+}

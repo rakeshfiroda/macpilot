@@ -35,6 +35,7 @@ export const FAVORITE_ACTION_IDS = [
   'awake1h',
   'mute',
   'micMute',
+  'darkMode',
   'youtube',
 ] as const;
 /** Actions that existed before `knownActions` was stored (older saved layouts). */

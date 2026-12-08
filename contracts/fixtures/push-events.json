@@ -5,6 +5,9 @@
     { "type": "automation.run", "scene": "Focus", "trigger": "phone", "outcome": "failed" },
     { "type": "automation.approvalNeeded", "schedule": "Night shutdown" },
     { "type": "battery.low", "percent": 38 },
+    { "type": "battery.charged", "percent": 100 },
+    { "type": "system.highCPU", "percent": 94, "minutes": 5 },
+    { "type": "system.lowStorage", "freeGB": 8 },
     { "type": "security.commandRefused", "reason": "REPLAYED", "count": 3 }
   ]
 }

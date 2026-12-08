@@ -13,5 +13,11 @@ IDENTITY="${2:--}"
 
 codesign --force --sign "$IDENTITY" --options runtime --timestamp=none --identifier dev.macpilot.host \
   "$APP/Contents/MacOS/MacPilotHost"
-codesign --force --sign "$IDENTITY" --options runtime --timestamp=none --identifier dev.macpilot.agent "$APP"
+ENTITLEMENTS="$APP/Contents/Resources/MacPilot.entitlements"
+if [ -f "$ENTITLEMENTS" ]; then
+  codesign --force --sign "$IDENTITY" --options runtime --timestamp=none --identifier dev.macpilot.agent \
+    --entitlements "$ENTITLEMENTS" "$APP"
+else
+  codesign --force --sign "$IDENTITY" --options runtime --timestamp=none --identifier dev.macpilot.agent "$APP"
+fi
 codesign --verify --strict "$APP"

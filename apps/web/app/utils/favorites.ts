@@ -40,6 +40,12 @@ export function favoriteAction(id: FavoriteActionId, state: DeviceState): Favori
         icon: micMuted ? 'mic-off' : 'mic',
         capability: 'audio.input.mute',
       };
+    case 'darkMode':
+      return {
+        label: state.display?.appearance === 'dark' ? 'Light Mode' : 'Dark Mode',
+        icon: 'appearance',
+        capability: 'display.appearance',
+      };
     case 'youtube':
       return { label: 'YouTube Music', icon: 'music', capability: 'media.open' };
   }
@@ -54,5 +60,6 @@ export const FAVORITE_ACTION_NAMES: Record<FavoriteActionId, string> = {
   awake1h: 'Remote Access for 1 hour',
   mute: 'Mute/Unmute',
   micMute: 'Mute/Unmute microphone',
+  darkMode: 'Dark/Light Mode',
   youtube: 'Show YouTube Music',
 };

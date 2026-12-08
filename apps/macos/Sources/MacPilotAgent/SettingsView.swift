@@ -91,10 +91,19 @@ private struct RemoteAccessSettings: View {
                     Text("Never").tag(0)
                     ForEach([20, 30, 40, 50], id: \.self) { Text("\($0)%").tag($0) }
                 }
+                Picker("Tell my phone when charged to", selection: Binding(
+                    get: { agent.chargedNotifyAt }, set: { agent.setChargedNotifyAt($0) })) {
+                    Text("Never").tag(0)
+                    ForEach([80, 90, 100], id: \.self) { Text("\($0)%").tag($0) }
+                }
+                Toggle("Processor busy for 5 minutes", isOn: Binding(
+                    get: { agent.highCPUNotify }, set: { agent.setHighCPUNotify($0) }))
+                Toggle("Less than 10 GB of storage free", isOn: Binding(
+                    get: { agent.lowStorageNotify }, set: { agent.setLowStorageNotify($0) }))
             } header: {
                 Text("Notifications")
             } footer: {
-                Text("Sent once each time the battery drops below this level while the Mac isn't plugged in. Turn notifications on in MacPilot on your phone: Settings › Notifications.")
+                Text("Each is sent once, then again only after things return to normal: low battery while unplugged, charged once per charge (macOS Optimized Charging may hold the battery at 80%), the processor at 90% or more for 5 minutes (at most hourly), and low storage (at most daily). Turn notifications on in MacPilot on your phone: Settings › Notifications.")
             }
         }
         .formStyle(.grouped)

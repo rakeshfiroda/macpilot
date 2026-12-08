@@ -17,6 +17,9 @@ public enum PushEvent: Equatable, Sendable {
     case automationRun(scene: String, trigger: RunSource, outcome: Outcome)
     case approvalNeeded(schedule: String)
     case batteryLow(percent: Int)
+    case batteryCharged(percent: Int)
+    case highCPU(percent: Int, minutes: Int)
+    case lowStorage(freeGB: Int)
     case commandRefused(reason: RefusedReason, count: Int)
 
     public var json: JSONValue {
@@ -28,6 +31,13 @@ public enum PushEvent: Equatable, Sendable {
             return ["type": "automation.approvalNeeded", "schedule": .string(Self.label(schedule))]
         case .batteryLow(let percent):
             return ["type": "battery.low", "percent": .number(Double(min(100, max(0, percent))))]
+        case .batteryCharged(let percent):
+            return ["type": "battery.charged", "percent": .number(Double(min(100, max(0, percent))))]
+        case .highCPU(let percent, let minutes):
+            return ["type": "system.highCPU", "percent": .number(Double(min(100, max(0, percent)))),
+                    "minutes": .number(Double(min(120, max(1, minutes))))]
+        case .lowStorage(let freeGB):
+            return ["type": "system.lowStorage", "freeGB": .number(Double(min(100_000, max(0, freeGB))))]
         case .commandRefused(let reason, let count):
             return ["type": "security.commandRefused", "reason": .string(reason.rawValue),
                     "count": .number(Double(min(1000, max(1, count))))]
@@ -130,5 +140,80 @@ public struct ApprovalReminder: Sendable {
         if let last = lastSent[scheduleId], now - last < Self.intervalMs { return false }
         lastSent[scheduleId] = now
         return true
+    }
+}
+
+/// Fires once per charge when the battery climbs to the target while plugged in. It arms only
+/// after seeing the battery below the target, so starting MacPilot (or re-plugging) at full charge
+/// doesn't notify. A target of 0 means off.
+public struct ChargedAlert: Sendable {
+    public static let defaultTarget = 100
+    public static let targets = [0, 80, 90, 100]
+    public var target: Int
+    public private(set) var armed = false
+
+    public init(target: Int = ChargedAlert.defaultTarget) { self.target = target }
+
+    public mutating func observe(_ battery: BatteryStatus?) -> Int? {
+        guard let b = battery, target > 0 else { return nil }
+        if b.percent < target {
+            armed = true
+            return nil
+        }
+        guard b.pluggedIn, armed else { return nil }
+        armed = false
+        return b.percent
+    }
+}
+
+/// High processor use: fires when every one-minute average over `minutes` was at or above
+/// `threshold`. Re-arms once a minute averages below `rearmBelow`, and reports at most once per
+/// `cooldownMs` even when re-armed.
+public struct HighCPUAlert: Sendable {
+    public static let threshold = 90
+    public static let rearmBelow = 70
+    public static let minutes = 5
+    public static let cooldownMs: Int64 = 3_600_000
+    public var enabled: Bool
+    private var streak: [Int] = []
+    public private(set) var armed = true
+    private var lastSentAt: Int64?
+
+    public init(enabled: Bool = true) { self.enabled = enabled }
+
+    /// Feed one value per minute (the average CPU over that minute); nil when unknown.
+    public mutating func observe(minuteAverage: Int?, now: Int64) -> PushEvent? {
+        guard let cpu = minuteAverage else { streak = []; return nil }
+        if cpu < Self.rearmBelow { armed = true }
+        if cpu >= Self.threshold { streak.append(cpu) } else { streak = [] }
+        if streak.count > Self.minutes { streak.removeFirst(streak.count - Self.minutes) }
+        guard enabled, armed, streak.count == Self.minutes else { return nil }
+        if let last = lastSentAt, now - last < Self.cooldownMs { return nil }
+        armed = false
+        lastSentAt = now
+        let avg = Int((Double(streak.reduce(0, +)) / Double(streak.count)).rounded())
+        return .highCPU(percent: avg, minutes: Self.minutes)
+    }
+}
+
+/// Low storage: fires when free space drops under 10 GB, re-arms above 15 GB, at most once a day.
+public struct LowStorageAlert: Sendable {
+    public static let belowBytes: Int64 = 10_000_000_000
+    public static let rearmAboveBytes: Int64 = 15_000_000_000
+    public static let cooldownMs: Int64 = 24 * 3_600_000
+    public var enabled: Bool
+    public private(set) var armed = true
+    private var lastSentAt: Int64?
+
+    public init(enabled: Bool = true) { self.enabled = enabled }
+
+    public mutating func observe(freeBytes: Int64?, now: Int64) -> PushEvent? {
+        guard let free = freeBytes else { return nil }
+        if free > Self.rearmAboveBytes { armed = true }
+        guard enabled, armed, free < Self.belowBytes else { return nil }
+        if let last = lastSentAt, now - last < Self.cooldownMs { return nil }
+        armed = false
+        lastSentAt = now
+        return .lowStorage(freeGB: Int(free / 1_000_000_000))
     }
 }

@@ -235,6 +235,9 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   const micButtons = page.getByRole('button', { name: 'Mute microphone' });
   await expect(micButtons).toHaveCount(2);
   for (const b of await micButtons.all()) await expect(b).toBeDisabled();
+  // Dark Mode tile: present and disabled until the Mac reports its appearance.
+  await expect(page.getByTestId('tile-appearance')).toBeVisible();
+  await expect(page.getByTestId('tile-appearance')).toBeDisabled();
   await page.screenshot({ path: 'test-results/03-controls-offline.png' });
 
   // Dashboard: widgets can be hidden and the layout is kept after a reload.
@@ -479,8 +482,8 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
     signed: true,
     body: { categories: ['automations', 'battery', 'security'] },
   });
-  await page.getByRole('switch', { name: /Low battery/ }).click();
-  await expect(page.getByRole('switch', { name: /Low battery/ })).toHaveAttribute(
+  await page.getByRole('switch', { name: /Battery & Mac health/ }).click();
+  await expect(page.getByRole('switch', { name: /Battery & Mac health/ })).toHaveAttribute(
     'aria-checked',
     'false',
   );

@@ -10,12 +10,33 @@ public struct BatteryStatus: Equatable, Sendable {
     public var charging: Bool
     public var pluggedIn: Bool
     public var minutesRemaining: Int?
+    /// Full-charge capacity as a percentage of the design capacity (nil when the battery doesn't say).
+    public var healthPercent: Int?
+    public var cycleCount: Int?
 
-    public init(percent: Int, charging: Bool, pluggedIn: Bool, minutesRemaining: Int?) {
+    public init(percent: Int, charging: Bool, pluggedIn: Bool, minutesRemaining: Int?,
+                healthPercent: Int? = nil, cycleCount: Int? = nil) {
         self.percent = percent
         self.charging = charging
         self.pluggedIn = pluggedIn
         self.minutesRemaining = minutesRemaining
+        self.healthPercent = healthPercent
+        self.cycleCount = cycleCount
+    }
+}
+
+/// Battery wear from the AppleSmartBattery registry entry (public IOKit registry reads).
+public enum BatteryHealth {
+    /// AppleRawMaxCapacity (mAh, Apple silicon) or MaxCapacity when it is in mAh (Intel), over DesignCapacity.
+    public static func parse(_ props: [String: Any]) -> (healthPercent: Int?, cycleCount: Int?) {
+        let cycles = (props["CycleCount"] as? Int).flatMap { $0 >= 0 && $0 < 100_000 ? $0 : nil }
+        guard let design = props["DesignCapacity"] as? Int, design > 0 else { return (nil, cycles) }
+        var full = props["AppleRawMaxCapacity"] as? Int ?? props["NominalChargeCapacity"] as? Int
+        // On Intel Macs MaxCapacity is mAh; on Apple silicon it is a percentage (≤ 100), which we skip.
+        if full == nil, let max = props["MaxCapacity"] as? Int, max > 100 { full = max }
+        guard let full, full > 0 else { return (nil, cycles) }
+        let percent = Int((Double(full) / Double(design) * 100).rounded())
+        return (Swift.min(150, Swift.max(0, percent)), cycles)
     }
 }
 
@@ -30,6 +51,10 @@ public enum SystemControlError: Error, Equatable {
     case appNotFound
     case appNotRunning
     case protectedApp
+    /// macOS didn't let MacPilot control System Events (Privacy & Security › Automation).
+    case automationDenied
+    /// audio.output.restoreVolume before anything was remembered.
+    case nothingSaved
     case failed(String)
 }
 
@@ -62,9 +87,12 @@ public struct MonitorSample: Equatable, Sendable {
     public var diskFreeBytes: UInt64?
     public var diskTotalBytes: UInt64?
     public var uptimeSeconds: Int
+    /// The busiest apps (at most 5); empty when not sampled.
+    public var topApps: [TopApp]
 
     public init(cpuPercent: Int?, memoryUsedBytes: UInt64, memoryTotalBytes: UInt64, memoryPressure: String,
-                diskFreeBytes: UInt64?, diskTotalBytes: UInt64?, uptimeSeconds: Int) {
+                diskFreeBytes: UInt64?, diskTotalBytes: UInt64?, uptimeSeconds: Int, topApps: [TopApp] = []) {
+        self.topApps = topApps
         self.cpuPercent = cpuPercent
         self.memoryUsedBytes = memoryUsedBytes
         self.memoryTotalBytes = memoryTotalBytes
