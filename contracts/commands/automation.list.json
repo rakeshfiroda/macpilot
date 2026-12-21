@@ -87,6 +87,7 @@
                       "media.openPlayer",
                       "display.adjustBrightness",
                       "display.sleep",
+                      "display.wake",
                       "system.lock",
                       "system.keepAwake",
                       "system.sleep",

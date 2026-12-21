@@ -184,3 +184,24 @@ describe('mic mute favorite', () => {
     expect(favoriteAction('micMute', off)).toMatchObject({ label: 'Unmute Mic', icon: 'mic-off' });
   });
 });
+
+describe('Screen On', () => {
+  it('is a favorite that is not added to saved layouts by itself', () => {
+    expect(favoriteAction('screenOn', {})).toEqual({
+      label: 'Screen On',
+      icon: 'display',
+      capability: 'display.wake',
+    });
+    expect(normalizePrefs({ favoriteActions: ['lock'] }).favoriteActions).not.toContain('screenOn');
+  });
+  it('is a scene step the Mac accepts, with a history label and icon', async () => {
+    const { STEP_KINDS } = await import('../../app/utils/automation');
+    const { COMMAND_LABELS, COMMAND_ICONS } = await import('../../app/utils/history');
+    const { validators } = await import('@macpilot/protocol');
+    expect(STEP_KINDS.some((k) => k.type === 'display.wake')).toBe(true);
+    expect(COMMAND_LABELS['display.wake']).toBe('Screen on');
+    expect(COMMAND_ICONS['display.wake']).toBe('display');
+    expect(validators.payload_display_wake({})).toBe(true);
+    expect(validators.payload_display_wake({ force: true })).toBe(false);
+  });
+});

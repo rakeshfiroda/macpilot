@@ -414,6 +414,10 @@
             "light"
           ],
           "description": "macOS appearance, followed live."
+        },
+        "asleep": {
+          "type": "boolean",
+          "description": "The Mac's screens are off (display sleep), followed live."
         }
       }
     },

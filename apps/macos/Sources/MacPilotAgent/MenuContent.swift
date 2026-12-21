@@ -17,6 +17,9 @@ struct MenuContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
+            ForEach(agent.otherCopies) { copy in
+                Card { otherCopyWarning(copy) }
+            }
             switch agent.link {
             case .unlinked: Card { unlinked }
             case .linking(let code, let url, let fingerprint): Card { linking(code: code, url: url, fingerprint: fingerprint) }
@@ -37,9 +40,28 @@ struct MenuContent: View {
         .animation(.snappy(duration: 0.22), value: agent.link)
         .animation(.snappy(duration: 0.22), value: agent.pairing)
         .animation(.easeOut(duration: 0.18), value: agent.lastError)
+        .animation(.snappy(duration: 0.22), value: agent.otherCopies)
         .animation(.easeOut(duration: 0.18), value: agent.accessibilityTrusted)
         .animation(.snappy(duration: 0.22), value: updater.phase.manifest)
         .onAppear { updater.checkIfStale() }
+    }
+
+    // MARK: - Another copy running
+
+    private func otherCopyWarning(_ copy: OtherCopy) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Another copy of MacPilot is running", systemImage: "exclamationmark.triangle.fill")
+                .font(.callout.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text("It may be an old version that still starts at login: \(copy.displayPath()). Quit it, then move that copy to the Trash and remove it from Login Items.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Button("Quit It") { agent.quitOtherCopy(copy) }.controlSize(.small)
+                Button("Show in Finder") { agent.showOtherCopy(copy) }.controlSize(.small)
+            }
+        }
     }
 
     // MARK: - Header
@@ -500,6 +522,7 @@ struct RecentActionRow: View {
         case "system.lock": return "lock screen"
         case "system.keepAwake": return "Remote Access Mode"
         case "display.sleep": return "display sleep"
+        case "display.wake": return "screen on"
         case "display.adjustBrightness": return "brightness"
         case "apps.launch": return "open app"
         case "apps.activate": return "switch app"

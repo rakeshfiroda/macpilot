@@ -1,0 +1,30 @@
+{
+  "type": "display.wake",
+  "summary": "Turn the screen on now, as touching the keyboard would (it shows the lock screen if the Mac is locked).",
+  "capability": "display.wake",
+  "risk": "low",
+  "confirmation": "none",
+  "timeoutMs": 3000,
+  "maxPayloadBytes": 16,
+  "idempotent": true,
+  "retry": "safe",
+  "audit": "none",
+  "cancellable": false,
+  "payload": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {}
+  },
+  "result": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "accepted": {
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "accepted"
+    ]
+  }
+}

@@ -30,6 +30,7 @@ export const WIDGET_INFO: Record<WidgetId, { title: string; icon: string }> = {
 export const FAVORITE_ACTION_IDS = [
   'lock',
   'displayOff',
+  'screenOn',
   'playPause',
   'next',
   'awake1h',

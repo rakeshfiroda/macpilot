@@ -133,6 +133,10 @@ extension CommandRouter {
                                         try? power.displaySleepNow()
                                     })
 
+            case .displayWake:
+                try system.power.displayWakeNow()
+                return await succeed(id, ["accepted": .bool(true)])
+
             case .displayAdjustBrightness:
                 guard let direction = p["direction"]?.stringValue else { return invalid(id, "Missing direction.") }
                 guard system.keys.hasBuiltInDisplay() else { throw SystemControlError.unsupported }

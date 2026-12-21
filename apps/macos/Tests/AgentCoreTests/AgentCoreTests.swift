@@ -50,11 +50,13 @@ final class FakePower: PowerSystem, @unchecked Sendable {
     var held = false
     var sleepCalls = 0
     var displaySleepCalls = 0
+    var displayWakeCalls = 0
     func battery() -> BatteryStatus? { batteryStatus }
     func thermalState() -> ThermalLevel { .nominal }
     @discardableResult func setPreventIdleSleep(_ on: Bool) -> Bool { held = on; return held }
     func sleepNow() throws { sleepCalls += 1 }
     func displaySleepNow() throws { displaySleepCalls += 1 }
+    func displayWakeNow() throws { displayWakeCalls += 1 }
     func startObserving(_ onChange: @escaping @Sendable () -> Void) {}
 }
 

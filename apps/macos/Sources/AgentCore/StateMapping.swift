@@ -225,6 +225,7 @@ public enum StateMapping {
             "system.lock": needsAX,
             "system.keepAwake": on,
             "display.sleep": on,
+            "display.wake": on,
             "display.brightness": brightness,
             "display.appearance": c.appearance == .ready ? on
                 : c.appearance == .permissionRequired ? capability(supported: true, enabled: false, reason: "PERMISSION_REQUIRED")

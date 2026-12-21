@@ -166,6 +166,16 @@ Confirmed findings:
 | Restart / Shut down (PWR-004/005), shuffle (MED-018), Mac offline notification (PUSH-004) | DEFERRED | not built |
 | Everything else in the catalogue (developer tools, remote desktop/input, files, AI, OAuth, passkeys, distribution signing) | NOT_REVIEWED | not built |
 
+## Screen On, and an old MacPilot copy (2026-12-21)
+The user's menu screenshot showed "Error 40168" in a menu from the Phase 1 app (ably-cocoa 1.x, which Ably refuses on this account), running beside the current app. The old copy can't take commands; it most likely starts at login from its build folder.
+
+| Item | Status |
+|---|---|
+| Mac menu warns when another copy of MacPilot is running (path, Quit It, Show in Finder) | ✅ Swift test (CI) · ⏳ device |
+| `display.wake` (Screen On): public `IOPMAssertionDeclareUserActivity`, like touching a key; shows the lock screen if the Mac locked | ✅ Swift test (CI) · ⏳ device |
+| `display.asleep` state from the Mac's screens sleep/wake notifications; the phone's Display tile switches to Screen On while the screen is off (both tiles on older Macs) | ✅ Swift test, unit, e2e · ⏳ device |
+| Screen On favorite (not auto-added) and scene step | ✅ unit |
+
 ## Known limitations / decisions
 - Brightness of third-party external monitors is not offered (asked for in Game Mode, 2026-12-06). It needs DDC/CI through private macOS APIs, which this project does not use. MacPilot's brightness control covers the built-in display only.
 - Each command has a time limit on the Mac (its catalog `timeoutMs`); past it the phone is told the result is unknown (`TIMED_OUT`), and work already started may still finish.

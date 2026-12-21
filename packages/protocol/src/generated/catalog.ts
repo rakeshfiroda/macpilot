@@ -416,6 +416,18 @@ export const COMMAND_CATALOG: Readonly<Record<CommandType, CommandPolicy>> = Obj
     "audit": "metadata",
     "cancellable": false
   },
+  "display.wake": {
+    "type": "display.wake",
+    "capability": "display.wake",
+    "risk": "low",
+    "confirmation": "none",
+    "timeoutMs": 3000,
+    "maxPayloadBytes": 16,
+    "idempotent": true,
+    "retry": "safe",
+    "audit": "none",
+    "cancellable": false
+  },
   "media.getQueue": {
     "type": "media.getQueue",
     "capability": "media.queue",
@@ -752,6 +764,7 @@ export const PAYLOAD_VALIDATORS = {
   'clipboard.write': v.payload_clipboard_write,
   'display.adjustBrightness': v.payload_display_adjustBrightness,
   'display.sleep': v.payload_display_sleep,
+  'display.wake': v.payload_display_wake,
   'media.getQueue': v.payload_media_getQueue,
   'media.next': v.payload_media_next,
   'media.openPlayer': v.payload_media_openPlayer,
@@ -813,6 +826,7 @@ export const RESULT_VALIDATORS = {
   'clipboard.write': v.result_clipboard_write,
   'display.adjustBrightness': v.result_display_adjustBrightness,
   'display.sleep': v.result_display_sleep,
+  'display.wake': v.result_display_wake,
   'media.getQueue': v.result_media_getQueue,
   'media.next': v.result_media_next,
   'media.openPlayer': v.result_media_openPlayer,

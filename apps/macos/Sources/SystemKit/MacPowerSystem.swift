@@ -101,6 +101,16 @@ public final class MacPowerSystem: PowerSystem, @unchecked Sendable {
 
     public func displaySleepNow() throws { try runPmset("displaysleepnow") }
 
+    /// Declares user activity (public IOKit API), which turns the screens on like a key press.
+    /// The assertion is released at once; macOS's own idle timers then apply as usual.
+    public func displayWakeNow() throws {
+        var id: IOPMAssertionID = 0
+        let r = IOPMAssertionDeclareUserActivity("MacPilot: screen on from a paired phone" as CFString,
+                                                 kIOPMUserActiveLocal, &id)
+        guard r == kIOReturnSuccess else { throw SystemControlError.failed("macOS did not turn the screen on (\(r)).") }
+        IOPMAssertionRelease(id)
+    }
+
     private func runPmset(_ verb: StaticString) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/pmset")

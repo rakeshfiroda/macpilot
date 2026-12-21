@@ -179,6 +179,10 @@ hasBuiltIn?: boolean
  * macOS appearance, followed live.
  */
 appearance?: ("dark" | "light")
+/**
+ * The Mac's screens are off (display sleep), followed live.
+ */
+asleep?: boolean
 }
 capabilities?: CapabilityMap
 media?: {
@@ -544,7 +548,7 @@ icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "c
  * @maxItems 12
  */
 steps: [{
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "display.wake" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -553,7 +557,7 @@ payload: {
 }
 continueOnError?: boolean
 }, ...({
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "display.wake" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -646,7 +650,7 @@ icon: ("sparkles" | "moon" | "sun" | "cup" | "music" | "film" | "briefcase" | "c
  * @maxItems 12
  */
 steps: [{
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "display.wake" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -655,7 +659,7 @@ payload: {
 }
 continueOnError?: boolean
 }, ...({
-type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
+type: ("audio.output.setVolume" | "audio.output.mute" | "audio.output.unmute" | "audio.output.selectDevice" | "audio.output.saveVolume" | "audio.output.restoreVolume" | "audio.input.setVolume" | "audio.input.mute" | "audio.input.unmute" | "audio.input.selectDevice" | "media.play" | "media.pause" | "media.toggle" | "media.next" | "media.previous" | "media.openPlayer" | "display.adjustBrightness" | "display.sleep" | "display.wake" | "system.lock" | "system.keepAwake" | "system.sleep" | "system.openURL" | "system.setAppearance" | "apps.launch" | "apps.activate" | "apps.quit" | "automation.wait")
 /**
  * Checked against the step command's own payload schema; automation.wait takes {seconds: 1..30}.
  */
@@ -823,6 +827,14 @@ export interface DisplaySleepPayload {
 }
 
 export interface DisplaySleepResult {
+accepted: boolean
+}
+
+export interface DisplayWakePayload {
+
+}
+
+export interface DisplayWakeResult {
 accepted: boolean
 }
 
@@ -1092,6 +1104,7 @@ export interface CommandPayloads {
   'clipboard.write': ClipboardWritePayload;
   'display.adjustBrightness': DisplayAdjustBrightnessPayload;
   'display.sleep': DisplaySleepPayload;
+  'display.wake': DisplayWakePayload;
   'media.getQueue': MediaGetQueuePayload;
   'media.next': MediaNextPayload;
   'media.openPlayer': MediaOpenPlayerPayload;
@@ -1152,6 +1165,7 @@ export interface CommandResults {
   'clipboard.write': ClipboardWriteResult;
   'display.adjustBrightness': DisplayAdjustBrightnessResult;
   'display.sleep': DisplaySleepResult;
+  'display.wake': DisplayWakeResult;
   'media.getQueue': MediaGetQueueResult;
   'media.next': MediaNextResult;
   'media.openPlayer': MediaOpenPlayerResult;

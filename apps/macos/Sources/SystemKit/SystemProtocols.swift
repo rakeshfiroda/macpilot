@@ -66,6 +66,8 @@ public protocol PowerSystem: AnyObject, Sendable {
     @discardableResult func setPreventIdleSleep(_ on: Bool) -> Bool
     func sleepNow() throws
     func displaySleepNow() throws
+    /// Turns the screens on, as touching the keyboard would (they show the lock screen if locked).
+    func displayWakeNow() throws
     /// Calls `onChange` when power source or thermal state changes.
     func startObserving(_ onChange: @escaping @Sendable () -> Void)
 }

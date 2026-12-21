@@ -103,6 +103,8 @@ public actor CommandRouter {
     /// Music sleep timer (memory only) and the task that checks it.
     var sleepTimer = SleepTimer()
     var sleepTask: Task<Void, Never>?
+    /// Screens off (display sleep), from the Mac's screensDidSleep / screensDidWake notifications.
+    var displayAsleep = false
 
     public static let monitorLeaseSeconds = 30
 
@@ -207,6 +209,7 @@ public actor CommandRouter {
         initial.merge(StateMapping.apps(system.apps.running())) { a, _ in a }
         initial.merge(StateMapping.browser(system.browser.status())) { a, _ in a }
         initial["media.sleepTimer"] = sleepTimer.state
+        initial["display.asleep"] = .bool(displayAsleep)
         initial.merge(StateMapping.monitor(nil, live: false, at: now)) { a, _ in a }
         await automation.configure(executor: { [weak self] type, payload in
             guard let self else { return StepOutcome(ok: false, code: "STOPPED") }
@@ -288,6 +291,12 @@ public actor CommandRouter {
                 await self.sleepTimerTick()
             }
         }
+    }
+
+    /// The Mac's screens went off or came back on.
+    public func setDisplayAsleep(_ asleep: Bool) async -> [StateMessage] {
+        displayAsleep = asleep
+        return await publish(["display.asleep": .bool(asleep)], now: clock())
     }
 
     /// Re-reads permissions and displays (slow timer; there is no Accessibility change notification).

@@ -18,6 +18,8 @@ export function favoriteAction(id: FavoriteActionId, state: DeviceState): Favori
       return { label: 'Lock', icon: 'lock', capability: 'system.lock' };
     case 'displayOff':
       return { label: 'Display Off', icon: 'display-off', capability: 'display.sleep' };
+    case 'screenOn':
+      return { label: 'Screen On', icon: 'display', capability: 'display.wake' };
     case 'playPause':
       return {
         label: playing ? 'Pause' : 'Play',
@@ -55,6 +57,7 @@ export function favoriteAction(id: FavoriteActionId, state: DeviceState): Favori
 export const FAVORITE_ACTION_NAMES: Record<FavoriteActionId, string> = {
   lock: 'Lock Screen',
   displayOff: 'Display Off',
+  screenOn: 'Screen On',
   playPause: 'Play/Pause music',
   next: 'Next song',
   awake1h: 'Remote Access for 1 hour',

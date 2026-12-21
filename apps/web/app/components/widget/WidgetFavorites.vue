@@ -62,6 +62,8 @@ async function run(id: FavoriteActionId) {
         return c.act(k, 'system.lock', {});
       case 'displayOff':
         return c.act(k, 'display.sleep', {});
+      case 'screenOn':
+        return c.act(k, 'display.wake', {});
       case 'playPause':
         // Same key as the player, so every play button shows the same requested state.
         return m.toggle();

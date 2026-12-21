@@ -54,6 +54,13 @@ function toggleAppearance() {
 }
 const lockCap = computed(() => c.cap('system.lock'));
 const displayCap = computed(() => c.cap('display.sleep'));
+const wakeCap = computed(() => c.cap('display.wake'));
+/** The Mac reports whether its screens are off (newer app); undefined on older ones. */
+const screenAsleep = computed(() =>
+  c.ready.value ? (c.state.value.display?.asleep ?? null) : null,
+);
+/** One tile that follows the screen when the Mac reports it; otherwise both tiles. */
+const separateScreenOn = computed(() => screenAsleep.value === null);
 const sleepCap = computed(() => c.cap('system.sleep'));
 const awakeCap = computed(() => c.cap('system.keepAwake'));
 const needsAX = computed(() => c.ready.value && lockCap.value.reason === 'PERMISSION_REQUIRED');
@@ -71,6 +78,10 @@ async function lock() {
 async function displayOff() {
   if ((await c.act('display', 'display.sleep', {})).status === 'succeeded')
     done('Display going to sleep');
+}
+async function screenOn() {
+  if ((await c.act('display', 'display.wake', {})).status === 'succeeded')
+    done('Screen on. If the Mac locked, it shows the lock screen.');
 }
 const tileError = computed(
   () =>
@@ -146,8 +157,22 @@ const tileError = computed(
           <template #icon><MpIcon name="lock" /></template>
         </MpTile>
         <MpTile
+          v-if="screenAsleep === true"
+          title="Screen On"
+          subtitle="Screen is off"
+          data-testid="tile-screen"
+          :pending="c.pending.display"
+          :disabled="!wakeCap.enabled"
+          :note="wakeCap.note"
+          @press="screenOn"
+        >
+          <template #icon><MpIcon name="display" /></template>
+        </MpTile>
+        <MpTile
+          v-else
           title="Display Off"
           subtitle="Mac stays awake"
+          data-testid="tile-screen"
           :pending="c.pending.display"
           :disabled="!displayCap.enabled"
           :note="displayCap.note"
@@ -156,7 +181,19 @@ const tileError = computed(
           <template #icon><MpIcon name="display-off" /></template>
         </MpTile>
         <MpTile
-          class="col-span-2"
+          v-if="separateScreenOn"
+          title="Screen On"
+          subtitle="Like touching a key"
+          data-testid="tile-screen-on"
+          :pending="c.pending.display"
+          :disabled="!wakeCap.enabled"
+          :note="wakeCap.note"
+          @press="screenOn"
+        >
+          <template #icon><MpIcon name="display" /></template>
+        </MpTile>
+        <MpTile
+          :class="separateScreenOn ? '' : 'col-span-2'"
           title="Sleep"
           subtitle="Goes offline"
           tone="danger"

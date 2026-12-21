@@ -165,7 +165,7 @@ public enum AutomationRules {
         "audio.output.saveVolume", "audio.output.restoreVolume", "system.setAppearance",
         "audio.input.setVolume", "audio.input.mute", "audio.input.unmute", "audio.input.selectDevice",
         "media.play", "media.pause", "media.toggle", "media.next", "media.previous", "media.openPlayer",
-        "display.adjustBrightness", "display.sleep", "system.lock", "system.keepAwake", "system.sleep", "system.openURL",
+        "display.adjustBrightness", "display.sleep", "display.wake", "system.lock", "system.keepAwake", "system.sleep", "system.openURL",
         "apps.launch", "apps.activate", "apps.quit", waitStep,
     ]
     /// The Mac stops being reachable after these, so they may only end a scene.

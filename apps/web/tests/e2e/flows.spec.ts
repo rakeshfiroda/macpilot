@@ -238,6 +238,10 @@ test('link a Mac, pair this phone, open controls (offline realtime)', async ({ p
   // Dark Mode tile: present and disabled until the Mac reports its appearance.
   await expect(page.getByTestId('tile-appearance')).toBeVisible();
   await expect(page.getByTestId('tile-appearance')).toBeDisabled();
+  // Display Off and Screen On (the Mac hasn't said whether its screen is off: both tiles).
+  await expect(page.getByTestId('tile-screen')).toContainText('Display Off');
+  await expect(page.getByTestId('tile-screen-on')).toContainText('Screen On');
+  await expect(page.getByTestId('tile-screen-on')).toBeDisabled();
   await page.screenshot({ path: 'test-results/03-controls-offline.png' });
 
   // Dashboard: widgets can be hidden and the layout is kept after a reload.

@@ -236,6 +236,15 @@ export const STEP_KINDS: readonly StepKind[] = [
     capability: 'display.sleep',
   },
   {
+    type: 'display.wake',
+    group: 'Mac',
+    title: 'Turn screen on',
+    icon: 'display',
+    editor: 'none',
+    defaults: {},
+    capability: 'display.wake',
+  },
+  {
     type: 'system.sleep',
     group: 'Mac',
     title: 'Sleep',

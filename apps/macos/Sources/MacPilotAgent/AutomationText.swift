@@ -47,6 +47,7 @@ enum AutomationText {
         case "media.openPlayer": return "Open YouTube Music"
         case "display.adjustBrightness": return p["direction"]?.stringValue == "up" ? "Brightness up" : "Brightness down"
         case "display.sleep": return "Turn the display off"
+        case "display.wake": return "Turn the screen on"
         case "system.lock": return "Lock the screen"
         case "system.keepAwake": return p["enabled"]?.boolValue == true ? "Turn on Remote Access Mode" : "Turn off Remote Access Mode"
         case "system.sleep": return "Put the Mac to sleep"

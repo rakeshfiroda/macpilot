@@ -74,6 +74,8 @@ export declare const payload_display_adjustBrightness: ValidateFn;
 export declare const result_display_adjustBrightness: ValidateFn;
 export declare const payload_display_sleep: ValidateFn;
 export declare const result_display_sleep: ValidateFn;
+export declare const payload_display_wake: ValidateFn;
+export declare const result_display_wake: ValidateFn;
 export declare const payload_media_getQueue: ValidateFn;
 export declare const result_media_getQueue: ValidateFn;
 export declare const payload_media_next: ValidateFn;

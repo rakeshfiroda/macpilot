@@ -43,6 +43,8 @@ final class AgentController: ObservableObject {
     }
     @Published private(set) var emergencyStopped = false
     @Published var lastError: String?
+    /// Other running MacPilot apps (an old build that still starts at login, for example).
+    @Published private(set) var otherCopies: [OtherCopy] = []
     @Published var serverURL: String = UserDefaults.standard.string(forKey: "serverURL") ?? AgentController.defaultServer
     @Published private(set) var keyKind: String = ""
     @Published private(set) var battery: BatteryStatus?
@@ -116,6 +118,8 @@ final class AgentController: ObservableObject {
     private var pairingTask: Task<Void, Never>?
     private var wakeObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
+    private var displayObservers: [NSObjectProtocol] = []
+    private var launchObservers: [NSObjectProtocol] = []
 
     private struct Registration: Codable {
         let deviceId: String
@@ -138,6 +142,23 @@ final class AgentController: ObservableObject {
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor [weak self] in await self?.screensChanged() }
+        }
+        // Screens off / on (display sleep), so the phone can offer "Screen On" at the right time.
+        let ws = NSWorkspace.shared.notificationCenter
+        for (name, asleep) in [(NSWorkspace.screensDidSleepNotification, true), (NSWorkspace.screensDidWakeNotification, false)] {
+            displayObservers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let router = self?.router else { return }
+                    self?.publish(await router.setDisplayAsleep(asleep))
+                }
+            })
+        }
+        // Another MacPilot (an old build, say) running at the same time.
+        refreshOtherCopies()
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            launchObservers.append(ws.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor [weak self] in self?.refreshOtherCopies() }
+            })
         }
         power.startObserving { [weak self] in
             Task { @MainActor [weak self] in await self?.powerChanged() }
@@ -471,6 +492,23 @@ final class AgentController: ObservableObject {
     func openChromeExtensionsPage() {
         guard let app = ChromeBrowser.appURL, let url = URL(string: "chrome://extensions") else { return }
         NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    func refreshOtherCopies() {
+        let running = NSWorkspace.shared.runningApplications.map {
+            (bundleId: $0.bundleIdentifier, pid: $0.processIdentifier, path: $0.bundleURL?.path)
+        }
+        let found = OtherCopy.find(running: running, ownPid: ProcessInfo.processInfo.processIdentifier)
+        if found != otherCopies { otherCopies = found }
+    }
+
+    /// A normal Quit of the other copy, only when the user taps the button.
+    func quitOtherCopy(_ copy: OtherCopy) {
+        NSRunningApplication(processIdentifier: copy.pid)?.terminate()
+    }
+
+    func showOtherCopy(_ copy: OtherCopy) {
+        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: copy.path)])
     }
 
     private func screensChanged() async {
